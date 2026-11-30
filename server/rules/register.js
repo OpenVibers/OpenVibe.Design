@@ -911,6 +911,14 @@ const RULES = Object.freeze([
         'Your Actor, Codes and every agent you made look the same in the menu\u2019s sessions, on Chat\u2019s Vibe, in a session\u2019s head and on any site: openvibe-shared ov-face.js draws them (a picture, Codes\u2019 terminal, or the agent\u2019s own blob with eyes, in the shape and colour chosen). A surface never draws its own letter, glyph tile or second copy of the face; it sizes and rings what ov-face.js draws.',
         '2026-11-18', 'The owner, the menu\u2019s Vibe beside openvibe.chat/vibe: "These should share the same universal shared system so they both have the faces".',
         [], ['openvibe-shared test: faces-one-system-chrome']),
+    R('a-trail-leads-back', 'navigation', 'A breadcrumb trail is drawn only when it leads back somewhere.',
+        'One crumb is the page\u2019s own name, which its title already says; a trail starts at two (Experts / Budget coach). A top-level page has its title and the bar, no trail.',
+        '2026-11-30', 'The 11-30 audit of openvibe.expert on a phone: "Experts" over "Experts" (and Actor\u2019s "Your tasks" over "Your tasks").',
+        [], ['OpenVibe.Actor test: expert-gallery-polish']),
+    R('a-glyph-fills-its-button', 'look', 'An icon button\u2019s glyph is 60 % of the button; a badge\u2019s words are 12 px at least.',
+        'A 40-44 px icon button draws a 24-26 px glyph (it drew 18-20 px, under 40 % of the button once a glyph\u2019s own margins count); kit tiles 68 %, a page heading\u2019s 44 px tile a 30 px glyph, footer glyphs 18 px beside words.',
+        '2026-11-30', 'The 11-30 GUI audit at 390 px of Chat, Community, Actor, Finance, Network: icons 32-39 % of their buttons and tiles, STAFF at 11.2 px.',
+        [{ label: 'Icons', href: '/icons' }], ['OpenVibe.Chat test: chat-phone-sizes', 'OpenVibe.Actor test: agents-page-icons']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.
