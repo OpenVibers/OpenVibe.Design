@@ -106,7 +106,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const rulePr = { calls: [], open: async ({ proposal, reportUrl }) => { rulePr.calls.push({ rule: proposal.rule, reportUrl }); return { url: `https://github.com/OpenVibers/OpenVibe.Design/pull/${rulePr.calls.length}`, number: rulePr.calls.length, branch: 'rules/research-test' }; } };
     const t = await boot({ ai: fakeAi(state), createOptions: createOptions(), env: { DESIGN_DEEP_DIVE_URL: dive.url, DESIGN_DEEP_DIVE_POLL_MS: '5' }, rulePr });
     try {
-        const owner = t.network.addUser('goosely', { role: 'owner' });
+        const owner = t.network.addUser('alex', { role: 'owner' });
         const kim = t.network.addUser('kim');
         let researchId;
 
@@ -275,7 +275,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
                 return { ok: false, status: 404, json: async () => ({ message: 'no' }) };
             };
             const rulePr = createRulePr({ config: { deepDive: { githubToken: 'test-token', repo: 'OpenVibers/OpenVibe.Design', registerPath: 'server/rules/register.js', branchPrefix: 'rules/research' } }, fetchImpl: fakeFetch });
-            const out = await rulePr.open({ proposal: { id: 'rpp_test', rule: 'A test rule stays one sentence.', detail: 'The detail.', why: 'Because.', area: 'data' }, reportUrl: 'https://openvibe.exchange/deep-dive/run_x', decidedBy: 'goosely' });
+            const out = await rulePr.open({ proposal: { id: 'rpp_test', rule: 'A test rule stays one sentence.', detail: 'The detail.', why: 'Because.', area: 'data' }, reportUrl: 'https://openvibe.exchange/deep-dive/run_x', decidedBy: 'alex' });
             assert.equal(out.url, 'https://github.com/OpenVibers/OpenVibe.Design/pull/9');
             const put = calls.find((c) => c.method === 'PUT');
             assert.ok(put, 'the file is updated on the branch');

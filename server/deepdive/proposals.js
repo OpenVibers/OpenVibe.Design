@@ -9,7 +9,7 @@
 const fail = (status, code, detail) => Object.assign(new Error(detail), { status, code, detail });
 
 function createRuleProposals({ store, rulePr, config = {}, log = console }) {
-    const ownerName = String((config.deepDive && config.deepDive.ownerUsername) || config.ownerUsername || 'goosely').toLowerCase();
+    const ownerName = String((config.deepDive && config.deepDive.ownerUsername) || config.ownerUsername || 'alex').toLowerCase();
     const isOwner = (viewer) => Boolean(viewer && viewer.kind === 'user' && (
         viewer.role === 'owner' || String(viewer.username || '').toLowerCase() === ownerName));
 
