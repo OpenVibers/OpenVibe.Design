@@ -68,7 +68,7 @@ function load(env = process.env) {
 
         // Who alone may decide a rule a report proposes (the Network owner account). A username, as Network's own
         // owner guard uses, with the owner role as the other accepted claim.
-        ownerUsername: String(env.DESIGN_OWNER_USERNAME || env.OWNER_USERNAME || 'goosely'),
+        ownerUsername: String(env.DESIGN_OWNER_USERNAME || env.OWNER_USERNAME || 'alex'),
 
         // OpenVibe.Exchange's icon reference search (the Exchange platform API at api.openvibe.exchange, served by
         // OpenVibe.AI): Design mints its own client-credentials token (audience openvibe.ai, scope
@@ -108,7 +108,7 @@ function load(env = process.env) {
             repo: env.DESIGN_RULES_REPO || 'OpenVibers/OpenVibe.Design',
             registerPath: env.DESIGN_RULES_PATH || 'server/rules/register.js',
             branchPrefix: env.DESIGN_RULES_BRANCH_PREFIX || 'rules/research',
-            ownerUsername: String(env.DESIGN_OWNER_USERNAME || env.OWNER_USERNAME || 'goosely'),
+            ownerUsername: String(env.DESIGN_OWNER_USERNAME || env.OWNER_USERNAME || 'alex'),
 
         },
 

@@ -47,7 +47,7 @@ function demo(e) {
     const fx = `data-fx="${esc(e.fx)}"`;
     switch (e.demo) {
     case 'button': return `<button type="button" class="mo-btn" ${fx}>${e.id === 'glint' ? 'Go live' : e.id === 'ripple' ? 'Press anywhere on me' : 'Press me'}</button>`;
-    case 'card': return `<a class="mo-card" href="#mo-${esc(e.id)}" ${fx}><span class="mo-card-art">${art({})}</span><span><b>Goosely is live</b><small>Geese at dawn · 41 watching</small></span></a>`;
+    case 'card': return `<a class="mo-card" href="#mo-${esc(e.id)}" ${fx}><span class="mo-card-art">${art({})}</span><span><b>Alex is live</b><small>Geese at dawn · 41 watching</small></span></a>`;
     case 'poster': return `<div class="mo-poster" ${fx} tabindex="0"><span class="mo-poster-art">${art({ tone: 'white' })}</span><b>OpenVibe.Live</b><small>Go live from your browser</small></div>`;
     case 'list': return `<ul class="mo-list" ${fx} data-fx-stagger="70"><li>Live</li><li>Design</li><li>Codes</li><li>Tools</li><li>Games</li></ul>`;
     case 'number': return `<p class="mo-num"><b ${fx}>12,480</b><span>people went live from a browser</span></p>`;

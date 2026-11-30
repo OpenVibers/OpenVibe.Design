@@ -45,7 +45,7 @@ const report = {
     const ORIGIN = 'https://openvibe.design';
     const form = (o) => new URLSearchParams(o).toString();
     try {
-        const owner = t.network.addUser('goosely', { role: 'owner' });
+        const owner = t.network.addUser('alex', { role: 'owner' });
         const kim = t.network.addUser('kim');
         let researchId;
 

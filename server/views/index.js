@@ -66,7 +66,7 @@ function previews() {
     const shoe = (name, price, was, best) => `<li class="pv-shoe"><span class="pv-shoe-pic" aria-hidden="true">${kit.icon('shoe')}</span><b>${esc(name)}</b><span class="pv-price">${esc(price)}${was ? ` <s>${esc(was)}</s>` : ''}</span>${best ? '<em class="pv-chip">Best price</em>' : ''}</li>`;
     return `<div class="pv-frame pv-live" aria-label="Preview: a Live channel"><p class="pv-label">OpenVibe.Live</p>
 <div class="pv-video"><span class="pv-badge">LIVE</span><span class="pv-viewers">1.2k watching</span></div>
-<div class="pv-row"><span class="pv-av pv-av-lg" style="--h:30">G</span><span class="pv-col"><b>Seattle at night, chat picks the route</b><small>goosely · IRL</small></span><button type="button" class="pv-btn" tabindex="-1">Follow</button></div>
+<div class="pv-row"><span class="pv-av pv-av-lg" style="--h:30">A</span><span class="pv-col"><b>Seattle at night, chat picks the route</b><small>alex · IRL</small></span><button type="button" class="pv-btn" tabindex="-1">Follow</button></div>
 <ul class="pv-chat">${msg('maru', 200, 'left at the light!')}${msg('kiwi', 120, 'the view from here 😮')}${msg('teddy', 320, 'clip that')}</ul></div>
 <div class="pv-frame pv-chatroom" aria-label="Preview: a Chat room"><p class="pv-label">OpenVibe.Chat</p>
 <p class="pv-room"># night-owls <span class="pv-muted">· 38 here</span></p>
