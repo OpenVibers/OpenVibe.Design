@@ -1077,6 +1077,16 @@ html[data-ov-motion=off] .ar-vote-pair[data-pick] .ar-pickable{transform: none}
 .el-g-look { display: grid; place-items: center; min-height: 168px; padding: 14px; box-sizing: border-box;
   background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%), var(--bg-primary); }
 .el-g-look--pack { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: center; }
+/* A robot crowd mixer: the joystick over the first lines of its code. */
+.el-g-look--mixer { grid-template-rows: auto auto; gap: 10px; align-content: center; }
+.el-g-mixer-ic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-secondary)); }
+.el-g-mixer-ic svg, .el-g-mixer-ic [data-ov-icon] { width: 34px; height: 34px; }
+.el-g-mixer-peek { display: block; max-width: 100%; min-width: 0; overflow: hidden; white-space: pre; text-overflow: ellipsis; font: 12px/1.45 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: var(--text-secondary); opacity: .85; mask-image: linear-gradient(90deg, currentColor 70%, transparent); -webkit-mask-image: linear-gradient(90deg, currentColor 70%, transparent); }
+.el-g-code { margin: 8px 0 0; padding: 14px 16px; max-height: 70vh; overflow: auto; border: 1px solid var(--border); border-radius: 14px;
+  background: var(--bg-primary); font: 13px/1.55 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); color: var(--text-primary); tab-size: 4; }
+.el-g-code code { white-space: pre; }
 .el-g-mini { display: grid; place-items: center; min-width: 0; }
 .el-g-mini .dv-elx { min-width: 0; width: 100%; padding: 10px 12px; }
 .el-g-mini .dv-elx-label { font-size: .875rem; }
