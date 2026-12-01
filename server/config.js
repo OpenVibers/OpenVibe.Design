@@ -134,6 +134,9 @@ function load(env = process.env) {
             timeoutMs: 30_000,
         },
 
+        // OpenVibe.Bot: a crowd mixer's listing opens Bot to use it on a robot (its own replay, then the owner's pick).
+        bot: { publicUrl: trim(env.OV_BOT_URL || 'https://openvibe.bot') },
+
         // OpenVibe.Bench: Design creates tasks with its service token. A round uses its creator's Network token
         // so Bench can enforce personal budgets and prevent voting on one's own round.
         bench: {

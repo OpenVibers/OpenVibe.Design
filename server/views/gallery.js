@@ -28,7 +28,21 @@ function cardLook(l) {
     return `<span class="el-g-look el-g-look--pack" data-count="${Math.min(items.length, 4)}">${shown}${more}</span>`;
 }
 
+/** A robot crowd mixer's card: the joystick on the stage, and the first lines of its code under it. */
+function mixerLook(l) {
+    const code = String((l.document && l.document.source) || '').split('\n').map((s) => s.trimEnd()).filter((s) => s.trim() && !/^\s*\/\//.test(s)).slice(0, 4).join('\n');
+    return `<span class="el-g-look el-g-look--mixer"><span class="el-g-mixer-ic" aria-hidden="true">${kit.icon('joystick')}</span>${code ? `<code class="el-g-mixer-peek" aria-hidden="true">${esc(code)}</code>` : ''}</span>`;
+}
+
 function card(l) {
+    if (l.kind === 'mixer') {
+        return `<li class="el-g-card"><a href="/gallery/${encodeURIComponent(l.slug)}">
+${mixerLook(l)}
+<span class="el-g-text"><span class="el-g-kind">Robot mixer${l.remix_of ? ' · Remix' : ''}</span>
+<span class="el-g-title">${esc(l.name)}</span>
+<span class="el-g-summary">${esc(l.summary || '')}</span>
+<small class="el-g-by">${esc(l.author && l.author.name || 'A maker')} · steers a robot by its crowd</small></span></a></li>`;
+    }
     const items = itemsOf(l);
     const what = l.kind === 'pack' ? `Pack · ${plural(items.length, 'element')}` : 'Element';
     return `<li class="el-g-card"><a href="/gallery/${encodeURIComponent(l.slug)}">
@@ -39,7 +53,7 @@ ${cardLook(l)}
 <small class="el-g-by">${esc(l.author && l.author.name || 'A maker')} · ${plural(l.installs, 'install')} · ${esc(ratingText(l.rating))}</small></span></a></li>`;
 }
 
-const KINDS = [['', 'All', 'grid'], ['element', 'Elements', 'spark'], ['pack', 'Packs', 'folder']];
+const KINDS = [['', 'All', 'grid'], ['element', 'Elements', 'spark'], ['pack', 'Packs', 'folder'], ['mixer', 'Robot mixers', 'robot']];
 const SORTS = [['new', 'Newest'], ['installs', 'Most installed'], ['rating', 'Best rated']];
 
 /** The kind filters (icon, name and count: rule 134) and the order, as links: crawlable, no script. */
@@ -59,7 +73,7 @@ function filters({ q, kind, sort, counts }) {
 }
 
 function galleryPage({ listings = [], count = 0, counts = null, q = '', kind = '', sort = 'new', notice = null } = {}) {
-    const n = counts || { all: count, element: kind === 'element' ? count : 0, pack: kind === 'pack' ? count : 0 };
+    const n = counts || { all: count, element: kind === 'element' ? count : 0, pack: kind === 'pack' ? count : 0, mixer: kind === 'mixer' ? count : 0 };
     const empty = q
         ? kit.empty({ icon: 'search', title: `Nothing matches “${q}”`, text: 'Try another word, or make the control you were looking for.', action: { href: '/create', label: 'Make one' } })
         : kit.empty({ icon: 'spark', title: 'Nothing here yet', text: 'Make a control with AI and publish it from its preview.', action: { href: '/create', label: 'Make one' } });
@@ -119,7 +133,39 @@ ${kit.button({ label: myRating ? 'Update rating' : 'Rate it', type: 'submit', ki
 
 const remixButton = (next) => `<form method="post" action="${next}/remix">${kit.button({ label: 'Remix a copy', type: 'submit', kind: 'quiet', icon: 'copy' })}</form>`;
 
-function listingPage({ listing: l, viewer = {}, installed = null, myRating = null, canRemix = false, notice = null, error = null } = {}) {
+/**
+ * A robot crowd mixer (plan §H2 stage 3): what it does, its code to read (never run here), and one way to use it, on
+ * OpenVibe.Bot, where the copy plays back a recorded crowd and drives only after it passes and the owner picks it.
+ */
+function mixerPage({ l, signedIn, next, botUrl, report, notice, error }) {
+    const use = `${String(botUrl || 'https://openvibe.bot').replace(/\/+$/, '')}/mixers/from-design/${encodeURIComponent(l.id)}`;
+    const lines = String((l.document && l.document.source) || '').split('\n').length;
+    return layout({
+        title: l.name, description: l.summary || `${l.name}, a free crowd mixer for OpenVibe robots.`, path: next,
+        robots: l.status === 'published' ? 'index, follow' : 'noindex, nofollow',
+        active: '/gallery',
+        body: `<section class="el-page el-listing">
+${kit.head({ title: l.name, sub: ['Robot mixer', `by ${l.author && l.author.name || 'a maker'}`, plural(lines, 'line')].join(' · '), back: { href: '/gallery?kind=mixer', label: 'Robot mixers' }, actions: [kit.badge('Free', 'ok')] })}
+${notice ? kit.notice({ kind: 'ok', text: notice }) : ''}${error ? kit.notice({ kind: 'error', text: error }) : ''}
+${l.summary ? `<p class="el-g-lede">${esc(l.summary)}</p>` : ''}
+${l.remix_of ? `<p class="dv-fine">A remix of <a href="/gallery/${encodeURIComponent(l.remix_of)}">an earlier mixer</a>.</p>` : ''}
+<div class="el-g-detail">
+<div class="el-g-main">
+<h2 class="el-g-h">How it decides</h2>
+<p class="dv-fine">Every quarter second it gets what each person in the crowd is pushing, and answers one command. The owner, Mods, the speed cap and the robot's own limits always come after it.</p>
+<pre class="el-g-code" tabindex="0"><code>${esc((l.document && l.document.source) || '')}</code></pre>
+</div>
+<aside class="el-g-act" aria-label="Use it">
+<div class="el-g-btns el-g-btns--main">${kit.button({ href: use, label: 'Use on your robot', icon: 'robot' })}</div>
+<p class="dv-fine">Opens OpenVibe.Bot. Your copy plays back a recorded crowd first, and drives only after it passes and you pick it. Change it there and share it back as a remix that credits ${esc(l.author && l.author.name || 'the maker')}.</p>
+</aside>
+</div>
+${signedIn ? report : ''}
+</section>`,
+    });
+}
+
+function listingPage({ listing: l, viewer = {}, installed = null, myRating = null, canRemix = false, notice = null, error = null, botUrl = null } = {}) {
     const signedIn = viewer.kind === 'user';
     const next = `/gallery/${encodeURIComponent(l.slug)}`;
     const items = itemsOf(l);
@@ -130,6 +176,7 @@ function listingPage({ listing: l, viewer = {}, installed = null, myRating = nul
 <label>What is wrong? <textarea name="detail" maxlength="1000" rows="3"></textarea></label>
 ${kit.button({ label: 'Send report', type: 'submit', kind: 'quiet' })}</form><p class="dv-fine">Staff read every report; a report alone hides nothing.</p></details>`
         : '';
+    if (l.kind === 'mixer') return mixerPage({ l, signedIn, next, botUrl, report, notice, error });
     const own = signedIn && !canRemix && l.author && viewer.subject === l.author.subject
         ? '<p class="dv-fine">Yours. Other people can remix it, and every copy credits you.</p>' : '';
     return layout({

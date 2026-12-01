@@ -7,11 +7,17 @@
  * A listing is a validated ui.element@1 document or a ui.element-pack@1 pack, free, plus who made it and the
  * original it remixes. Installs add the element to the person's Live channel; ratings come only from people who
  * installed it; reports are rows for staff. Nothing here runs an element, calls a robot, or carries a price.
+ *
+ * A listing may also be a robot crowd mixer (plan §H2 stage 3): a bot.crowd-mixer@1 document, the code of
+ * mix(inputs, config, state) that OpenVibe.Bot runs in its sandbox. Design only shows the code; "Use on your robot"
+ * opens Bot, where a copy must pass its own replay before it drives. A remix is a new mixer that names its original.
  */
 const { isExplicit } = require('openvibe-sdk/no-looks');
 const { COMPONENTS, COMPONENT_NAMES, COMPONENT, validateElement } = require('../create/element');
 
 const MAX_DOC_BYTES = 262144;
+const MIXER = 'bot.crowd-mixer@1';
+const MAX_MIXER_CODE = 20000;   // Bot's own limit (server/crowd/custom.js MAX_CODE)
 const MAX_ITEMS = 24;
 const MAX_NAME = 120;
 const MAX_SUMMARY = 600;
@@ -87,15 +93,35 @@ function validatePack(doc) {
     return { kind: 'pack', name, summary, look: doc.items[0].look, doc };
 }
 
-/** Check one listing document. `ui.element-pack@1` is a pack; anything else is one element. */
+/** A robot crowd mixer: a name, a line, and the code Bot runs (never run here; drawn as text). */
+function validateMixer(doc) {
+    const name = plain(doc.name);
+    const summary = plain(doc.description);
+    const source = typeof doc.source === 'string' ? doc.source : '';
+    const reasons = [];
+    if (name.length < 1 || name.length > 80) reasons.push('A mixer needs a name of 1 to 80 characters.');
+    if (summary.length > 500) reasons.push('A mixer\'s description is longer than 500 characters.');
+    if (TEXT.test(name) || TEXT.test(summary)) reasons.push('A mixer\'s name and description carry no links or markup.');
+    if (isExplicit(name, summary)) reasons.push('The mixer carries explicit adult text.');
+    if (!source.trim() || source.length > MAX_MIXER_CODE) reasons.push(`A mixer's code is 1 to ${MAX_MIXER_CODE} characters.`);
+    else if (!/\bmix\b/.test(source)) reasons.push('A mixer\'s code defines mix(inputs, config, state).');
+    if (doc.price != null || doc.price_cents != null || doc.price_usd != null) reasons.push('Mixers are free: a listing cannot carry a price.');
+    if (reasons.length) throw bad(`The mixer is not valid: ${reasons.join(' ')}`);
+    const clean = { mixer: MIXER, name, description: summary, source, ...(doc.author ? { author: doc.author } : {}), sharing: 'gallery' };
+    return { kind: 'mixer', name, summary, look: null, doc: clean };
+}
+
+/** Check one listing document. `ui.element-pack@1` is a pack; `bot.crowd-mixer@1` a mixer; anything else one element. */
 function validateDocument(doc) {
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw bad('The listing has no element document.');
     let json;
     try { json = JSON.stringify(doc); } catch { throw bad('The document is not valid JSON.'); }
     if (Buffer.byteLength(json, 'utf8') > MAX_DOC_BYTES) throw bad(`The document is larger than ${Math.round(MAX_DOC_BYTES / 1024)} KB.`);
-    const got = doc.pack === 'ui.element-pack@1' ? validatePack(doc) : validateElementListing(doc);
+    const got = doc.mixer === MIXER ? validateMixer(doc) : doc.pack === 'ui.element-pack@1' ? validatePack(doc) : validateElementListing(doc);
     return { ...got, bytes: Buffer.byteLength(json, 'utf8') };
 }
+
+const KINDS = new Set(['element', 'pack', 'mixer']);
 
 function slugOf(name) {
     return String(name || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -132,7 +158,13 @@ function createGallery({ s, now = () => Date.now(), log = console } = {}) {
     async function publish({ subject, authorName, authorUsername, document: doc, source = 'design', sourceId = null, remixOf = null, official = false } = {}) {
         if (!official && !subject) throw bad('Publishing is a person\'s own action: sign in first.', 'gallery.sign_in', 401);
         let document = doc;
-        if (remixOf) {
+        // A mixer's remix is its own code (written in Bot, from the original's), naming the original: never a copy.
+        const mixerRemix = Boolean(remixOf && doc && doc.mixer === MIXER);
+        if (mixerRemix) {
+            const original = await get(remixOf);
+            if (!original || original.status !== 'published' || original.kind !== 'mixer') throw bad('The mixer you are remixing is not available.', 'gallery.remix_missing', 404);
+            remixOf = original.id;
+        } else if (remixOf) {
             const original = await get(remixOf);
             if (!original || original.status !== 'published') throw bad('The element you are remixing is not available.', 'gallery.remix_missing', 404);
             if (original.author.subject === subject && subject) throw bad('That is already your element.', 'gallery.remix_own');
@@ -176,7 +208,7 @@ function createGallery({ s, now = () => Date.now(), log = console } = {}) {
             args.push(`%${needle.replace(/[%_]/g, (c) => `\\${c}`)}%`);
             where.push(`(name ILIKE $${args.length} ESCAPE '\\' OR COALESCE(summary, '') ILIKE $${args.length} ESCAPE '\\')`);
         }
-        if (kind === 'element' || kind === 'pack') { args.push(kind); where.push(`kind = $${args.length}`); }
+        if (KINDS.has(kind)) { args.push(kind); where.push(`kind = $${args.length}`); }
         const order = sort === 'installs' ? 'installs DESC, created_at DESC'
             : sort === 'rating' ? 'CASE WHEN rating_count > 0 THEN rating_sum::float8 / rating_count ELSE 0 END DESC, rating_count DESC, created_at DESC'
                 : 'created_at DESC';
@@ -192,7 +224,7 @@ function createGallery({ s, now = () => Date.now(), log = console } = {}) {
             args.push(`%${needle.replace(/[%_]/g, (c) => `\\${c}`)}%`);
             where.push(`(name ILIKE $${args.length} ESCAPE '\\' OR COALESCE(summary, '') ILIKE $${args.length} ESCAPE '\\')`);
         }
-        if (kind === 'element' || kind === 'pack') { args.push(kind); where.push(`kind = $${args.length}`); }
+        if (KINDS.has(kind)) { args.push(kind); where.push(`kind = $${args.length}`); }
         const row = await s.db.maybe(`SELECT COUNT(*)::int AS n FROM design_element_listings WHERE ${where.join(' AND ')}`, args);
         return Number(row && row.n) || 0;
     }
@@ -299,4 +331,4 @@ function createGallery({ s, now = () => Date.now(), log = console } = {}) {
     return { publish, list, count, get, installedBy, ratingBy, install, rate, report, reports, reviewReport, setStatus, ensureOfficial, validateDocument, slugOf };
 }
 
-module.exports = { createGallery, validateDocument, validateElementListing, contentReasons, slugOf, COMPONENTS };
+module.exports = { createGallery, validateDocument, validateElementListing, validateMixer, contentReasons, slugOf, COMPONENTS, MIXER, KINDS };
