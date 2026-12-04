@@ -676,12 +676,13 @@ function createPageRoutes(ctx) {
     }
     r.get('/gallery', async (req, res) => {
         const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 120) : '';
-        const kind = ['element', 'pack', 'mixer'].includes(req.query.kind) ? req.query.kind : '';
+        const kind = ['element', 'pack', 'mixer', 'game'].includes(req.query.kind) ? req.query.kind : '';
         const sort = ['new', 'installs', 'rating'].includes(String(req.query.sort)) ? String(req.query.sort) : 'new';
         // The kind chips carry their counts (rule 134), so every one is read whichever one is open.
-        const [listings, all, element, pack, mixer] = await Promise.all([ctx.gallery.list({ q, kind, sort, limit: 60 }),
-            ctx.gallery.count({ q }), ctx.gallery.count({ q, kind: 'element' }), ctx.gallery.count({ q, kind: 'pack' }), ctx.gallery.count({ q, kind: 'mixer' })]);
-        const counts = { all, element, pack, mixer };
+        const [listings, all, element, pack, mixer, game] = await Promise.all([ctx.gallery.list({ q, kind, sort, limit: 60 }),
+            ctx.gallery.count({ q }), ctx.gallery.count({ q, kind: 'element' }), ctx.gallery.count({ q, kind: 'pack' }), ctx.gallery.count({ q, kind: 'mixer' }),
+            ctx.gallery.count({ q, kind: 'game' })]);
+        const counts = { all, element, pack, mixer, game };
         return page(res, 200, galleryView.galleryPage({ listings, count: kind ? counts[kind] : all, counts, q, kind, sort,
             notice: req.query.published === '1' ? 'Published to the gallery.' : null }), req.viewer, { cacheControl: 'public, max-age=60' });
     });
@@ -708,7 +709,7 @@ function createPageRoutes(ctx) {
     r.get('/gallery/:slug/try', async (req, res) => {
         const listing = await ctx.gallery.get(req.params.slug);
         if (!listing || listing.status !== 'published') return page(res, 404, views.notFound(), req.viewer);
-        if (listing.kind === 'mixer') return res.redirect(303, galleryNext(listing.slug));   // a mixer is tried in Bot's replay
+        if (listing.kind === 'mixer' || listing.kind === 'game') return res.redirect(303, galleryNext(listing.slug));   // tried in Bot's replay
         // A pack tries one of its elements at a time: ?item=N (0 first), with the others one tap away.
         const packItems = listing.kind === 'pack' && Array.isArray(listing.document.items) ? listing.document.items : null;
         const item = packItems ? Math.max(0, Math.min(packItems.length - 1, parseInt(req.query.item, 10) || 0)) : 0;
@@ -737,7 +738,7 @@ function createPageRoutes(ctx) {
             const listing = await ctx.gallery.get(req.params.slug);
             if (!listing) return res.sendStatus(404);
             // A mixer is used on a robot, from OpenVibe.Bot (the listing page's button), never put on a channel.
-            if (listing.kind === 'mixer') return res.redirect(303, galleryNext(listing.slug));
+            if (listing.kind === 'mixer' || listing.kind === 'game') return res.redirect(303, galleryNext(listing.slug));
             const library = await addListingToChannel(listing, tokenOf(req), (req.viewer && req.viewer.username) || null);
             await ctx.gallery.install({ listingId: listing.id, subject: subjectOf(req), channel: (req.viewer && req.viewer.username) || null, library });
             const suffix = library.error ? `?installed=1&library_error=${encodeURIComponent(library.error)}` : '?installed=1';
@@ -757,7 +758,7 @@ function createPageRoutes(ctx) {
         try {
             const listing = await ctx.gallery.get(req.params.slug);
             if (!listing || listing.status !== 'published') return res.sendStatus(404);
-            if (listing.kind === 'mixer') return res.redirect(303, galleryNext(listing.slug));   // remixed in Bot, on a robot
+            if (listing.kind === 'mixer' || listing.kind === 'game') return res.redirect(303, galleryNext(listing.slug));   // remixed in Bot, on a robot
             // An element remix opens as an editable copy in the canvas; a pack is copied as a pack listing that
             // credits the original (a pack's items are edited one at a time, after stage 2).
             if (listing.kind === 'pack') {

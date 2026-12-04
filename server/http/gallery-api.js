@@ -9,7 +9,7 @@
  *   GET  /api/v1/gallery/listings/:idOrSlug            public; one listing
  *   POST /api/v1/gallery/listings                      a person publishes {document, source, source_id, remix_of?}
  *
- * kind is element, pack or mixer (a robot crowd mixer that OpenVibe.Bot hands over, source 'bot', with the person's
+ * kind is element, pack, game (a stream game) or mixer (a robot crowd mixer); OpenVibe.Bot hands both over, source 'bot', with the person's
  * own token; plan §H2).
  *
  * The person is the credential (their Network token as a Bearer, or their session from this site); no service
@@ -32,7 +32,7 @@ function createGalleryApi(ctx) {
 
     r.get('/listings', async (req, res) => {
         const q = text(req.query.q, 120);
-        const kind = ['element', 'pack', 'mixer'].includes(req.query.kind) ? req.query.kind : null;
+        const kind = ['element', 'pack', 'mixer', 'game'].includes(req.query.kind) ? req.query.kind : null;
         const sort = ['new', 'installs', 'rating'].includes(String(req.query.sort)) ? String(req.query.sort) : 'new';
         const [listings, count] = await Promise.all([gallery.list({ q, kind, sort, limit: 96 }), gallery.count({ q, kind })]);
         return res.set('Cache-Control', 'public, max-age=30').json({ kind: 'elements', count, listings });

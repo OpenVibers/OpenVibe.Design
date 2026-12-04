@@ -34,7 +34,21 @@ function mixerLook(l) {
     return `<span class="el-g-look el-g-look--mixer"><span class="el-g-mixer-ic" aria-hidden="true">${kit.icon('joystick')}</span>${code ? `<code class="el-g-mixer-peek" aria-hidden="true">${esc(code)}</code>` : ''}</span>`;
 }
 
+/** A stage game's card: the controller on the stage, and the first lines of its code under it. */
+function gameLook(l) {
+    const code = String((l.document && l.document.source) || '').split('\n').map((s) => s.trimEnd()).filter((s) => s.trim() && !/^\s*\/\//.test(s)).slice(0, 4).join('\n');
+    return `<span class="el-g-look el-g-look--mixer el-g-look--game"><span class="el-g-mixer-ic" aria-hidden="true">${kit.icon('game')}</span>${code ? `<code class="el-g-mixer-peek" aria-hidden="true">${esc(code)}</code>` : ''}</span>`;
+}
+
 function card(l) {
+    if (l.kind === 'game') {
+        return `<li class="el-g-card"><a href="/gallery/${encodeURIComponent(l.slug)}">
+${gameLook(l)}
+<span class="el-g-text"><span class="el-g-kind">Stage game${l.remix_of ? ' · Remix' : ''}</span>
+<span class="el-g-title">${esc(l.name)}</span>
+<span class="el-g-summary">${esc(l.summary || '')}</span>
+<small class="el-g-by">${esc(l.author && l.author.name || 'A maker')} · a game viewers play over a stream</small></span></a></li>`;
+    }
     if (l.kind === 'mixer') {
         return `<li class="el-g-card"><a href="/gallery/${encodeURIComponent(l.slug)}">
 ${mixerLook(l)}
@@ -53,7 +67,7 @@ ${cardLook(l)}
 <small class="el-g-by">${esc(l.author && l.author.name || 'A maker')} · ${plural(l.installs, 'install')} · ${esc(ratingText(l.rating))}</small></span></a></li>`;
 }
 
-const KINDS = [['', 'All', 'grid'], ['element', 'Elements', 'spark'], ['pack', 'Packs', 'folder'], ['mixer', 'Robot mixers', 'robot']];
+const KINDS = [['', 'All', 'grid'], ['element', 'Elements', 'spark'], ['pack', 'Packs', 'folder'], ['game', 'Stage games', 'game'], ['mixer', 'Robot mixers', 'robot']];
 const SORTS = [['new', 'Newest'], ['installs', 'Most installed'], ['rating', 'Best rated']];
 
 /** The kind filters (icon, name and count: rule 134) and the order, as links: crawlable, no script. */
@@ -73,7 +87,7 @@ function filters({ q, kind, sort, counts }) {
 }
 
 function galleryPage({ listings = [], count = 0, counts = null, q = '', kind = '', sort = 'new', notice = null } = {}) {
-    const n = counts || { all: count, element: kind === 'element' ? count : 0, pack: kind === 'pack' ? count : 0, mixer: kind === 'mixer' ? count : 0 };
+    const n = counts || { all: count, element: kind === 'element' ? count : 0, pack: kind === 'pack' ? count : 0, mixer: kind === 'mixer' ? count : 0, game: kind === 'game' ? count : 0 };
     const empty = q
         ? kit.empty({ icon: 'search', title: `Nothing matches “${q}”`, text: 'Try another word, or make the control you were looking for.', action: { href: '/create', label: 'Make one' } })
         : kit.empty({ icon: 'spark', title: 'Nothing here yet', text: 'Make a control with AI and publish it from its preview.', action: { href: '/create', label: 'Make one' } });
@@ -165,6 +179,42 @@ ${signedIn ? report : ''}
     });
 }
 
+/**
+ * A stage game (the stage plan's gallery): Bot's recording of pretend viewers playing it, what it is, its code to read
+ * (never run here), and one way to use it: on OpenVibe.Bot, which checks the code again and puts it on your robot's
+ * stage, where Try it plays it before your viewers do.
+ */
+function gamePage({ l, signedIn, next, botUrl, report, notice, error }) {
+    const bot = String(botUrl || 'https://openvibe.bot').replace(/\/+$/, '');
+    const use = `${bot}/stage/from-design/${encodeURIComponent(l.id)}`;
+    const lines = String((l.document && l.document.source) || '').split('\n').length;
+    const files = (l.document && Array.isArray(l.document.assets) ? l.document.assets : []).length;
+    return layout({
+        title: l.name, description: l.summary || `${l.name}, a free game for OpenVibe streams.`, path: next,
+        robots: l.status === 'published' ? 'index, follow' : 'noindex, nofollow',
+        active: '/gallery',
+        body: `<section class="el-page el-listing">
+${kit.head({ title: l.name, sub: ['Stage game', `by ${l.author && l.author.name || 'a maker'}`, plural(lines, 'line'), ...(files ? [plural(files, 'file')] : [])].join(' · '), back: { href: '/gallery?kind=game', label: 'Stage games' }, actions: [kit.badge('Free', 'ok')] })}
+${notice ? kit.notice({ kind: 'ok', text: notice }) : ''}${error ? kit.notice({ kind: 'error', text: error }) : ''}
+${l.summary ? `<p class="el-g-lede">${esc(l.summary)}</p>` : ''}
+${l.remix_of ? `<p class="dv-fine">A remix of <a href="/gallery/${encodeURIComponent(l.remix_of)}">an earlier game</a>.</p>` : ''}
+<div class="el-g-detail">
+<div class="el-g-main">
+<div class="el-g-play"><iframe src="${esc(`${bot}/stage/gallery/${encodeURIComponent(l.id)}`)}" title="${esc(l.name)}, played by pretend viewers" loading="lazy"></iframe></div>
+<p class="dv-fine">Played by pretend viewers on OpenVibe.Bot, as your viewers would see it over your stream.</p>
+<details class="el-g-src"><summary>${kit.icon('code')}The code</summary>
+<pre class="el-g-code" tabindex="0"><code>${esc((l.document && l.document.source) || '')}</code></pre></details>
+</div>
+<aside class="el-g-act" aria-label="Use it">
+<div class="el-g-btns el-g-btns--main">${kit.button({ href: use, label: 'Use on your robot', icon: 'robot' })}</div>
+<p class="dv-fine">Opens OpenVibe.Bot. It goes on your robot's stage over your stream, with its pictures and sounds; Try it there plays it before your viewers do. Change it there and share it back as a remix that credits ${esc(l.author && l.author.name || 'the maker')}.</p>
+</aside>
+</div>
+${signedIn ? report : ''}
+</section>`,
+    });
+}
+
 function listingPage({ listing: l, viewer = {}, installed = null, myRating = null, canRemix = false, notice = null, error = null, botUrl = null } = {}) {
     const signedIn = viewer.kind === 'user';
     const next = `/gallery/${encodeURIComponent(l.slug)}`;
@@ -177,6 +227,7 @@ function listingPage({ listing: l, viewer = {}, installed = null, myRating = nul
 ${kit.button({ label: 'Send report', type: 'submit', kind: 'quiet' })}</form><p class="dv-fine">Staff read every report; a report alone hides nothing.</p></details>`
         : '';
     if (l.kind === 'mixer') return mixerPage({ l, signedIn, next, botUrl, report, notice, error });
+    if (l.kind === 'game') return gamePage({ l, signedIn, next, botUrl, report, notice, error });
     const own = signedIn && !canRemix && l.author && viewer.subject === l.author.subject
         ? '<p class="dv-fine">Yours. Other people can remix it, and every copy credits you.</p>' : '';
     return layout({

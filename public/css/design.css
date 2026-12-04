@@ -1084,6 +1084,12 @@ html[data-ov-motion=off] .ar-vote-pair[data-pick] .ar-pickable{transform: none}
 .el-g-mixer-ic svg, .el-g-mixer-ic [data-ov-icon] { width: 34px; height: 34px; }
 .el-g-mixer-peek { display: block; max-width: 100%; min-width: 0; overflow: hidden; white-space: pre; text-overflow: ellipsis; font: 12px/1.45 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   color: var(--text-secondary); opacity: .85; mask-image: linear-gradient(90deg, currentColor 70%, transparent); -webkit-mask-image: linear-gradient(90deg, currentColor 70%, transparent); }
+/* A stage game: Bot's recording of pretend viewers playing it (16:9), and its code folded under it. */
+.el-g-play { aspect-ratio: 16 / 9; max-width: 100%; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: var(--bg-primary); }
+.el-g-play iframe { display: block; width: 100%; height: 100%; border: 0; }
+.el-g-src { margin-top: 14px; }
+.el-g-src summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 600; }
+.el-g-src summary svg { width: 20px; height: 20px; }
 .el-g-code { margin: 8px 0 0; padding: 14px 16px; max-height: 70vh; overflow: auto; border: 1px solid var(--border); border-radius: 14px;
   background: var(--bg-primary); font: 13px/1.55 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); color: var(--text-primary); tab-size: 4; }
 .el-g-code code { white-space: pre; }
