@@ -11,6 +11,11 @@
  * A listing may also be a robot crowd mixer (plan §H2 stage 3): a bot.crowd-mixer@1 document, the code of
  * mix(inputs, config, state) that OpenVibe.Bot runs in its sandbox. Design only shows the code; "Use on your robot"
  * opens Bot, where a copy must pass its own replay before it drives. A remix is a new mixer that names its original.
+ *
+ * And a stage game (bot.stage-game@1): a game that plays over a stream, its code (QuickJS on Bot), the owner's options
+ * and looks for it, and the pictures and sounds it uses, named by their sha256 (Bot keeps the bytes). Design shows the
+ * code as text and Bot's recording of pretend viewers playing it; "Use on your robot" opens Bot, which checks the code
+ * again before it runs. A remix is a new game that names its original.
  */
 const { isExplicit } = require('openvibe-sdk/no-looks');
 const { COMPONENTS, COMPONENT_NAMES, COMPONENT, validateElement } = require('../create/element');
@@ -18,6 +23,12 @@ const { COMPONENTS, COMPONENT_NAMES, COMPONENT, validateElement } = require('../
 const MAX_DOC_BYTES = 262144;
 const MIXER = 'bot.crowd-mixer@1';
 const MAX_MIXER_CODE = 20000;   // Bot's own limit (server/crowd/custom.js MAX_CODE)
+const GAME = 'bot.stage-game@1';
+const MAX_GAME_CODE = 40000;    // Bot's own limit (server/stage/catalog.js MAX_CODE)
+const MAX_GAME_PROPS = 65536;
+const MAX_GAME_ASSETS = 64;
+const ASSET_ID = /^[0-9a-f]{64}$/;
+const ASSET_EXT = /^(png|webp|gif|mp3|ogg|wav)$/;
 const MAX_ITEMS = 24;
 const MAX_NAME = 120;
 const MAX_SUMMARY = 600;
@@ -111,17 +122,51 @@ function validateMixer(doc) {
     return { kind: 'mixer', name, summary, look: null, doc: clean };
 }
 
-/** Check one listing document. `ui.element-pack@1` is a pack; `bot.crowd-mixer@1` a mixer; anything else one element. */
+/**
+ * A stage game: a name, a line, its code (never run here), what its owner set for it (props: options, looks, sounds,
+ * settings; plain data, no links or markup in any of its words) and its files by sha256.
+ */
+function validateGame(doc) {
+    const name = plain(doc.name);
+    const summary = plain(doc.description);
+    const source = typeof doc.source === 'string' ? doc.source : '';
+    const props = doc.props == null ? {} : doc.props;
+    const assets = doc.assets == null ? [] : doc.assets;
+    const reasons = [];
+    if (name.length < 1 || name.length > 80) reasons.push('A game needs a name of 1 to 80 characters.');
+    if (summary.length > 500) reasons.push('A game\'s description is longer than 500 characters.');
+    if (TEXT.test(name) || TEXT.test(summary)) reasons.push('A game\'s name and description carry no links or markup.');
+    if (isExplicit(name, summary)) reasons.push('The game carries explicit adult text.');
+    if (!source.trim() || source.length > MAX_GAME_CODE) reasons.push(`A game's code is 1 to ${MAX_GAME_CODE} characters.`);
+    else if (!/module\.exports/.test(source)) reasons.push('A game\'s code sets module.exports (openvibe.bot/docs/stage.md).');
+    if (!props || typeof props !== 'object' || Array.isArray(props)) reasons.push('A game\'s props are an object.');
+    else {
+        if (Buffer.byteLength(JSON.stringify(props), 'utf8') > MAX_GAME_PROPS) reasons.push(`A game's props are larger than ${MAX_GAME_PROPS / 1024} KB.`);
+        if (stringsIn(props).some((v) => TEXT.test(v))) reasons.push('A game\'s options and looks carry no links or markup.');
+        if (isExplicit(...stringsIn(props).slice(0, 200))) reasons.push('The game\'s options carry explicit adult text.');
+    }
+    if (!Array.isArray(assets) || assets.length > MAX_GAME_ASSETS) reasons.push(`A game names up to ${MAX_GAME_ASSETS} files.`);
+    else if (!assets.every((a) => a && ASSET_ID.test(String(a.id)) && ASSET_EXT.test(String(a.ext)) && (a.name == null || (typeof a.name === 'string' && a.name.length <= 80 && !TEXT.test(a.name))))) {
+        reasons.push('A game\'s files are { id: sha256, ext: png|webp|gif|mp3|ogg|wav, name }.');
+    }
+    if (doc.price != null || doc.price_cents != null || doc.price_usd != null) reasons.push('Games here are free: a listing cannot carry a price.');
+    if (reasons.length) throw bad(`The game is not valid: ${reasons.join(' ')}`);
+    const files = assets.map((a) => ({ id: String(a.id), ext: String(a.ext), ...(a.name ? { name: plain(a.name).slice(0, 80) } : {}) }));
+    const clean = { game: GAME, name, description: summary, source, props, assets: files, ...(doc.author ? { author: doc.author } : {}), sharing: 'gallery' };
+    return { kind: 'game', name, summary, look: null, doc: clean };
+}
+
+/** Check one listing document: `ui.element-pack@1` a pack, `bot.crowd-mixer@1` a mixer, `bot.stage-game@1` a game, anything else one element. */
 function validateDocument(doc) {
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw bad('The listing has no element document.');
     let json;
     try { json = JSON.stringify(doc); } catch { throw bad('The document is not valid JSON.'); }
     if (Buffer.byteLength(json, 'utf8') > MAX_DOC_BYTES) throw bad(`The document is larger than ${Math.round(MAX_DOC_BYTES / 1024)} KB.`);
-    const got = doc.mixer === MIXER ? validateMixer(doc) : doc.pack === 'ui.element-pack@1' ? validatePack(doc) : validateElementListing(doc);
+    const got = doc.mixer === MIXER ? validateMixer(doc) : doc.game === GAME ? validateGame(doc) : doc.pack === 'ui.element-pack@1' ? validatePack(doc) : validateElementListing(doc);
     return { ...got, bytes: Buffer.byteLength(json, 'utf8') };
 }
 
-const KINDS = new Set(['element', 'pack', 'mixer']);
+const KINDS = new Set(['element', 'pack', 'mixer', 'game']);
 
 function slugOf(name) {
     return String(name || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -158,11 +203,12 @@ function createGallery({ s, now = () => Date.now(), log = console } = {}) {
     async function publish({ subject, authorName, authorUsername, document: doc, source = 'design', sourceId = null, remixOf = null, official = false } = {}) {
         if (!official && !subject) throw bad('Publishing is a person\'s own action: sign in first.', 'gallery.sign_in', 401);
         let document = doc;
-        // A mixer's remix is its own code (written in Bot, from the original's), naming the original: never a copy.
-        const mixerRemix = Boolean(remixOf && doc && doc.mixer === MIXER);
-        if (mixerRemix) {
+        // A mixer's or a game's remix is its own code (written in Bot, from the original's), naming the original: never a
+        // copy made here.
+        const botKind = doc && doc.mixer === MIXER ? 'mixer' : doc && doc.game === GAME ? 'game' : null;
+        if (remixOf && botKind) {
             const original = await get(remixOf);
-            if (!original || original.status !== 'published' || original.kind !== 'mixer') throw bad('The mixer you are remixing is not available.', 'gallery.remix_missing', 404);
+            if (!original || original.status !== 'published' || original.kind !== botKind) throw bad(`The ${botKind} you are remixing is not available.`, 'gallery.remix_missing', 404);
             remixOf = original.id;
         } else if (remixOf) {
             const original = await get(remixOf);
@@ -331,4 +377,4 @@ function createGallery({ s, now = () => Date.now(), log = console } = {}) {
     return { publish, list, count, get, installedBy, ratingBy, install, rate, report, reports, reviewReport, setStatus, ensureOfficial, validateDocument, slugOf };
 }
 
-module.exports = { createGallery, validateDocument, validateElementListing, validateMixer, contentReasons, slugOf, COMPONENTS, MIXER, KINDS };
+module.exports = { createGallery, validateDocument, validateElementListing, validateMixer, validateGame, contentReasons, slugOf, COMPONENTS, MIXER, GAME, KINDS };
