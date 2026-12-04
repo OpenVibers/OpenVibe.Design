@@ -1084,6 +1084,9 @@ html[data-ov-motion=off] .ar-vote-pair[data-pick] .ar-pickable{transform: none}
 .el-g-mixer-ic svg, .el-g-mixer-ic [data-ov-icon] { width: 34px; height: 34px; }
 .el-g-mixer-peek { display: block; max-width: 100%; min-width: 0; overflow: hidden; white-space: pre; text-overflow: ellipsis; font: 12px/1.45 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   color: var(--text-secondary); opacity: .85; mask-image: linear-gradient(90deg, currentColor 70%, transparent); -webkit-mask-image: linear-gradient(90deg, currentColor 70%, transparent); }
+/* A stage game's card: Bot's recording fills the stage (16:9 inside it); the controller shows until it paints. */
+.el-g-look--game { position: relative; padding: 0; overflow: hidden; }
+.el-g-look--game iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
 /* A stage game: Bot's recording of pretend viewers playing it (16:9), and its code folded under it. */
 .el-g-play { aspect-ratio: 16 / 9; max-width: 100%; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: var(--bg-primary); }
 .el-g-play iframe { display: block; width: 100%; height: 100%; border: 0; }

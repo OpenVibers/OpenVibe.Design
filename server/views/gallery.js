@@ -34,16 +34,19 @@ function mixerLook(l) {
     return `<span class="el-g-look el-g-look--mixer"><span class="el-g-mixer-ic" aria-hidden="true">${kit.icon('joystick')}</span>${code ? `<code class="el-g-mixer-peek" aria-hidden="true">${esc(code)}</code>` : ''}</span>`;
 }
 
-/** A stage game's card: the controller on the stage, and the first lines of its code under it. */
-function gameLook(l) {
-    const code = String((l.document && l.document.source) || '').split('\n').map((s) => s.trimEnd()).filter((s) => s.trim() && !/^\s*\/\//.test(s)).slice(0, 4).join('\n');
-    return `<span class="el-g-look el-g-look--mixer el-g-look--game"><span class="el-g-mixer-ic" aria-hidden="true">${kit.icon('game')}</span>${code ? `<code class="el-g-mixer-peek" aria-hidden="true">${esc(code)}</code>` : ''}</span>`;
+/**
+ * A stage game's card: the game itself, played by pretend viewers on OpenVibe.Bot (a frame loaded only when the card
+ * comes near the screen; it takes no taps, so the whole card stays one link), the controller under it until it plays.
+ */
+function gameLook(l, botUrl) {
+    const bot = String(botUrl || 'https://openvibe.bot').replace(/\/+$/, '');
+    return `<span class="el-g-look el-g-look--game"><span class="el-g-mixer-ic" aria-hidden="true">${kit.icon('game')}</span><iframe src="${esc(`${bot}/stage/gallery/${encodeURIComponent(l.id)}?card=1`)}" loading="lazy" tabindex="-1" aria-hidden="true" title=""></iframe></span>`;
 }
 
-function card(l) {
+function card(l, botUrl) {
     if (l.kind === 'game') {
         return `<li class="el-g-card"><a href="/gallery/${encodeURIComponent(l.slug)}">
-${gameLook(l)}
+${gameLook(l, botUrl)}
 <span class="el-g-text"><span class="el-g-kind">Stage game${l.remix_of ? ' · Remix' : ''}</span>
 <span class="el-g-title">${esc(l.name)}</span>
 <span class="el-g-summary">${esc(l.summary || '')}</span>
@@ -86,7 +89,7 @@ function filters({ q, kind, sort, counts }) {
     return `<div class="el-g-filters"><nav class="el-g-chips" aria-label="Kind">${chips}</nav><nav class="el-g-sort" aria-label="Order">${order}</nav></div>`;
 }
 
-function galleryPage({ listings = [], count = 0, counts = null, q = '', kind = '', sort = 'new', notice = null } = {}) {
+function galleryPage({ listings = [], count = 0, counts = null, q = '', kind = '', sort = 'new', notice = null, botUrl = null } = {}) {
     const n = counts || { all: count, element: kind === 'element' ? count : 0, pack: kind === 'pack' ? count : 0, mixer: kind === 'mixer' ? count : 0, game: kind === 'game' ? count : 0 };
     const empty = q
         ? kit.empty({ icon: 'search', title: `Nothing matches “${q}”`, text: 'Try another word, or make the control you were looking for.', action: { href: '/create', label: 'Make one' } })
@@ -96,7 +99,7 @@ ${kit.head({ title: 'Elements and packs', sub: 'Free controls, buttons and strea
 ${notice ? kit.notice({ kind: 'ok', text: notice }) : ''}
 ${kit.find({ action: '/gallery', value: q, placeholder: 'Search elements and packs', hidden: { ...(kind ? { kind } : {}), ...(sort !== 'new' ? { sort } : {}) } })}
 ${filters({ q, kind, sort, counts: n })}
-${listings.length ? `<ul class="el-g-list">${listings.map(card).join('')}</ul>` : empty}
+${listings.length ? `<ul class="el-g-list">${listings.map((l) => card(l, botUrl)).join('')}</ul>` : empty}
 </section>`;
     return layout({ title: 'Elements and packs', description: 'Free buttons, controls and stream widgets people made with AI: try one, install it on your channel, or remix it.', path: '/gallery', body, active: '/gallery' });
 }

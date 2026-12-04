@@ -683,7 +683,7 @@ function createPageRoutes(ctx) {
             ctx.gallery.count({ q }), ctx.gallery.count({ q, kind: 'element' }), ctx.gallery.count({ q, kind: 'pack' }), ctx.gallery.count({ q, kind: 'mixer' }),
             ctx.gallery.count({ q, kind: 'game' })]);
         const counts = { all, element, pack, mixer, game };
-        return page(res, 200, galleryView.galleryPage({ listings, count: kind ? counts[kind] : all, counts, q, kind, sort,
+        return page(res, 200, galleryView.galleryPage({ listings, count: kind ? counts[kind] : all, counts, q, kind, sort, botUrl: config.bot.publicUrl,
             notice: req.query.published === '1' ? 'Published to the gallery.' : null }), req.viewer, { cacheControl: 'public, max-age=60' });
     });
     r.get('/gallery/moderation', async (req, res) => {

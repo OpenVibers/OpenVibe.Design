@@ -39,6 +39,7 @@ const GAME = {
             assert.strictEqual(all.status, 200, all.text);
             assert.ok(all.text.includes('Bubble Pop') && all.text.includes('Stage game'));
             assert.match(all.text, /Stage games<\/span><span class="el-g-n">1</);
+            assert.ok(all.text.includes(`src="https://openvibe.bot/stage/gallery/${listing.id}?card=1" loading="lazy"`), 'its card plays the game, loaded when near the screen');
             const page = await t.get(`/gallery/${listing.slug}`);
             assert.strictEqual(page.status, 200, page.text);
             assert.ok(page.text.includes(`src="https://openvibe.bot/stage/gallery/${listing.id}"`), 'Bot\'s recording plays on the listing');
