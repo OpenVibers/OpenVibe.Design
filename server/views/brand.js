@@ -177,7 +177,7 @@ mark.svg({ form: 'heavy' });        // 22 px and under`;
     const rules = `<section class="br-sec" aria-labelledby="br-rules">
   <div class="br-sec-head"><h2 id="br-rules">Keep it itself</h2></div>
   <div class="br-rules">
-    ${rule(true, 'give it room.', 'Leave the width of the ring&rsquo;s stroke clear on every side, and more beside a name.', `<span class="br-room">${art({})}</span>`)}
+    ${rule(true, 'let it fill a picture.', 'In a profile picture, an app icon or a logo slot the mark fills the frame: a hair of margin, never a border of empty space. Beside a name, leave the width of the ring&rsquo;s stroke clear.', `<span class="br-room br-room--fill">${art({})}</span>`)}
     ${rule(true, 'use one colour when two won&rsquo;t do.', 'Ink on paper and white on colour are the only other ways to draw it.', `${art({ tone: 'ink' })}`)}
     ${rule(false, 'recolour, rotate or outline it.', 'A violet O or a slanted V is someone else&rsquo;s mark.', `<span class="br-wrong">${art({ tone: { o: C.v, v: C.o } })}</span>`)}
     ${rule(false, 'spin it, or tick it for anything but done.', 'A loading mark bobs and breathes; the tick is the only way it says yes.', `<span class="br-wrong br-wrong--spin">${art({})}</span>`)}
@@ -202,7 +202,27 @@ mark.svg({ form: 'heavy' });        // 22 px and under`;
   <div class="br-mo-use"><h3>The live mark, on any page</h3>${kit.snippet({ code: useLive, id: 'br-motion-live', label: 'Copy the HTML' })}</div>
 </section>`;
 
-    const body = `<article class="br">${hero}${moves}${motion}${sizes}${grounds}${names}${colours}${use}${rules}</article>`;
+    // The kit: ready-made pictures for other sites' profile, logo and banner slots (scripts/brand-kit.js renders them
+    // from the same mark). Static uploads use the default look; seasonal art is for places that switch theme live.
+    const KIT = [
+        ['openvibe-avatar-1024.png', 'Profile picture', '1024 × 1024 · the mark edge to edge on the night sky', 'avatar'],
+        ['openvibe-mark-clear.png', 'The mark, clear', 'transparent PNG, trimmed to the mark', 'mark'],
+        ['openvibe-logo-dark.png', 'Logo, dark name', 'mark + OpenVibe in Nunito, for light grounds', 'logo'],
+        ['openvibe-logo-white.png', 'Logo, white name', 'for dark grounds and photos', 'logo is-dark'],
+        ['openvibe-banner-1500x500.jpg', 'Banner 1500 × 500', 'X / Twitter, Bluesky, Mastodon headers', 'banner'],
+        ['openvibe-banner-1584x396.jpg', 'Banner 1584 × 396', 'LinkedIn and wide headers', 'banner'],
+        ['openvibe-banner-2560x1440.jpg', 'Channel art 2560 × 1440', 'YouTube and Twitch channel art (centre safe area)', 'banner'],
+        ['openvibe-card-1200x630.jpg', 'Link card 1200 × 630', 'Open Graph previews, app listings', 'banner'],
+    ];
+    const kitCard = ([file, label, note, kind]) => `<figure class="br-kit-card br-kit-card--${kind.split(' ')[0]}${kind.includes('is-dark') ? ' is-dark' : ''}">
+      <a class="br-kit-pic" href="${esc(asset('brand/kit/' + file))}" download="${esc(file)}"><img src="${esc(asset('brand/kit/' + file))}" alt="${esc(label)}" loading="lazy" decoding="async"></a>
+      <figcaption><b>${esc(label)}</b><small>${esc(note)}</small></figcaption></figure>`;
+    const kitSec = `<section class="br-sec" id="kit" aria-labelledby="br-kit">
+  <div class="br-sec-head"><h2 id="br-kit">Profile pictures, logos and banners</h2><p>Ready for any site that asks for a picture: a profile, a payment page, a listing, a channel. The mark fills its frame, the name is written www.OpenVibe.Network where a name fits, and these always use the default look; a season dresses only places that switch theme by themselves.</p></div>
+  <div class="br-kit">${KIT.map(kitCard).join('')}</div>
+</section>`;
+
+    const body = `<article class="br">${hero}${moves}${motion}${kitSec}${sizes}${grounds}${names}${colours}${use}${rules}</article>`;
     return layout({
         title: 'The OpenVibe mark',
         description: 'The OpenVibe mark: a ring O and a round V. What each of its moves means, its forms, colours and the names beside it, with the SVG files and the code to use it on any site.',

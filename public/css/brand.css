@@ -166,3 +166,16 @@ html[data-ov-motion=off] .br:not([data-fx-demo]) .br-files a:hover{transform:non
 }
 /* Design rule 201: the intro is one line on a computer, at most two on a phone. */
 @media (max-width: 640px) { .br-lede { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
+
+/* The kit (12-05): download cards, pictures shown at their own shape, the mark filling its frame. */
+.br-kit { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 14px; }
+.br-kit-card { margin: 0; display: grid; gap: 8px; min-width: 0; }
+.br-kit-pic { display: grid; place-items: center; border: 1px solid var(--border, rgba(255,255,255,.1)); border-radius: 14px; overflow: hidden; background: var(--bg-secondary, #111826); aspect-ratio: 16 / 9; }
+.br-kit-pic img { width: 100%; height: 100%; object-fit: contain; }
+.br-kit-card--avatar .br-kit-pic img, .br-kit-card--banner .br-kit-pic img { object-fit: cover; }
+.br-kit-card--logo .br-kit-pic, .br-kit-card--mark .br-kit-pic { background: #f4f6fb; padding: 10px; }
+.br-kit-card--logo.is-dark .br-kit-pic { background: #0a0f18; }
+.br-kit-card figcaption { display: grid; gap: 2px; min-width: 0; }
+.br-kit-card figcaption small { color: var(--text-muted, #7d8aa0); font-size: 13px; }
+.br-kit-pic:focus-visible { outline: 2px solid var(--accent, #4f7cff); outline-offset: 2px; }
+.br-room--fill { padding: 0; }

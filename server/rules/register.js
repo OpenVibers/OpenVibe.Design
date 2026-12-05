@@ -27,6 +27,14 @@ const R = (id, area, rule, detail, decided, why, see = [], checked = []) => ({ i
 
 const RULES = Object.freeze([
     // ── Honest pages ──
+    R('name-as-address', 'words', 'Write the name as an address: www.OpenVibe.Network.',
+        'Where a field holds a public name (a payment descriptor, a business name, an app or channel name) write www.OpenVibe.Network (WWW.OPENVIBE.NETWORK in capitals) so people read it as a place they can go; short slots use OpenVibe.Network, then OPENVIBE. Links stay https://openvibe.network.',
+        '2026-12-05', 'The owner typed WWW. into Stripe\u2019s statement descriptor himself: \u201cso people know it\u2019s a URL.\u201d'),
+    R('one-public-contact', 'words', 'One public contact: Contact@OpenVibe.Network and +1 (360) 395-0067.',
+        'Support email, support phone, receipts and listings everywhere use these two; a public page names the city (Arlington, Washington), never a street address or a personal number. Government and identity checks are the owner\u2019s own and stay off public pages.',
+        '2026-12-05', 'Old accounts showed three different emails, a personal number and an old product\u2019s name.',
+        [{ label: 'Contact', href: 'https://openvibe.network/contact' }]),
+
     R('no-fake-content', 'honest', 'Never show content that is not real.',
         'No sample rows, invented counts, filler testimonials or "coming soon" sections dressed as content. An empty place says it is empty and offers one way forward.',
         '2026-10-31', 'Placeholder sections and invented numbers made pages look full and told people nothing.',
@@ -302,6 +310,14 @@ const RULES = Object.freeze([
         'The gap where the V crosses the ring is a mask, so it holds on any ground; a heavier form serves 22 px and below.',
         '2026-10-31', 'Chosen from the mark studies as the network’s logo.',
         [{ label: 'The mark', href: '/brand' }]),
+    R('mark-fills-its-frame', 'look', 'In a picture, the mark fills its frame.',
+        'A profile picture, app icon, logo slot or link card shows the OV mark edge to edge: about 92% of a square, wide logos trimmed to the artwork with a hair of margin, banners scaled so nothing clips. Clear space around the mark is for when it stands beside a name, never a border of empty sky inside a picture. Our own dynamic marks follow the same rule.',
+        '2026-12-05', 'The owner, on Square\u2019s receipt showing a small OV in a padded tile: \u201cwaste of space \u2026 I\u2019d rather have the OV easier to see.\u201d',
+        [{ label: 'The kit', href: '/brand#kit' }]),
+    R('static-art-default-look', 'look', 'Pictures uploaded elsewhere use the default look; seasons only where the theme is live.',
+        'Art we hand to another company (a payment page, an app listing, a social profile) is the default blue night sky and never seasonal, because nobody comes back to swap it. Seasonal looks dress only places that pass the theme live: our own sites and anything that reads the theme system.',
+        '2026-12-05', 'Seasonal uploads would need someone to replace them every month on every site.',
+        [{ label: 'The kit', href: '/brand#kit' }, { label: 'Themes', href: '/themes' }]),
     R('real-maker-marks', 'look', 'An AI maker is shown by its own mark, never initials in a circle.',
         'Unknown makers get the neutral spark; a mark is chosen by the maker’s id, so a name saying "OpenAI-compatible" never draws OpenAI’s.',
         '2026-11-09', 'Home-drawn model glyphs read as "what is it even supposed to be?"'),
