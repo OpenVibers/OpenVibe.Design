@@ -10,6 +10,7 @@ const link = (name) => `/components/${name}`;
 // A live demo built from openvibe-shared's own files loads them, as a site does.
 const PAGE_EXTRA = {
     'thread-composer': { shared: ['ov-thread.js'], sharedStyles: ['thread.css'] },
+    'comment-thread': { shared: ['ov-thread.js'], sharedStyles: ['thread.css', 'thread-inline.css'] },
     'search-field': { shared: ['ov-searchbox.js'] },
     'form-controls': { sharedStyles: ['ov-forms.css'] },
     chat: { shared: ['messages.js', 'ov-composer.js'], sharedStyles: ['messages.css'], scripts: ['js/component-chat.js'] },
@@ -31,6 +32,14 @@ const demo = {
 <div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" class="ovk-btn">A button</button><button type="button" class="ovk-btn ovk-btn--primary">Primary</button></div></div>`,
     // The real field, searching this site's own components, rules and themes (GET /api/v1/suggest).
     'search-field': () => `<form class="cr-search" action="/components" role="search" style="max-width:560px"><input name="q" placeholder="Search" aria-label="Search OpenVibe.Design" data-ov-searchbox="/api/v1/suggest" data-ov-examples="components|rules|themes"></form><p class="cr-note">Type “me”, then Tab. Press / from anywhere on the page.</p>`,
+    // A Community thread in the forum layout (Shared 4.364.0): numbered posts, Quote, a quote block, one reply.
+    'comment-thread': () => thread.renderThread({
+        answer: { thread: { id: 'cth_DemoDemoDemoDemoDemo12' }, comments: [
+            { id: 1, message: 'The robot finally looked down at the floor in this clip.', author: { username: 'alex', display_name: 'Alex' }, created_at: '2026-12-05T12:00:00Z', reply_count: 1,
+                replies: [{ id: 2, reply_to_id: 1, reply_to: { display_name: 'Alex' }, message: '> Alex wrote:\n> The robot finally looked down\n\nIt took three tries, but yes.', author: { username: 'sam', display_name: 'Sam' }, created_at: '2026-12-05T12:05:00Z' }] },
+            { id: 3, message: 'Where can I get the same camera head?', author: { username: 'dee', display_name: 'Dee' }, created_at: '2026-12-05T13:00:00Z' }] },
+        base: '/components/comment-thread', post: '#', remove: '#', signedIn: true, layout: 'forum', forumLink: false, attachmentsAllowed: false,
+    }),
     'thread-composer': () => thread.composer({ action: '#', method: 'get', placeholder: 'Ask anything', tools: kit.sheetButton({ sheet: 'cr-options', label: 'Options', icon: 'more', iconOnly: false }), attach: { name: 'files' }, id: 'cr-composer' }) + kit.sheet({ id: 'cr-options', title: 'Options', body: kit.seg({ name: 'cr-model', label: 'Model', options: [['auto', 'Auto'], ['fast', 'Fast']], value: 'auto' }) }),
     chat: () => `<div class="cr-chat"><div class="cr-chat-views" role="group" aria-label="How messages look"><button type="button" class="ovk-btn ovk-btn--quiet" data-cr-chat-view="room" aria-pressed="true">Room lines</button><button type="button" class="ovk-btn ovk-btn--quiet" data-cr-chat-view="bubbles" aria-pressed="false">Bubbles</button></div><ol class="ovm-messages" id="cr-chat-list" aria-label="Demo conversation"></ol><div id="cr-chat-box"></div><p class="ds-fine">Hover a message (on a phone, tap it): reply, edit, translate and copy are one cluster at its corner. Edit puts the words in the box; Enter saves, Esc puts back what was there. The demo keeps its messages on this page.</p></div>`,
     // The picker: three ways it opens (a long list with sections and search, several at once, a short menu).
