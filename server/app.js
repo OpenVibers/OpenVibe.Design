@@ -290,6 +290,8 @@ async function createApp(opts = {}) {
     app.use('/js', express.static(path.join(PUBLIC_DIR, 'js'), { index: false, redirect: false, setHeaders: setAssetHeaders }));
     // The mark's intro, as the files /brand offers to download.
     app.use('/brand/motion', express.static(path.join(PUBLIC_DIR, 'brand', 'motion'), { index: false, redirect: false, setHeaders: setAssetHeaders }));
+    // The brand kit's pictures (/brand#kit): profile pictures, logos and banners made by scripts/brand-kit.js.
+    app.use('/brand/kit', express.static(path.join(PUBLIC_DIR, 'brand', 'kit'), { index: false, redirect: false, setHeaders: setAssetHeaders }));
     // The release screenshots (scripts/capture-release.js) and the small player sample the player page shows.
     app.use('/changes', express.static(path.join(PUBLIC_DIR, 'changes'), { index: false, redirect: false, setHeaders: setAssetHeaders }));
     // The self-hosted fonts (scripts/fetch-fonts.js): a path never changes its bytes, so a woff2 is immutable; the

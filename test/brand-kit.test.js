@@ -24,4 +24,7 @@ const all = register.RULES || Object.values(register).find(Array.isArray);
 for (const id of ['mark-fills-its-frame', 'static-art-default-look', 'name-as-address', 'one-public-contact']) {
     assert.ok(all.find((r) => r.id === id), `rule ${id} is registered`);
 }
+// The files are served (12-05: the page linked /brand/kit/* but only /brand/motion had a static route).
+const app = require('fs').readFileSync(path.join(__dirname, '..', 'server', 'app.js'), 'utf8');
+assert.ok(/app\.use\('\/brand\/kit', express\.static/.test(app), '/brand/kit is served');
 console.log('brand-kit: ok');
