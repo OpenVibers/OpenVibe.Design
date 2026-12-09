@@ -90,4 +90,4 @@ a.rl-chip:hover{border-color:var(--accent);color:var(--accent)}
 .rl-hero>*{min-width:0}
 @media (max-width:560px){.rl-hero .ovk-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rl-hero .ovk-stats>div:last-child:nth-child(odd){grid-column:1/-1}}
 /* Design rule 201: the intro is one line on a computer, at most two on a phone. */
-/* Intros are never clamped on a phone: they wrap (design rule never-hide-content; UI notes #274, #153, 12-09). */
+/* Intros are never clamped on a phone: they wrap (design rule never-hide-content; UI notes 274 and 153, 12-09). */
