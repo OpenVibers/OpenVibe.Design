@@ -81,6 +81,14 @@ const ORIGIN = 'https://openvibe.design';
         assert.strictEqual(missing.status, 403, 'no Origin is not this site');
     });
 
+    await check('a session in the SDK\'s own cookie (after a refresh) saves the theme: never "sign in again" (12-08 walk)', async () => {
+        const r = await t.get('/api/me/theme', {
+            cookie: `ov_token=${token}`, method: 'PUT', json: { theme_id: 'aurora' }, headers: { origin: ORIGIN },
+        });
+        assert.strictEqual(r.status, 200, r.text);
+        assert.strictEqual(writes('/api/themes/me').pop().authorization, `Bearer ${token}`, 'the session\'s token is forwarded');
+    });
+
     await check('a cookie write may say same-origin with Sec-Fetch-Site; a Bearer write needs no Origin', async () => {
         const site = await t.get('/api/me/theme', {
             ...signedIn, method: 'PUT', json: { theme_id: 'paper' }, headers: { 'sec-fetch-site': 'same-origin' },
