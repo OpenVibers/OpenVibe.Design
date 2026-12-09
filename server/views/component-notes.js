@@ -15,6 +15,14 @@ const { layout, esc } = require('../render/layout');
 const { RULES } = require('../rules/register');
 
 const RULE = new Map(RULES.map((r) => [r.id, r]));
+// The composer's skins (openvibe-shared 4.364.0), in its own words, with where each is used.
+const COMPOSER_SKINS = [
+    ['soft', 'Soft', 'The default: Chat, Vibe and Actor.'],
+    ['flat', 'Flat', 'A tinted well with no border: the comments under a video or a picture.'],
+    ['raised', 'Raised', 'A lifted card with a shadow, for a box that stands on its own.'],
+    ['classic', 'Classic', 'Square-ish corners and a firm border: the forum.'],
+    ['glass', 'Glass', 'See-through, for a box laid over a picture.'],
+];
 const chip = (href, label, cls = '') => `<a class="cn-chip${cls ? ` ${cls}` : ''}" href="${esc(href)}">${label}</a>`;
 const ruleChips = (ids) => ids.filter((id) => RULE.has(id)).map((id) => {
     const r = RULE.get(id);
@@ -59,6 +67,11 @@ const SPECIMENS = {
   </ul>
   <p class="spec-namefx-chat" aria-label="In chat"><span class="name-fx-golden">Juniper</span>: the same name in a chat line, at chat size.</p>
 </div>`,
+    // Each box is the real shared composer, mounted by js/component-composer.js with its skin; nothing is sent.
+    composer: () => `<div class="spec spec--composer">${COMPOSER_SKINS.map(([id, name, use]) => `<div class="spec-ovc spec-ovc--${id}">
+  <p class="spec-ovc-name"><b>${esc(name)}</b> <span>${esc(use)}</span></p>
+  <div class="spec-ovc-host" data-ovc-spec="${id}"></div>
+</div>`).join('')}</div>`,
     tabs: () => `<div class="spec spec--tabs">
   <div class="spec-tabs" role="tablist" aria-label="A pill row" data-ovtb="pill">${['Messages', 'Friends', 'Global', 'Servers'].map((t, i) => `<button type="button" role="tab" aria-selected="${i === 0}">${t}</button>`).join('')}</div>
   <div class="spec-tabs spec-tabs--line" role="tablist" aria-label="A line row" data-ovtb="line">${['All', 'Mentions', 'Live', 'System'].map((t, i) => `<button type="button" role="tab" aria-selected="${i === 0}">${t}</button>`).join('')}</div>
@@ -318,6 +331,29 @@ const NOTES = Object.freeze({
         rules: ['numbers-drawn-once', 'tables-become-cards', 'state-in-words', 'no-fake-content'],
         build: `<script src="/shared/ov-metrics.js" defer></script>\n\n// tiles with a delta that knows whether up is good\nslot.append(OVMetrics.tiles([\n  { label: 'Calls', value: OVMetrics.format.count(18420), delta: 0.12, trend: daily },\n  { label: 'Time to first token', value: OVMetrics.format.ms(row.ttft_ms.p50), sub: 'p95 ' + OVMetrics.format.ms(row.ttft_ms.p95), better: 'down' },\n]));\n// p50 and p95 on one scale, from report.ai-performance@1\nslot.append(OVMetrics.percentiles(row.ttft_ms, { label: 'Time to first token' }));\n// a sortable table; a numeric column can carry a bar\nslot.append(OVMetrics.table(rows, [{ key: 'model', label: 'Model' }, { key: 'tps', label: 'Speed', numeric: true, bar: true, format: OVMetrics.format.tps }]));\n\n// on a server: the same words\nconst { format } = require('openvibe-shared/ov-metrics');\nformat.ms(1310);   // '1.3 s'`,
     },
+    composer: {
+        title: 'The composer',
+        summary: 'One box wherever a person writes, in five skins a site picks to suit its page: soft, flat, raised, classic and glass.',
+        release: { version: '4.364.0', state: 'shipped', href: '/changes#v4.364.0' },
+        shipped: '4.364.0 gave the shared composer (ov-composer.js) skins. A site picks one with data-ovc-skin on any ancestor, or mount({ skin }), and can tune the box further with six tokens on any ancestor: --ovc-radius, --ovc-surface, --ovc-line, --ovc-ring, --ovc-shadow and --ovc-send-bg with --ovc-send-fg. Every skin keeps the theme\'s own tokens underneath, so it works in dark and light. Video and Pics use flat under their videos and pictures, and the forum uses classic.',
+        quote: '“Make the composer look way nicer … adjustable per site … I do like this style of the comment section under videos.” — the owner, 12-05',
+        rules: ['one-composer', 'targets-44', 'state-in-words'],
+        build: `<script src="/shared/ov-composer.js" defer></script>
+
+<!-- a skin for every composer under this element -->
+<section data-ovc-skin="classic">
+  <form method="post" action="/reply" data-ovc-compose data-ovc-preset="comment">
+    <textarea name="body" required></textarea>
+    <button type="submit">Reply</button>
+  </form>
+</section>
+
+// or when mounting one
+OpenVibeComposer.mount(host, { preset: 'comment', skin: 'flat' });
+
+/* or tune it with tokens on any ancestor */
+.comments { --ovc-radius: 14px; --ovc-surface: var(--bg-tertiary); }`,
+    },
     tabs: {
         title: 'Tabs',
         summary: 'One tab row for every site: the chosen tab sits on an ink that glides to the next one, in the theme\'s colours.',
@@ -402,8 +438,8 @@ ${extra}
         active: '/components',
         styles: ['css/component-registry.css', 'css/specimens.css', ...(name === 'name-effects' ? ['css/icons.css'] : [])],
         sharedStyles: name === 'player' ? ['player.css'] : name === 'name-effects' ? ['items.css'] : [],
-        shared: name === 'player' ? ['player.js'] : name === 'metrics' ? ['ov-metrics.js'] : name === 'tabs' ? ['ov-tabs.js'] : [],
-        scripts: name === 'metrics' ? ['js/component-metrics.js'] : name === 'tabs' ? ['js/component-tabs.js'] : [],
+        shared: name === 'composer' ? ['ov-composer.js'] : name === 'player' ? ['player.js'] : name === 'metrics' ? ['ov-metrics.js'] : name === 'tabs' ? ['ov-tabs.js'] : [],
+        scripts: name === 'composer' ? ['js/component-composer.js'] : name === 'metrics' ? ['js/component-metrics.js'] : name === 'tabs' ? ['js/component-tabs.js'] : [],
         body,
     });
 }
