@@ -165,7 +165,7 @@ html[data-ov-motion=off] .br:not([data-fx-demo]) .br-files a:hover{transform:non
   .br-mo>.br-mo-card{flex:0 0 82%;scroll-snap-align:start}
 }
 /* Design rule 201: the intro is one line on a computer, at most two on a phone. */
-@media (max-width: 640px) { .br-lede { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
+/* Intros are never clamped on a phone: they wrap (design rule never-hide-content; UI notes 274 and 153, 12-09). */
 
 /* The kit (12-05): download cards, pictures shown at their own shape, the mark filling its frame. */
 .br-kit { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 14px; }
