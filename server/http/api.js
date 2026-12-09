@@ -64,9 +64,13 @@ function createApi(ctx) {
     // A cookie write needs a same-origin signal; a Bearer write is not cookie-authenticated and is left alone.
     const requireOrigin = requireSameOrigin(config, { detail: 'A change to a theme must come from openvibe.design itself.' });
 
-    /** The person's Network access token: the Bearer they sent, else the httpOnly cookie. */
+    /**
+     * The person's Network access token: the Bearer they sent, else the session the sign-in middleware verified (and
+     * refreshed) for this request, else the old cookie. 12-08, the config agent's walk: "Use this theme" said "Sign in
+     * again" to a signed-in person: a refreshed session writes the SDK's cookie and clears design_at, the only one read here.
+     */
     function requireToken(req, res, next) {
-        const token = bearer(req) || (req.cookies && req.cookies[ACCESS_COOKIE]);
+        const token = bearer(req) || req.token || (req.cookies && req.cookies[ACCESS_COOKIE]);
         if (!token) {
             return http.sendProblem(res, 401, 'token.required', {
                 detail: 'Sign in at openvibe.design to use your theme.',
