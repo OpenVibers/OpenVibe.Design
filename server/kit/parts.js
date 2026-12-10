@@ -55,6 +55,8 @@ const PARTS = [
         code: `kit.mark({ name: 'Ana Lima' }) + kit.mark({ name: 'Night owls' }) + kit.mark({ name: 'Pike Place', square: true }) + kit.mark({ name: 'kai', size: 48 })` },
     { id: 'empty', fn: 'empty', group: 'content', name: 'Empty state', line: 'What a page says when there is nothing yet, and the one thing to do about it.',
         code: `kit.empty({ icon: 'chat', title: 'No rooms yet', text: 'Start the first one: public, or private to the people you invite.', action: { href: '/rooms/new', label: 'Start a room' } })` },
+    { id: 'gone', fn: 'gone', group: 'content', name: 'Not found', line: 'A page that is not there, or no longer is: what happened in plain words, and the ways on. Status 404, never indexed.',
+        code: `kit.gone({ title: 'Page not found', text: 'There is nothing at this address. It may have moved, or the link has a typo.', actions: [{ href: '/', label: 'Home' }, { href: '/search', label: 'Search' }] })` },
     { id: 'snippet', fn: 'snippet', group: 'content', name: 'Snippet', line: 'Code to copy, with a copy button in the corner.', web: true,
         code: `kit.snippet({ id: 'embed', code: '<iframe src="https://openvibe.live/embed/alex" allow="autoplay; fullscreen"></iframe>' })` },
     { id: 'sheet', fn: 'sheet', group: 'content', name: 'Sheet', line: 'More choices without leaving the page: up from the bottom on a phone, a dialog on a computer.', web: true,
