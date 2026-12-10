@@ -947,6 +947,10 @@ const RULES = Object.freeze([
         'A 40-44 px icon button draws a 24-26 px glyph (it drew 18-20 px, under 40 % of the button once a glyph\u2019s own margins count); kit tiles 68 %, a page heading\u2019s 44 px tile a 30 px glyph, footer glyphs 18 px beside words.',
         '2026-11-30', 'The 11-30 GUI audit at 390 px of Chat, Community, Actor, Finance, Network: icons 32-39 % of their buttons and tiles, STAFF at 11.2 px.',
         [{ label: 'Icons', href: '/icons' }], ['OpenVibe.Chat test: chat-phone-sizes', 'OpenVibe.Actor test: agents-page-icons']),
+    R('an-editor-puts-the-writing-first', 'length', 'An editor puts the writing first, its settings in a rail, and only the actions the state allows.',
+        'The thing being written (title, summary, text) comes first with one Save; publishing, who can see it, details, attachments and delete sit in a side rail on a computer and after the writing on a phone, delete folded away. Rail fields belong to the same form (form="…"), so it works without JavaScript. A published item never offers "Publish" for what readers already see; settings are switches and plain words, never ids, codes or a wall of help text.',
+        '2026-12-10', 'The owner, two screenshots of Blog\u2019s post editor: "this interface is garbage and needs a complete overhaul redesign" (editing came last, after Publish and Media; "Publish revision 1 now" for a live revision; "Gate label", "OpenVibe.Media object id").',
+        [], ['OpenVibe.Blog test: post-editor-layout']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.
