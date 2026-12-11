@@ -364,7 +364,11 @@ async function createApp(opts = {}) {
                     url: `https://openvibe.design/changes/${encodeURIComponent(x.version)}`, at: `${x.date}T12:00:00.000Z`,
                 }));
             } catch { releases = []; }
-            return [...rules, ...releases].sort((x, y) => y.at.localeCompare(x.at)).slice(0, limit);
+            // Not a flood (12-11: the first read put 43 releases and 7 rules in the feed): the 12 newest releases of the last
+            // 14 days and the rules of the last 60.
+            const since = (days) => new Date(Date.now() - days * 86400000).toISOString();
+            const recent = [...releases.filter((x) => x.at >= since(14)).slice(0, 12), ...rules.filter((x) => x.at >= since(60))];
+            return recent.sort((x, y) => y.at.localeCompare(x.at)).slice(0, limit);
         } }));
     }
     app.get('/api/v1/rules', (req, res) => { res.set({ 'Cache-Control': 'public, max-age=300', 'Access-Control-Allow-Origin': '*' }); res.json(require('./views/rules').rulesJson()); });
