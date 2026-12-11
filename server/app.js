@@ -346,6 +346,27 @@ async function createApp(opts = {}) {
         res.set({ 'Cache-Control': 'public, max-age=300', 'Access-Control-Allow-Origin': '*' });
         try { res.json({ sites: await watch.list() }); } catch (err) { log.warn('[OpenVibe.Design] watch list:', err.message); res.status(503).json({ error: 'The watch could not be read just now' }); }
     });
+    // The one feed (12-11; the owner: the feed "is missing stuff and missing some sites"): each design decision on the
+    // day it was made, and each openvibe-shared release (what changed on every site), read by Network at
+    // /api/v1/feed/public (openvibe-shared/feed-source).
+    {
+        const { createFeedSource, FEED_PATH } = require('openvibe-shared/feed-source');
+        app.get(FEED_PATH, createFeedSource({ site: 'design', siteName: 'Design', origin: 'https://openvibe.design', list: async ({ limit }) => {
+            const { RULES } = require('./rules/register');
+            const rules = RULES.filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(String(r.decided || ''))).map((r) => ({
+                id: r.id, type: 'rule', kind: 'update', title: `Design rule ${r.n}: ${r.rule}`, text: r.why || r.detail || '',
+                url: `https://openvibe.design/rules#${encodeURIComponent(r.id)}`, at: `${r.decided}T00:00:00.000Z`,
+            }));
+            let releases = [];
+            try {
+                releases = require('./changes').releases().filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || ''))).map((x) => ({
+                    id: `shared-${x.version}`, type: 'release', kind: 'update', title: `Every site, ${x.version}: ${x.title || 'what changed'}`,
+                    url: `https://openvibe.design/changes/${encodeURIComponent(x.version)}`, at: `${x.date}T12:00:00.000Z`,
+                }));
+            } catch { releases = []; }
+            return [...rules, ...releases].sort((x, y) => y.at.localeCompare(x.at)).slice(0, limit);
+        } }));
+    }
     app.get('/api/v1/rules', (req, res) => { res.set({ 'Cache-Control': 'public, max-age=300', 'Access-Control-Allow-Origin': '*' }); res.json(require('./views/rules').rulesJson()); });
     app.use(createIconRoutes(ctx));
     // The name effects page and its maker (plan §AD.15), before the generic component pages.
