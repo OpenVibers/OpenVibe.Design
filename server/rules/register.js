@@ -951,6 +951,23 @@ const RULES = Object.freeze([
         'The thing being written (title, summary, text) comes first with one Save; publishing, who can see it, details, attachments and delete sit in a side rail on a computer and after the writing on a phone, delete folded away. Rail fields belong to the same form (form="…"), so it works without JavaScript. A published item never offers "Publish" for what readers already see; settings are switches and plain words, never ids, codes or a wall of help text.',
         '2026-12-10', 'The owner, two screenshots of Blog\u2019s post editor: "this interface is garbage and needs a complete overhaul redesign" (editing came last, after Publish and Media; "Publish revision 1 now" for a live revision; "Gate label", "OpenVibe.Media object id").',
         [], ['OpenVibe.Blog test: post-editor-layout']),
+    R('optional-browser-parts-through-ovcompat', 'building', 'A part some browsers lack is called through OVCompat, or behind a check.',
+        'Speech, desktop notifications, the clipboard, crypto.randomUUID, the camera, wake lock, sharing, file pickers and the barcode reader are missing in some browsers people use (an Android browser with no speech engine, iPhone Safari tabs with no Notification, an app’s built-in browser with no camera or clipboard). openvibe-shared’s ov-compat.js (loaded by the navbar on every page) calls each one safely: OVCompat.speech, .notifications, .copy, .uuid, .idle, .media, .can. Anything else checks the part first (typeof, in, optional chaining) or sits in a try, or says which helper checked it with a compat: note.',
+        '2026-12-11', 'Live’s go-live called speechSynthesis bare: on @thedonald’s Android browser seven streams ended in a second with "speechSynthesis is not defined". A sweep of all 64 repositories found 30 more such calls.',
+        [{ label: 'ov-compat.js', href: 'https://github.com/OpenVibers/OpenVibe.Shared/blob/main/ov-compat.js' }],
+        ['openvibe-shared scripts/browser-compat.js (every repository’s CI)', 'openvibe-shared test: ov-compat']),
+    R('speech-waits-for-a-tap-and-never-stalls', 'building', 'Reading aloud waits for the first tap, reads long text in pieces, and never stalls its queue.',
+        'Browsers refuse to speak before the page has had a tap: speak() answers locked and the page offers a tap, never a silent nothing. Text is read in pieces of about 180 characters (Chrome drops one utterance after about 15 seconds); a piece whose end never comes is given up so the next message is still read; a paused engine is resumed when the tab returns.',
+        '2026-12-11', 'Chat’s read-aloud dropped messages until a viewer clicked, long messages were cut off in Chrome, and on some Android browsers one lost end stopped every later message.',
+        [{ label: 'ov-compat.js', href: 'https://github.com/OpenVibers/OpenVibe.Shared/blob/main/ov-compat.js' }], ['openvibe-shared test: ov-compat']),
+    R('a-failure-says-what-to-do', 'words', 'When a browser cannot do something, the page says what to do instead.',
+        'Not "a problem on our page" and not a raw error: in an app’s built-in browser, "Open openvibe.live in Chrome or Safari to go live"; on an iPhone, "Add OpenVibe to your Home Screen to get notifications"; a copy that did not work says so (and shows the text), never "Copied".',
+        '2026-12-11', 'Going live in Instagram’s browser said "a problem on our page"; copy buttons said "IP copied" when nothing was copied.',
+        [], ['OpenVibe.Live test: browser-optional-parts']),
+    R('copy-works-in-the-tap', 'building', 'A copy happens inside the tap that asked for it.',
+        'Safari refuses a clipboard write that comes after an await. Work that must happen first (a code to compute, a file to fetch) goes into a ClipboardItem as a pending value, so the write itself still starts in the tap.',
+        '2026-12-11', 'Locker’s Copy code computed the code, then copied: in Safari it copied nothing.',
+        [], ['OpenVibe.Locker: copyPending']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.
