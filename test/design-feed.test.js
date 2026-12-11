@@ -14,4 +14,5 @@ const item = normaliseItem({ id: rule.id, type: 'rule', kind: 'update', title: `
     url: `https://openvibe.design/rules#${rule.id}`, at: `${rule.decided}T00:00:00.000Z` }, { origin: 'https://openvibe.design' });
 assert.ok(item && item.title.startsWith('Design rule ') && item.at === '2026-12-11T00:00:00.000Z', 'a rule is a feed item on the day it was decided');
 assert.ok(RULES.every((r) => /^[A-Za-z0-9._:~-]{1,160}$/.test(r.id)), 'every rule id names a feed item');
+assert.ok(/replace\(\/\[`\*_\]\/g, ''\)\.replace\(\/\[:;,\\s\]\+\$\/, ''\)/.test(src), 'a release title is words: no Markdown marks, no trailing colon');
 console.log('design-feed: decisions and releases in the one feed');

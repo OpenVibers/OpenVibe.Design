@@ -360,7 +360,7 @@ async function createApp(opts = {}) {
             let releases = [];
             try {
                 releases = require('./changes').releases().filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || ''))).map((x) => ({
-                    id: `shared-${x.version}`, type: 'release', kind: 'update', title: `Every site, ${x.version}: ${x.title || 'what changed'}`,
+                    id: `shared-${x.version}`, type: 'release', kind: 'update', title: `Every site, ${x.version}: ${String(x.title || 'what changed').replace(/[`*_]/g, '').replace(/[:;,\s]+$/, '')}`,
                     url: `https://openvibe.design/changes/${encodeURIComponent(x.version)}`, at: `${x.date}T12:00:00.000Z`,
                 }));
             } catch { releases = []; }
