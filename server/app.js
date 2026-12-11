@@ -189,7 +189,7 @@ async function createApp(opts = {}) {
                 connectSrc: ["'self'", 'https://openvibe.network', 'https://openvibe.chat', 'https://cloudflareinsights.com', 'https://openvibe.events'],
                 // 'self' covers the Arena's about:srcdoc iframes; generated pages cannot navigate the top window.
                 // A stage game's listing plays Bot's recording of it (OpenVibe.Bot /stage/gallery/<id>).
-                frameSrc: ["'self'", 'https://openvibe.network', ...turnstileSrc, ...benchRender, ...botFrame],
+                frameSrc: ["'self'", 'https://openvibe.network', 'https://openvibe.chat', ...turnstileSrc, ...benchRender, ...botFrame],
                 frameAncestors: ["'none'"],
                 objectSrc: ["'none'"],
                 baseUri: ["'self'"],
