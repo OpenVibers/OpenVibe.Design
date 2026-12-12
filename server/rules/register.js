@@ -1000,6 +1000,18 @@ const RULES = Object.freeze([
         'Shown addresses drop the scheme and www and capitalize the name and the site (OpenVibe.Live, OpenVibe.Network); the path keeps its case. Links stay the real address. Technical paths in API documentation stay as they are typed.',
         '2026-12-11', 'The owner: "make it capitalized, like OpenVibe. not openvibe. … for instance OpenVibe.Live".',
         [{ label: 'Live #1235', href: 'https://github.com/OpenVibers/OpenVibe.Live/pull/1235' }]),
+    R('one-conversation-header', 'navigation', 'A conversation\u2019s header is one row: your list, its face, its name over one line, its tools.',
+        'Chat\u2019s rooms, channels and direct messages and Vibe\u2019s sessions share it: the way to the list is the sidebar glyph (All chats, Your sessions), then the face (a person round, an app or a room square), the name over one short line that is left out when it only repeats the name, then the tools (Call) and More, the same size on the row\u2019s centre line: one row of 52 to 56 px with a line under it. A page under a conversation (its settings) has a back arrow instead.',
+        '2026-12-12', 'The menu\u2019s Chat had a 66 px header with a back arrow, a 1.45rem name over the same name as a handle and Call set apart: the owner, "make more compact \u2026 size and align better" and, of Vibe\u2019s header, "make chat match better to this".',
+        [{ label: 'Chat #793', href: 'https://github.com/OpenVibers/OpenVibe.Chat/pull/793' }, { label: 'Chat #796', href: 'https://github.com/OpenVibers/OpenVibe.Chat/pull/796' }], ['OpenVibe.Chat test: dm-head-chrome', 'OpenVibe.Chat test: conversation-head']),
+    R('a-key-shows-the-thing', 'look', 'A key shows the very things it explains.',
+        'A legend under numbers, chips or badges is not a line of words: each entry is the thing itself (the same component and colours, with a sample value) and a few words, in a small card, with the whole sentence in its tooltip. Every kind that appears is explained (quiet, new, avg), not only the common ones.',
+        '2026-12-12', 'Live\u2019s home stats explained their pills with "+ in 7 days \u00b7 % vs the week before \u00b7 avg per 24 h" and never said what quiet meant: the owner, "improve the key cards so they match the things they are trying to represent".',
+        [{ label: 'Live #1271', href: 'https://github.com/OpenVibers/OpenVibe.Live/pull/1271' }], ['OpenVibe.Live test: home-stat-board']),
+    R('a-frame-keeps-above-the-page-controls', 'building', 'A frame laid over a player keeps everything it asks a person to press above the player\u2019s own controls.',
+        'When a page lays another site\u2019s frame over its player (a robot\u2019s stage, an overlay), the page tells the frame how much of its foot the player\u2019s controls cover (ov-bot-safe) and the frame keeps its sheets, buttons, cards and pads above it. Nothing a person must press sits under another layer; a fade of the page\u2019s controls also hands their presses through.',
+        '2026-12-12', 'Once a stage reached the video\u2019s foot, its "Climb into the cockpit" card sat under Live\u2019s scrub bar and its Join could not be pressed (Maticus).',
+        [{ label: 'Bot #684', href: 'https://github.com/OpenVibers/OpenVibe.Bot/pull/684' }, { label: 'Live #1274', href: 'https://github.com/OpenVibers/OpenVibe.Live/pull/1274' }], ['OpenVibe.Bot test: stage-overlay-look', 'OpenVibe.Live test: bot-embed-page']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.
