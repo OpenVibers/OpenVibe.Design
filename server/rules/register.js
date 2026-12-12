@@ -1012,6 +1012,10 @@ const RULES = Object.freeze([
         'When a page lays another site\u2019s frame over its player (a robot\u2019s stage, an overlay), the page tells the frame how much of its foot the player\u2019s controls cover (ov-bot-safe) and the frame keeps its sheets, buttons, cards and pads above it. Nothing a person must press sits under another layer; a fade of the page\u2019s controls also hands their presses through.',
         '2026-12-12', 'Once a stage reached the video\u2019s foot, its "Climb into the cockpit" card sat under Live\u2019s scrub bar and its Join could not be pressed (Maticus).',
         [{ label: 'Bot #684', href: 'https://github.com/OpenVibers/OpenVibe.Bot/pull/684' }, { label: 'Live #1274', href: 'https://github.com/OpenVibers/OpenVibe.Live/pull/1274' }], ['OpenVibe.Bot test: stage-overlay-look', 'OpenVibe.Live test: bot-embed-page']),
+    R('one-feed-everywhere', 'products', 'The network\u2019s items are drawn by one feed, wherever they show.',
+        'The menu\u2019s Feed, a site\u2019s Pulse page and a home\u2019s "Across OpenVibe" are the same component (openvibe-shared ov-home.js, OpenVibeHome.feed): a page that shows a few uses its glimpse (a few cards and a way to the rest), asked for only as it nears the screen, with its own server-drawn rows for a reader without script. Times say how long ago (just now, 9 min ago), never a bare clock time.',
+        '2026-12-12', 'Community\u2019s home listed the network\u2019s items as its own rows with "00:02" and "00:00" while the menu drew them as cards: the owner, "confusing timestamps \u2026 Pulse and Feed should be the same".',
+        [{ label: 'Community #586', href: 'https://github.com/OpenVibers/OpenVibe.Community/pull/586' }, { label: 'openvibe-shared 4.410.0', href: 'https://github.com/OpenVibers/OpenVibe.Shared/pull/749' }], ['OpenVibe.Community test: pulse-glimpse', 'openvibe-shared test: kit']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.
