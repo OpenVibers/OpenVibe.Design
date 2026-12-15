@@ -765,7 +765,7 @@ const RULES = Object.freeze([
     R('names-wear-their-effects', 'look', 'Every person\'s name, on every site, wears its effect, hat and badge.',
         'A name is tagged with its person\'s usr_ subject (data-ov-subject) and dressed by OV.names(scope); a name whose data carries no subject stays plain rather than guessed. A private profile\'s card does not reveal the subject.',
         '2026-11-13', 'The owner, 11-13: "make sure user name decoration … applies everywhere".',
-        [], ['openvibe-shared test: names-decorated', 'OpenVibe.Network test: user-card']),
+        [], ['openvibe-shared test: names-decorated', 'OpenVibe.Network test: user-card', 'openvibe-shared test: feed-cards-names-chrome']),
     // ── 2026-11-14, the owner's night of fixes: written down so every site and every runner keeps them ──
     R('icon-buttons-centred', 'look', 'An icon button is a square box with its glyph centred on a grid, never nudged.',
         'display:grid and place-items:center on a box of a fixed size (40 px in a row, 36 px dense), the glyph a block of 16, 18 or 20 px with no margin. Never position a glyph with left/top offsets or padding on one side. A hidden tool is display:none wherever the box sits ([hidden] wins), so nothing shows twice.',
@@ -1020,6 +1020,19 @@ const RULES = Object.freeze([
         'A CSS mask (mask-image) on anything over a playing video can take that layer out of the picture: the browser lays it out and paints nothing, and on a phone the whole sheet it sits in can go with it. Chat over a picture fades into a gradient shade behind it, and each line can wear a soft shade of its own; a scroller over a picture clips at its edge. Masks stay for things over still surfaces (a clamped paragraph, a sideways row of tabs).',
         '2026-12-14', 'The owner watching his own phone stream as a viewer: "page very broken … missing all the old components and chat": the chat over a portrait stream was laid out (14 messages) and not one was drawn until its fade mask came off.',
         [{ label: 'Live #1344', href: 'https://github.com/OpenVibers/OpenVibe.Live/pull/1344' }], ['OpenVibe.Live test: phone-golive-studio-watch']),
+    // ── 2026-12-15: spacing that holds on every site, and a first paint that keeps its size ──
+    R('section-heading-room', 'look', 'A heading never sits on what it heads: 16 px between a section’s heading and its first item.',
+        'The room belongs to the content (its own top margin), not to the heading, so a site that resets its headings’ margins keeps it; a heading row with its action (See all, Sign in) keeps it too. Between cards in a row, 12 px at the least; between sections, the section shell’s own space and its line.',
+        '2026-12-15', 'The owner on openvibe.cam’s Questions: "bad spacing cluttered": the first question touched its heading, 0 px where the shared kit gave 6.',
+        [{ label: 'openvibe-shared showcase.css', href: 'https://github.com/OpenVibers/OpenVibe.Shared/blob/main/showcase.css' }], ['openvibe-shared test: showcase-heading-room']),
+    R('cards-have-room', 'look', 'A card has room: 18–20 px inside, its name on its own line, its row as wide as the sections around it.',
+        'A bold name run into its sentence reads as one block: the name gets its line and the sentence follows in the quieter colour. A row of cards sits in the same section shell (the same width and gutter) as the sections above and below, so their edges line up down the page.',
+        '2026-12-15', 'The owner on openvibe.cam’s privacy rules: "IMPROVE AND ADJUST SPACING/POSITIONING/SIZING/PADDING": 14 px inside, each name run into its sentence, a row wider (1,148) than the sections above it (1,080).',
+        [], ['OpenVibe.Cam test: pages']),
+    R('first-paint-holds-layout', 'building', 'What the first paint draws keeps its size: the rules that place things inside a sized box load with it.',
+        'A page that blocks only on a first-paint subset of its stylesheet needs in that subset every rule that takes something out of the flow (overlays, badges, controls) inside a box drawn at first paint; without them the box grows around them and everything under it jumps when the full stylesheet lands. The subset is measured on real pages, so a state the measurement did not see (a live player, measured on an offline channel) is added by hand.',
+        '2026-12-15', 'Real-user numbers: phone channel pages had a layout shift p75 of 0.329. A live player’s overlays waited for the full stylesheet, its 16:9 box grew to 356 px and the chat jumped 137 px about 4.6 s in (0.37 a visit); with them in the first paint, 0.01.',
+        [{ label: 'Live #1366', href: 'https://github.com/OpenVibers/OpenVibe.Live/pull/1366' }], ['OpenVibe.Live test: channel-live-no-jump']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.
