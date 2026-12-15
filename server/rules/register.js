@@ -1037,6 +1037,10 @@ const RULES = Object.freeze([
         'A chip from its own request joins the end of a row that scrolls sideways or fills a slot kept for it; a bar that docks later lifts what sits on it by its transform, never by a box property that moves a hidden sheet into view. Check it on a phone with the real page: a layout shift with the element that moved names the cause.',
         '2026-12-15', 'Real-user numbers on Live: every phone visit to an offline channel shifted twice. The app bar docked 0.8 s in and the closed chat sheet\u2019s bottom moved up at once while its transform slid it away (0.088), and a game badge from its own request wrapped the chips to a second row (0.033). With both fixed, none.',
         [{ label: 'Live #1368', href: 'https://github.com/OpenVibers/OpenVibe.Live/pull/1368' }], ['OpenVibe.Live test: channel-offline-no-jump-chrome']),
+    R('an-icon-is-its-words-colour', 'look', 'A button\u2019s icon is the colour of its words, never the colour it sits on.',
+        'An icon coloured for a plain button (the accent on a dark one) keeps that colour when a later rule fills the button with the accent, and disappears: give a filled button\u2019s icon the colour its words have, and let a danger button\u2019s words and icon be red together rather than a red edge round white words. Check it in a light theme too, where the accent and its pair change.',
+        '2026-12-15', 'The owner on openvibe.video\u2019s Edit and Delete: \u201cthese button styles are whack\u201d, \u201csome icons are hard to see\u201d: the filled Edit\u2019s pencil was the accent on the accent (teal on teal; rust on rust in Gruvbox Light), and Delete was white words in a red edge.',
+        [{ label: 'MediaHub #647', href: 'https://github.com/OpenVibers/OpenVibe.MediaHub/pull/647' }], ['OpenVibe.MediaHub test: video-owner']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.
