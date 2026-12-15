@@ -1027,7 +1027,7 @@ const RULES = Object.freeze([
         [{ label: 'openvibe-shared showcase.css', href: 'https://github.com/OpenVibers/OpenVibe.Shared/blob/main/showcase.css' }], ['openvibe-shared test: showcase-heading-room']),
     R('cards-have-room', 'look', 'A card has room: 18–20 px inside, its name on its own line, its row as wide as the sections around it.',
         'A bold name run into its sentence reads as one block: the name gets its line and the sentence follows in the quieter colour. A row of cards sits in the same section shell (the same width and gutter) as the sections above and below, so their edges line up down the page.',
-        '2026-12-15', 'The owner on openvibe.cam’s privacy rules: "IMPROVE AND ADJUST SPACING/POSITIONING/SIZING/PADDING": 14 px inside, each name run into its sentence, a row 1148 px wide under sections of 1080.',
+        '2026-12-15', 'The owner on openvibe.cam’s privacy rules: "IMPROVE AND ADJUST SPACING/POSITIONING/SIZING/PADDING": 14 px inside, each name run into its sentence, a row wider (1,148) than the sections above it (1,080).',
         [], ['OpenVibe.Cam test: pages']),
     R('first-paint-holds-layout', 'building', 'What the first paint draws keeps its size: the rules that place things inside a sized box load with it.',
         'A page that blocks only on a first-paint subset of its stylesheet needs in that subset every rule that takes something out of the flow (overlays, badges, controls) inside a box drawn at first paint; without them the box grows around them and everything under it jumps when the full stylesheet lands. The subset is measured on real pages, so a state the measurement did not see (a live player, measured on an offline channel) is added by hand.',
