@@ -1016,6 +1016,10 @@ const RULES = Object.freeze([
         'The menu\u2019s Feed, a site\u2019s Pulse page and a home\u2019s "Across OpenVibe" are the same component (openvibe-shared ov-home.js, OpenVibeHome.feed): a page that shows a few uses its glimpse (a few cards and a way to the rest), asked for only as it nears the screen, with its own server-drawn rows for a reader without script. Times say how long ago (just now, 9 min ago), never a bare clock time.',
         '2026-12-12', 'Community\u2019s home listed the network\u2019s items as its own rows with "00:02" and "00:00" while the menu drew them as cards: the owner, "confusing timestamps \u2026 Pulse and Feed should be the same".',
         [{ label: 'Community #586', href: 'https://github.com/OpenVibers/OpenVibe.Community/pull/586' }, { label: 'openvibe-shared 4.410.0', href: 'https://github.com/OpenVibers/OpenVibe.Shared/pull/749' }], ['OpenVibe.Community test: pulse-glimpse', 'openvibe-shared test: kit']),
+    R('nothing-masks-a-live-picture', 'building', 'Nothing laid over a playing video is masked: a fade over a picture is a shade, never a mask.',
+        'A CSS mask (mask-image) on anything over a playing video can take that layer out of the picture: the browser lays it out and paints nothing, and on a phone the whole sheet it sits in can go with it. Chat over a picture fades into a gradient shade behind it, and each line can wear a soft shade of its own; a scroller over a picture clips at its edge. Masks stay for things over still surfaces (a clamped paragraph, a sideways row of tabs).',
+        '2026-12-14', 'The owner watching his own phone stream as a viewer: "page very broken … missing all the old components and chat": the chat over a portrait stream was laid out (14 messages) and not one was drawn until its fade mask came off.',
+        [{ label: 'Live #1344', href: 'https://github.com/OpenVibers/OpenVibe.Live/pull/1344' }], ['OpenVibe.Live test: phone-golive-studio-watch']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.
