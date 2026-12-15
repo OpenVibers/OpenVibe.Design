@@ -1033,6 +1033,10 @@ const RULES = Object.freeze([
         'A page that blocks only on a first-paint subset of its stylesheet needs in that subset every rule that takes something out of the flow (overlays, badges, controls) inside a box drawn at first paint; without them the box grows around them and everything under it jumps when the full stylesheet lands. The subset is measured on real pages, so a state the measurement did not see (a live player, measured on an offline channel) is added by hand.',
         '2026-12-15', 'Real-user numbers: phone channel pages had a layout shift p75 of 0.329. A live player’s overlays waited for the full stylesheet, its 16:9 box grew to 356 px and the chat jumped 137 px about 4.6 s in (0.37 a visit); with them in the first paint, 0.01.',
         [{ label: 'Live #1366', href: 'https://github.com/OpenVibers/OpenVibe.Live/pull/1366' }], ['OpenVibe.Live test: channel-live-no-jump']),
+    R('late-arrivals-take-no-room', 'building', 'Whatever arrives after the first paint takes no new room above what is already drawn.',
+        'A chip from its own request joins the end of a row that scrolls sideways or fills a slot kept for it; a bar that docks later lifts what sits on it by its transform, never by a box property that moves a hidden sheet into view. Check it on a phone with the real page: a layout shift with the element that moved names the cause.',
+        '2026-12-15', 'Real-user numbers on Live: every phone visit to an offline channel shifted twice. The app bar docked 0.8 s in and the closed chat sheet\u2019s bottom moved up at once while its transform slid it away (0.088), and a game badge from its own request wrapped the chips to a second row (0.033). With both fixed, none.',
+        [{ label: 'Live #1368', href: 'https://github.com/OpenVibers/OpenVibe.Live/pull/1368' }], ['OpenVibe.Live test: channel-offline-no-jump-chrome']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.
