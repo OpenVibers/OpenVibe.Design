@@ -1022,7 +1022,7 @@ const RULES = Object.freeze([
         [{ label: 'Live #1344', href: 'https://github.com/OpenVibers/OpenVibe.Live/pull/1344' }], ['OpenVibe.Live test: phone-golive-studio-watch']),
     // ── 2026-12-15: spacing that holds on every site, and a first paint that keeps its size ──
     R('section-heading-room', 'look', 'A heading never sits on what it heads: 16 px between a section’s heading and its first item.',
-        'The room belongs to the content (its own top margin), not to the heading, so a site that resets its headings’ margins keeps it; a heading row with its action (See all, Sign in) keeps it too. Between cards in a row, 12 px at the least; between sections, the shell’s 48 px and its line.',
+        'The room belongs to the content (its own top margin), not to the heading, so a site that resets its headings’ margins keeps it; a heading row with its action (See all, Sign in) keeps it too. Between cards in a row, 12 px at the least; between sections, the section shell’s own space and its line.',
         '2026-12-15', 'The owner on openvibe.cam’s Questions: "bad spacing cluttered": the first question touched its heading, 0 px where the shared kit gave 6.',
         [{ label: 'openvibe-shared showcase.css', href: 'https://github.com/OpenVibers/OpenVibe.Shared/blob/main/showcase.css' }], ['openvibe-shared test: showcase-heading-room']),
     R('cards-have-room', 'look', 'A card has room: 18–20 px inside, its name on its own line, its row as wide as the sections around it.',
