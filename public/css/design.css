@@ -1174,3 +1174,6 @@ html[data-ov-motion=off] .ar-vote-pair[data-pick] .ar-pickable{transform: none}
 .el-icon-pick svg{width:18px;height:18px}
 .el-icon-pick span{color:var(--text-muted);font-size: 12px}
 @media (max-width:760px){.el-tweak--icon{grid-template-columns:minmax(0,1fr)}}
+
+/* Tokens page: show every format tab at phone/desktop widths instead of a clipped rail. */
+.tk .ovk-tabs { flex-wrap: wrap; overflow: visible; }
