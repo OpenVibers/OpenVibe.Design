@@ -263,6 +263,9 @@ html.ar-fit .ar-shot--desktop .ar-shot-frame, html.ar-fit .ar-shot--desktop::bef
 @keyframes dvIn { from { opacity: 0; transform: translateY(calc(12px * var(--ov-move, 1))) scale(.985); } }
 /* Seven kinds: one row that shares the width on a computer and rides sideways on a phone. */
 .dv-kinds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+/* Wider than a phone, the kinds are two rows of four, each wide enough for its whole name (12-16, UI note #1259: at 1280
+   px eight equal columns cut "App screen", "Component", "Social card" and "Element"). A phone keeps its scroller. */
+@media (min-width: 641px) { .dv-kinds { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .dv-kinds label, .dv-opt, .dv-look { position: relative; display: block; cursor: pointer; }
 .dv-kinds input, .dv-opt input, .dv-look input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .dv-kinds span { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 8px; border-radius: 14px; color: var(--text-secondary); background: color-mix(in srgb, var(--text-primary) 5%, transparent); font-size: .92rem; transition: background-color .18s, color .18s, transform .12s; }
