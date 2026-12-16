@@ -980,7 +980,9 @@ html[data-ov-motion=off] .ar-vote-pair[data-pick] .ar-pickable{transform: none}
 /* Elements (2026-11-11): the look preview, the sample run and the generated sliders. Plain, 390 px first. */
 .dv-frame--element { display: grid; place-items: center; min-height: 220px; background: var(--bg-primary, #0b0f17); }
 .dv-el-look { display: grid; place-items: center; padding: 18px; }
-.dv-elx { display: inline-grid; place-items: center; gap: 4px; min-width: 128px; max-width: 100%; padding: 18px 24px; border-radius: var(--el-radius, 999px); background: var(--el-tint); color: #fff; font-weight: 600; box-sizing: border-box; }
+/* The words take black or white from the fill's own lightness (CSS relative colour; white where unsupported): white on a
+   light tint read 1.86:1 on teal (12-16, UI note #1301). */
+.dv-elx { display: inline-grid; place-items: center; gap: 4px; min-width: 128px; max-width: 100%; padding: 18px 24px; border-radius: var(--el-radius, 999px); background: var(--el-tint); color: #fff; color: oklch(from var(--el-tint) clamp(0, (0.6 - l) * 1000, 1) 0 0); font-weight: 600; box-sizing: border-box; }
 .dv-elx small { font-weight: 400; opacity: .8; font-size: .75rem; }
 .dv-elx-label { font-size: 1.05rem; overflow-wrap: anywhere; }
 .dv-elx-number { font-size: 1.8rem; }
