@@ -133,7 +133,7 @@ function createPageRoutes(ctx) {
             ctx.deepDive ? ctx.deepDive.options().catch(() => null) : null,
             signedIn && ctx.deepDive ? ctx.deepDive.list(subjectOf(req), { limit: 8 }).catch(() => []) : [],
         ]);
-        return page(res, 200, designView.create({ recent, themes, options,
+        return page(res, 200, designView.create({ recent, themes, options, signedIn,
             research: { options: diveOptions, recent: dives.filter((x) => x.status === 'done' || x.status === 'running'), signedIn } }), req.viewer, { cacheControl: 'private, no-store' });
     });
     // The design deep dive's own page (11-15, the owner: it "was supposed to be for openvibe.design", built on

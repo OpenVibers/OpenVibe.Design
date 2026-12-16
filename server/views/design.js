@@ -84,7 +84,7 @@ const maker = (p) => { const k = String(p || '').toLowerCase(); return MAKER[k] 
  * designer, and the form posts as it always did. With a script, the form is sent to POST /api/create and the cost is
  * asked from POST /api/create/estimate as the choices change.
  */
-function create({ recent = [], themes = [], options = null, research = null } = {}) {
+function create({ recent = [], themes = [], options = null, research = null, signedIn = false } = {}) {
     const o = options || {};
     const kinds = (o.kinds && o.kinds.length ? o.kinds : MAKES.slice(0, 3).map((m) => ({ id: m.id, name: m.name, frames: [] })))
         .map((k) => ({ ...k, ...(MAKE[k.id] || { glyph: MAKES[0].glyph, placeholder: 'Describe what you need…', examples: [] }), name: k.name || (MAKE[k.id] || {}).name || k.id }));
@@ -126,6 +126,7 @@ ${kindRow}
 <label class="dv-visually-hidden" for="dv-prompt">Describe your design</label>
 <textarea id="dv-prompt" name="prompt" required maxlength="${Number(limits.prompt) || 4000}" placeholder="${esc((kinds[0] || MAKES[0]).placeholder)}"></textarea>
 <div class="dv-tray">${frameMod}${lookMod}${whoMod}${startMod}${researchMod}<button type="submit" class="dv-go"><span data-go-label>Create three takes</span>${ARROW}</button></div>
+${signedIn ? '' : `<p class="dv-start-note dv-signin-note">Creating works without an account (2 designs a day, saved in this browser). <a href="/auth/login?next=%2Fcreate">Sign in</a> to keep up to 10 a day on your account and use your theme across OpenVibe.</p>`}
 <p class="dv-cost" data-dv-cost role="status" hidden></p></form>
 <div class="dv-examples" aria-label="Try an example">${kinds.map((k) => (k.examples || []).map((x) => `<button type="button" data-example="${esc(x)}" data-kind="${esc(k.id)}">${k.glyph}<span>${esc(x)}</span></button>`).join('')).join('')}</div>
 <a class="dv-create-door" href="/gallery"><span class="dv-create-door-ic"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></span><span><b>Elements and packs</b><small>Free controls and stream buttons people made with AI: try one, install it, remix it.</small></span><span class="dv-create-door-go" aria-hidden="true">${ARROW}</span></a>
