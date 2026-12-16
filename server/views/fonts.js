@@ -30,7 +30,7 @@ function index(fonts, filters) {
     const selfCards = selfShown.map(f => `<article class="fo-card"><div class="fo-card-link">
 <h2 style="font-family:${esc(JSON.stringify(f.family))}">${esc(f.family)}</h2>
 <p class="fo-sample" style="font-family:${esc(JSON.stringify(f.family))}">${esc('The quick brown fox jumps over the lazy dog.')}</p>
-<p class="fo-meta"><span>${esc(f.licence)}</span> · ${f.weights.join(', ')} weight${f.weights.length === 1 ? '' : 's'} · <a href="/fonts/css2?family=${encodeURIComponent(f.family)}">CSS</a></p></div></article>`).join('');
+<p class="fo-meta"><span>${esc(f.licence)}</span> · ${f.weights.join(', ')} weight${f.weights.length === 1 ? '' : 's'} · <a class="fo-css" href="/fonts/css2?family=${encodeURIComponent(f.family)}" aria-label="${esc(f.family)} CSS">CSS</a></p></div></article>`).join('');
     const selfHeading = selfShown.length === VENDORED.length ? `${VENDORED.length} families` : `${selfShown.length} of ${VENDORED.length} families`;
     return layout({ title: 'Open font library', description: 'Browse open licence typefaces, self-hosted by openvibe.design, by category, script and weight.',
         path: '/fonts', active: '/fonts', styles: ['css/fonts.css'], scripts: ['js/fonts.js'],
