@@ -696,7 +696,7 @@ html.ar-fit .ar-shot--desktop .ar-shot-frame, html.ar-fit .ar-shot--desktop::bef
    A sideways rail of kinds, the blind pair right under it, then one card per kind's board (a rail on a phone). */
 .ar-hero--arena { padding-bottom: 6px; }
 .ar-hero--arena #ar-total { margin: 8px 0 0; }
-.ar-kinds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(138px, 1fr); gap: 8px; margin: 18px 0 0; padding: 2px 2px 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: thin;
+.ar-kinds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(158px, 1fr); gap: 8px; margin: 18px 0 0; padding: 2px 2px 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: thin;
     -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
 .ar-kind { scroll-snap-align: start; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 2px 9px; min-height: 58px; padding: 10px 11px; border: 1px solid var(--border, #26344d); border-radius: 14px;
     background: var(--bg-card, #0f1729); color: var(--text-primary, #e6edf7); text-decoration: none; transition: border-color var(--ov-dur-2, .15s), background-color var(--ov-dur-2, .15s); }
@@ -706,7 +706,8 @@ html.ar-fit .ar-shot--desktop .ar-shot-frame, html.ar-fit .ar-shot--desktop::bef
 .ar-kind-i { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--room-strong) 16%, transparent); color: var(--room-strong); }
 .ar-kind[aria-current] .ar-kind-i { background: var(--room-strong); color: var(--bg-primary, #0a0f1c); }
 .ar-kind-t { display: grid; gap: 1px; min-width: 0; }
-.ar-kind-t b { font-size: .88rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
+/* A kind's name stays whole, never "Compone/nts" or "Illustratio/n" (12-16, seen with UI note #1482); the tiles are wide enough. */
+.ar-kind-t b { font-size: .88rem; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ar-kind-t small { font-size: .75rem; line-height: 1.3; color: var(--text-secondary, #96a7c2); }
 
 .ar-judge { margin-top: 18px; scroll-margin-top: 72px; }
@@ -890,6 +891,11 @@ html[data-ov-motion=off] .ds-sys:hover{transform: none}
     border: 1px solid color-mix(in srgb, var(--text-primary, #e6edf7) 16%, transparent); color: var(--text-primary, #e6edf7); font-size: .86rem; font-weight: 800; white-space: nowrap;
     box-shadow: 0 8px 22px -8px rgba(0, 0, 0, .55); transform: translateY(3px); transition: transform .22s cubic-bezier(.2, .8, .2, 1), background-color .18s, color .18s, box-shadow .22s; }
 .ar-cover .ar-pick-tag { position: sticky; bottom: calc(var(--ovnav-appbar-h, 0px) + 88px + env(safe-area-inset-bottom, 0px)); }
+/* The pick tag shows only while a pointer or the keyboard is on a design, never over it otherwise (UI note #1482: "Pick A"
+   and "Pick B" sat over the designs' own headers); on a touch screen the bar's A better / B better do the same. */
+.ar-cover .ar-pick-tag { opacity: 0; }
+.ar-cover:is(:hover, :focus-visible) .ar-pick-tag { opacity: 1; }
+@media (hover: none) { .ar-cover .ar-pick-tag { display: none; } }
 .ar-pick-l { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; flex: none; background: color-mix(in srgb, var(--room-strong) 24%, transparent); color: var(--room-strong); font-weight: 900; }
 .ar-pick-tag svg { display: none; }
 .ar-cover:is(:hover, :focus-visible) .ar-pick-tag { transform: none; background: var(--room-strong); color: var(--bg-primary, #0a0f1c); box-shadow: 0 10px 26px -8px color-mix(in srgb, var(--room-strong) 70%, transparent); }
