@@ -1177,3 +1177,6 @@ html[data-ov-motion=off] .ar-vote-pair[data-pick] .ar-pickable{transform: none}
 
 /* Tokens page: show every format tab at phone/desktop widths instead of a clipped rail. */
 .tk .ovk-tabs { flex-wrap: wrap; overflow: visible; }
+
+/* Task 76 (12-16): theme swatches and the home's theme links need a focus-only ring distinct from the selected shadow (#1222, #1223). */
+.ds-swatch:focus-visible { outline: 2px solid var(--room-accent, var(--accent, #3b82f6)); outline-offset: 2px; }
