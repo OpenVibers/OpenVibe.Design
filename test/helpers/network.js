@@ -58,8 +58,8 @@ async function startNetwork({ themes = DEFAULT_THEMES } = {}) {
     let issuer = null;
     let nextUserId = 1;
 
-    function addUser(username, { role = 'user' } = {}) {
-        const u = { id: nextUserId++, subject: ids.newId('user'), username, display_name: username, role };
+    function addUser(username, { role = 'user', subject = ids.newId('user') } = {}) {
+        const u = { id: nextUserId++, subject, username, display_name: username, role };
         st.users.set(u.id, u);
         return u;
     }
