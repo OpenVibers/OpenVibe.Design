@@ -87,7 +87,7 @@ html, body { margin: 0; background: var(--bg-primary, #0a0f1c); color: var(--tex
 .pv-send .ovk-i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; }
 .pv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 .pv-chips span { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); font-size: .76rem; font-weight: 600; }
-.pv-chips .is-on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--accent); color: var(--accent-light, var(--accent)); }
+.pv-chips .is-on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); color: var(--accent-light, var(--accent)); }
 .pv-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .pv-shoe { display: flex; flex-direction: column; gap: 3px; padding: 8px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border); }
 .pv-shoe-pic { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 8px; background: var(--bg-secondary); color: var(--accent); }
