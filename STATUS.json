@@ -13,7 +13,7 @@
   "shared": "openvibe-shared v4.466.0",
   "packages": [
     "openvibe-contracts v0.476.0",
-    "openvibe-publishing v1.10.0",
+    "openvibe-publishing v1.12.0",
     "openvibe-sdk v0.221.0",
     "openvibe-shared v4.466.0"
   ],
@@ -73,5 +73,5 @@
     "The changes archive: every openvibe-shared release from the pinned changelog, its component pages and rule numbers",
     "Component pages for the bar's brand, the search pill, the quest card, the avatar, the player, soft pages, icon ink and the footer"
   ],
-  "updated": "2026-12-18"
+  "updated": "2026-12-19"
 }
