@@ -65,6 +65,22 @@ const rulesView = require('../server/views/rules');
             assert.equal(body.rules.length, RULES.length);
             assert.ok(body.rules.every((r) => r.url.endsWith(`/rules#${r.id}`)));
             assert.equal(js.headers.get('access-control-allow-origin'), '*');
+
+            // The owner's latest rules appear with their date and real policy text in both export formats.
+            const markdownText = md.text.replace(/\\([\[\]])/g, '$1');
+            for (const [id, detail] of [
+                ['app-icon-fills-its-square', /no plate or ring.*without the OpenVibe\. prefix/],
+                ['heading-icon-gap', /12 px between the icon and the heading text/],
+                ['one-feed-card-header', /title first.*site chip.*live-updating time with an exact-time tooltip.*then the badge/],
+                ['controls-use-shared-glass', /shared glass surface for dropdowns, inputs and disclosures/],
+                ['one-hero-showcase-item', /Centre one item at a time.*html\[data-ov-motion\]/],
+                ['charts-show-the-current-period-on-pace', /current day or hour on pace and dashed.*Tooltips, tables and exports show actuals only/],
+            ]) {
+                const rule = body.rules.find((r) => r.id === id);
+                assert.equal(rule?.decided, '2026-12-19', id);
+                assert.match(rule.detail, detail, id);
+                assert.ok(markdownText.includes(rule.detail), id);
+            }
         });
 
         await check('/system maps every reference page, and a count is shown only where it is counted', async () => {
