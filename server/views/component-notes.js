@@ -30,7 +30,8 @@ const ruleChips = (ids) => ids.filter((id) => RULE.has(id)).map((id) => {
 }).join('');
 
 const brandMark = mark.svg({ form: 'pair', tone: 'brand', wide: true, size: 34 });
-const appTile = appIcon.favicon({ site: 'network' });
+const appTile = appIcon.svg({ site: 'network', maskable: false, size: 112 });
+const browserFavicon = appIcon.favicon({ site: 'network' });
 
 // ── The specimens. Every value is written here (escaped by the builder that takes it), never read from a person. ──
 // The four themes a link is drawn in on the Links page: the theme's accent and light accent, nothing else.
@@ -191,11 +192,11 @@ const SPECIMENS = {
 
     'icon-ink': () => `<div class="spec spec--ink">
   <div class="spec-tiles">
-    <figure><span class="spec-tile spec-tile--app">${appTile}</span><figcaption>An app tile: the mark's ink is 0.58 of the tile</figcaption></figure>
-    <figure><span class="spec-tile spec-tile--box">${mark.svg({ form: 'pair', tone: 'brand', wide: true, size: 65 })}</span><figcaption>The mark at 0.58 of the tile, measured on the paint</figcaption></figure>
-    <figure><span class="spec-glyphs">${['home', 'chat', 'play', 'search', 'user', 'plus'].map((n) => `<span>${kit.icon(n)}</span>`).join('')}</span><figcaption>The glyphs at 18–24 px: one line drawing, one grid</figcaption></figure>
+    <figure><span class="spec-tile spec-tile--app" aria-hidden="true">${appTile}</span><figcaption>An app tile: full app artwork, no extra plate or ring</figcaption></figure>
+    <figure><span class="spec-tile spec-tile--favicon" aria-hidden="true">${browserFavicon}</span><figcaption>A browser favicon: the small, heavier drawing</figcaption></figure>
+    <figure><span class="spec-glyphs" aria-hidden="true">${['home', 'chat', 'play', 'search', 'user', 'plus'].map((n) => `<span>${kit.icon(n)}</span>`).join('')}</span><figcaption>The glyphs at 18–24 px: one line drawing, one grid</figcaption></figure>
   </div>
-  <p class="spec-note">The app tile uses a 0.58 painted-ink fraction of the tile, measured from the painted bounds rather than the viewBox; the icon set is normalised to one ink size so a glyph from any set sits the same beside another. Small glyphs draw their solid form; nothing is scaled by eye.</p>
+  <p class="spec-note">In an app grid, use the app’s own art edge to edge and label it without the OpenVibe. prefix. A favicon is a separate asset for browser tabs; its painted-ink measurements are not an app-tile scaling rule.</p>
 </div>`,
 
     footer: () => `<div class="spec spec--footer">
@@ -315,12 +316,17 @@ const NOTES = Object.freeze({
     },
     'icon-ink': {
         title: 'Icon ink',
-        summary: 'A mark’s painted ink inside its tile: 0.58 of the tile, measured, not scaled by eye.',
-        release: { version: '4.201.0', state: 'in review', href: '/changes#v4.183.0' },
-        shipped: '4.183.0 gave every shape glyph a solid drawing at 18 px and under. The normalisation in review measures every shared icon set in Chrome, normalises 666 drawings to one ink size (0.79), and uses a 0.58 painted-ink fraction for app tiles; the old oversized tile rule is gone.',
-        quote: '“Use a 0.58 painted-ink fraction for app tiles and remove the old oversized tile rule.” — the change, with the 50/58/64% comparison sheet',
-        rules: ['two-icon-sets', 'only-the-pair', 'targets-44'],
-        build: `// openvibe-shared/app-icon.js: the favicon's heavy form on a rounded tile\nfavicon({ site })   // mark(site, 0.58, 'heavy')\n\n// the test measures the painted bounds in headless Chrome, not the viewBox:\ntest/icon-ink.test.js   // ink within 4% of the target, centre within 3%`,
+        summary: 'The current app-tile rule, and the separate painted-ink study for small icons.',
+        release: { version: '4.183.0', state: 'shipped', href: '/changes#v4.183.0' },
+        shipped: '4.183.0 gave shape glyphs a solid drawing at 18 px and under. The historical 50/58/64% comparison measured painted bounds in Chrome, not the viewBox, and the wider study normalised 666 glyph drawings to a 0.79 ink size. The old 0.58 tile experiment is kept as a record; it does not set the size of app artwork in the grid.',
+        quote: '“Use a 0.58 painted-ink fraction for app tiles and remove the old oversized tile rule.” — the earlier experiment, superseded for app tiles on 19 Dec 2026',
+        rules: ['app-icon-fills-its-square', 'two-icon-sets', 'only-the-pair', 'targets-44'],
+        build: `// App grid: use the app’s complete artwork as the tile; do not add a plate or ring.
+const art = appIcon.svg({ site, maskable: false }); // Example art from openvibe-shared/app-icon
+// Use the app name without the OpenVibe. prefix; site chips keep their own name.
+
+// Browser tabs only: appIcon.favicon({ site }) is the small, heavier drawing.
+// The painted-ink study is historical, not an app-grid sizing recipe.`,
     },
     metrics: {
         title: 'Metrics',

@@ -22,8 +22,11 @@ const { boot, check, done } = require('./helpers/boot');
             assert.match(r.detail, /OpenVibeComposer\.mount\(host, \{ skin: "classic" \}\)/);
             const rules = doc.json().rules;
             const numbers = (ids) => ids.map(id => rules.filter(row => row.id === id).map(row => row.n));
-            assert.deepEqual(numbers(['targets-44', 'site-names-as-chips']), [[51], [275]], 'existing public numbers do not move');
-            assert.deepEqual(numbers(['comments-are-a-forum-thread', 'icons-when-narrow', 'composer-skins']), [[276], [277], [278]], 'new rules are appended once');
+            assert.deepEqual(numbers(['targets-44', 'app-icon-fills-its-square', 'site-names-as-chips']), [[51], [158], [275]], 'existing public numbers do not move');
+            const published = ['heading-icon-gap', 'one-feed-card-header', 'controls-use-shared-glass',
+                'one-hero-showcase-item', 'charts-show-the-current-period-on-pace'];
+            assert.deepEqual(numbers(published), [[276], [277], [278], [279], [280]], 'the December 19 rules keep their published numbers');
+            assert.deepEqual(numbers(['comments-are-a-forum-thread', 'icons-when-narrow', 'composer-skins']), [[281], [282], [283]], 'new rules are appended once');
             assert.match(r.detail, /--ovc-send-fg/);
             assert.deepEqual(r.see.map(link => link.href), ['/components/thread-composer', '/components/composer']);
             assert.ok(md.text.includes(r.rule), 'same rule in Markdown');

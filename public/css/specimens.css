@@ -103,8 +103,7 @@
 .spec-tiles figcaption { margin-top: 10px; color: var(--text-muted, #9aa6b8); font-size: 12.5px; line-height: 1.45; }
 .spec-tile { display: inline-grid; place-items: center; width: 112px; height: 112px; }
 .spec-tile--app svg { width: 112px; height: 112px; border-radius: 26px; }
-.spec-tile--box { border: 1px solid var(--border, #2c2c38); border-radius: 26px; background: var(--bg-primary, #0d131d); }
-.spec-tile--box svg { width: 58%; height: auto; }
+.spec-tile--favicon svg { width: 32px; height: 32px; }
 .spec-glyphs { display: grid; grid-template-columns: repeat(3, 44px); gap: 8px; justify-content: center; }
 .spec-glyphs span { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border, #2c2c38); border-radius: 11px; background: var(--bg-primary, #0d131d); }
 .spec-glyphs .ovk-i { width: 22px; height: 22px; }

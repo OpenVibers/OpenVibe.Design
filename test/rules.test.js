@@ -65,6 +65,41 @@ const rulesView = require('../server/views/rules');
             assert.equal(body.rules.length, RULES.length);
             assert.ok(body.rules.every((r) => r.url.endsWith(`/rules#${r.id}`)));
             assert.equal(js.headers.get('access-control-allow-origin'), '*');
+
+            // The owner's latest rules appear with their date and real policy text in both export formats.
+            const markdownText = md.text.replace(/\\([\[\]])/g, '$1');
+            for (const [id, detail] of [
+                ['app-icon-fills-its-square', /no plate or ring.*without the OpenVibe\. prefix/],
+                ['heading-icon-gap', /12 px between the icon and the heading text/],
+                ['one-feed-card-header', /title first.*site chip.*live-updating time with an exact-time tooltip.*then the badge/],
+                ['controls-use-shared-glass', /shared glass surface for dropdowns, inputs and disclosures/],
+                ['one-hero-showcase-item', /Centre one item at a time.*html\[data-ov-motion\]/],
+                ['charts-show-the-current-period-on-pace', /current day or hour on pace and dashed.*Tooltips, tables and exports show actuals only/],
+            ]) {
+                const rule = body.rules.find((r) => r.id === id);
+                assert.equal(rule?.decided, '2026-12-19', id);
+                assert.match(rule.detail, detail, id);
+                assert.ok(markdownText.includes(rule.detail), id);
+            }
+        });
+
+        await check('the app-tile rule and Icon Ink distinguish full app art from historical favicon ink', async () => {
+            const register = await t.get('/rules');
+            const tileRule = register.text.match(/<article class="rl-rule" id="app-icon-fills-its-square"[\s\S]+?<\/article>/)[0];
+            assert.match(tileRule, /href="\/components\/icon-ink"/);
+            const page = await t.get('/components/icon-ink');
+            assert.equal(page.status, 200);
+            assert.match(page.text, /href="\/rules#app-icon-fills-its-square"/);
+            const specimen = page.text.match(/<div class="spec spec--ink">[\s\S]+?<\/section>/)[0];
+            assert.match(specimen, /spec-tile--app[^>]*><svg[^>]*viewBox="-256 -256 512 512"/);
+            assert.match(specimen, /spec-tile--favicon[^>]*><svg[^>]*viewBox="-32 -32 64 64"/);
+            assert.match(specimen, /full app artwork, no extra plate or ring/i);
+            assert.doesNotMatch(specimen, /the app tile uses a 0\.58/i);
+            const build = page.text.match(/<h2>Build it<\/h2>[\s\S]+?<\/section>/)[0];
+            assert.match(build, /appIcon\.svg\(\{ site, maskable: false \}\)/);
+            assert.match(build, /Browser tabs only: appIcon\.favicon/);
+            assert.doesNotMatch(build, /0\.58/);
+            assert.match(page.text, /historical 50\/58\/64% comparison/);
         });
 
         await check('/system maps every reference page, and a count is shown only where it is counted', async () => {
