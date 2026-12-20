@@ -1070,6 +1070,11 @@ const RULES = Object.freeze([
         'Its dot stays (OpenRe.Stream, never OpenRestream or openre.stream as a name); a link to it in running text is its site chip (data-ov-site: its mark and its two-toned name on a soft pill), so it stands out as a place to go. The repository keeps its own name where it names the repository.',
         '2026-12-16', 'The owner on Live\u2019s plain \u201copenre.stream\u201d link: \u201ccapitalize/format it like this: OpenRe.Stream and make it stand out better and have a clear/clean visual\u201d.',
         [{ label: 'openvibe-shared site chips (4.453.0)', href: 'https://github.com/OpenVibers/OpenVibe.Shared/pull/793' }], ['openvibe-shared test: site-chip-chrome', 'openvibe-shared test: navbar-brand']),
+    R('composer-skins', 'look', 'A site changes how the composer looks with a skin, never with its own box.',
+        'The shared composer takes a site\'s look through tokens on any ancestor (--ovc-radius, --ovc-surface, --ovc-line, --ovc-ring, --ovc-shadow, --ovc-send-bg, --ovc-send-fg) or a named skin (data-ovc-skin or mount({ skin }): flat for comments under a video, raised, classic for forums, glass over pictures). With neither it uses the default soft skin. A skin changes the look, not the tools or how messages work.',
+        '2026-12-05', 'The owner on OpenVibe.Video: "make the composer look way nicer and like make it like adjustable on a per site basis … I do like this style and theme of these comment section here under videos".',
+        [{ label: 'Thread composer', href: '/components/thread-composer' }, { label: 'Try the five skins', href: '/components/composer' }],
+        ['Shared test/composer-skins-chrome.test.js', 'test/composer-skins-docs.test.js']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.

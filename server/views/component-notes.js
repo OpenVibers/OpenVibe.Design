@@ -337,7 +337,7 @@ const NOTES = Object.freeze({
         release: { version: '4.364.0', state: 'shipped', href: '/changes#v4.364.0' },
         shipped: '4.364.0 gave the shared composer (ov-composer.js) skins. A site picks one with data-ovc-skin on any ancestor, or mount({ skin }), and can tune the box further with six tokens on any ancestor: --ovc-radius, --ovc-surface, --ovc-line, --ovc-ring, --ovc-shadow and --ovc-send-bg with --ovc-send-fg. Every skin keeps the theme\'s own tokens underneath, so it works in dark and light. Video and Pics use flat under their videos and pictures, and the forum uses classic.',
         quote: '“Make the composer look way nicer … adjustable per site … I do like this style of the comment section under videos.” — the owner, 12-05',
-        rules: ['one-composer', 'targets-44', 'state-in-words'],
+        rules: ['one-composer', 'composer-skins', 'targets-44', 'state-in-words'],
         build: `<script src="/shared/ov-composer.js" defer></script>
 
 <!-- a skin for every composer under this element -->

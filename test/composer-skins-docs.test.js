@@ -1,0 +1,58 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { boot, check, done } = require('./helpers/boot');
+
+(async () => {
+    const t = await boot();
+    try {
+        await check('composer skins are a dated rule in HTML, JSON and Markdown', async () => {
+            const html = await t.get('/rules');
+            const doc = await t.get('/api/v1/rules');
+            const md = await t.get('/rules.md');
+            assert.equal(html.status, 200);
+            assert.equal(doc.status, 200);
+            assert.equal(md.status, 200);
+            assert.ok(html.text.includes('id="composer-skins"'), 'the register has a shareable composer-skins anchor');
+            const r = doc.json().rules.find(rule => rule.id === 'composer-skins');
+            assert.ok(r, 'the public register includes the rule');
+            assert.equal(r.decided, '2026-12-05');
+            assert.match(r.why, /adjustable on a per site basis/);
+            assert.match(r.detail, /data-ovc-skin/);
+            assert.match(r.detail, /--ovc-send-fg/);
+            assert.deepEqual(r.see.map(link => link.href), ['/components/thread-composer', '/components/composer']);
+            assert.ok(md.text.includes(r.rule), 'same rule in Markdown');
+        });
+
+        await check('the public Thread composer definition and its page describe presets, skins and tokens', async () => {
+            const page = await t.get('/components/thread-composer');
+            const detail = await t.get('/api/v1/components/thread-composer');
+            const registry = await t.get('/components/registry');
+            assert.equal(page.status, 200);
+            assert.equal(detail.status, 200);
+            assert.equal(registry.status, 200);
+            assert.match(registry.text, /href="\/api\/v1\/components\/thread-composer"/);
+            const { component } = detail.json();
+            assert.equal(component.props.preset, 'post|chat|comment');
+            assert.equal(component.props.skin, 'soft|flat|raised|classic|glass');
+            const tokens = ['--ovc-radius', '--ovc-surface', '--ovc-line', '--ovc-ring', '--ovc-shadow', '--ovc-send-bg', '--ovc-send-fg'];
+            for (const token of tokens) {
+                assert.ok(component.tokens.includes(token), token);
+                assert.ok(page.text.includes(token), token + ' on the public page');
+            }
+            assert.match(component.behaviors.skins, /data-ovc-skin.*mount\(\{ skin \}\)/);
+            assert.match(component.platforms.web.markup, /thread\.composer\(\{[^}]*\bpreset\b[^}]*\}\)/);
+            assert.match(page.text, /<code>preset<\/code><\/dt><dd>post\|chat\|comment/);
+            assert.match(page.text, /<code>skin<\/code><\/dt><dd>soft\|flat\|raised\|classic\|glass/);
+        });
+
+        await check('the existing release specimen links back to the rule and remains Shared’s five demos', async () => {
+            const page = await t.get('/components/composer');
+            assert.equal(page.status, 200);
+            assert.ok(page.text.includes('href="/rules#composer-skins"'), 'the existing demo cites the rule');
+            assert.deepEqual([...page.text.matchAll(/data-ovc-spec="([a-z]+)"/g)].map(m => m[1]), ['soft', 'flat', 'raised', 'classic', 'glass']);
+            assert.match(page.text, /<script[^>]+src="[^"]*ov-composer\.js[^"]*"/);
+        });
+    } finally { await t.close(); }
+    done();
+})().catch(err => { console.error(err); process.exitCode = 1; });
