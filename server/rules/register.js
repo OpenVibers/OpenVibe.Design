@@ -589,7 +589,7 @@ const RULES = Object.freeze([
     R('app-icon-fills-its-square', 'look', 'App tiles stand alone: the icon art fills the tile.',
         'Use the app’s own art at the full tile size, with no plate or ring behind it. The label is the app name without the OpenVibe. prefix; a site chip or a name in running text keeps its own naming rule. A folder preview still shows its first four apps in an even 2×2, at two thirds of each cell.',
         '2026-12-19', 'Owner decision: app tiles stand alone. The art is the tile, not a small mark inside another shape.',
-        [{ label: 'The menu', href: '/components/menu' }]),
+        [{ label: 'The menu', href: '/components/menu' }, { label: 'App art and favicon ink', href: '/components/icon-ink' }]),
     R("names-in-the-brand-face", "words", "Names are set in the brand face; the words you read are in the UI face.",
         "The name of an app, a site, a tab, a section or a person in a list is set in OV Brand (Nunito 800, which the navbar loads on every site); times, notes, messages and every sentence stay in the UI face. A name wraps to two balanced lines and never ends in \"…\"; a section head is a name in sentence case, not small capitals.",
         '2026-11-12', "The owner, 11-12, on the menu's app names: \"improve the fonts … it looks kind of unplanned … the text could be improved\"; and \"try and prevent labels that end with dot dot dot … align them better\".",
