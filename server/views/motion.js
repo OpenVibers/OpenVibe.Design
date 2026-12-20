@@ -133,7 +133,7 @@ OVFx.scan(document.querySelector('#feed'));`;
 
     const body = `<article class="mo">${hero}${effects}${timing}${rules}${use}</article>`;
     return layout({
-        title: 'Motion',
+        title: 'UI Motion & Animation Effects Library',
         description: 'How OpenVibe moves: the mark’s motion and one shared kit of effects (glint, glow, lift, press, ripple, tilt, reveal, count, confetti), the timing every site shares, the rules, and the code to use it anywhere.',
         path: '/motion',
         active: '/motion',

@@ -90,7 +90,7 @@ ${kit.sheet({ id: 'lk-site-sheet', title: 'Add a site', body: `<form class="lk-s
 <div class="lk-toast" id="lk-toast" role="status" aria-live="polite" hidden><span id="lk-status"></span><button type="button" id="lk-undo" hidden>Undo</button></div>
 ${signedIn ? `<p class="lk-history-link"><a class="ovk-btn ovk-btn--quiet ovk-btn--small" href="/themes#ds-history">${kit.icon('clock')}<span>Your history</span></a></p>` : `<p>${kit.button({ href: '/auth/login?next=%2Flook', label: 'Sign in so it follows you', kind: 'quiet', small: true })}</p>`}</div>
 <script type="application/json" id="lk-themes">${JSON.stringify(list).replace(/</g, '\\u003c')}</script>`;
-    return layout({ title: 'Your look', description: 'Your theme, light or dark, text size, motion, seasonal themes and comfort settings (contrast, a readable font, colour-blind-safe colours, true black) for every OpenVibe site, in one place.', path: '/look', body: `<div class="ds-wrap tk">${body}</div>`, active: '/look', scripts: ['js/look.js'], styles: ['css/studio-look.css'] });
+    return layout({ title: 'Your Look: Theme Settings for Every Site', description: 'Your theme, light or dark, text size, motion, seasonal themes and comfort settings (contrast, a readable font, colour-blind-safe colours, true black) for every OpenVibe site, in one place.', path: '/look', body: `<div class="ds-wrap tk">${body}</div>`, active: '/look', scripts: ['js/look.js'], styles: ['css/studio-look.css'] });
 }
 
 module.exports = { lookPage, esc, SITES };

@@ -87,7 +87,7 @@ function systemPage({ themes = null } = {}) {
 ${gs.map((g) => `<section class="sy-group" id="${esc(g.id)}" aria-labelledby="sy-${esc(g.id)}-h"><div class="sy-head"><h2 id="sy-${esc(g.id)}-h">${esc(g.title)}</h2><p>${esc(g.lede)}</p></div><ul class="ds-system-grid sy-grid" style="--sy-cols:${colsFor(g.items.length)}">${g.items.map(card).join('')}</ul></section>`).join('')}
 </article>`;
     return layout({
-        title: 'The design system',
+        title: 'OpenVibe Design System: Themes & UI Kit',
         description: 'Everything OpenVibe is made of: themes, tokens, fonts, icons, the mark and motion; components, the kit and forms; the rules and patterns; and apps and developer tools.',
         path: '/system',
         active: '/system',

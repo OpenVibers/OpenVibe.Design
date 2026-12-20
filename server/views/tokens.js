@@ -100,7 +100,7 @@ ${kit.fold({ id: 'tk-why', title: 'Why tokens, and what is next', body: `<p>A th
 <p class="ds-lede">Take any OpenVibe theme into your own app, its light and dark halves together: the web, Android, iOS, Flutter or Figma. The colours are the ones the network paints.</p></header>
 ${list.length ? picker(list, found ? found.theme : null, both, target.id) : ''}
 ${main}`;
-    const title = found ? `${found.theme.name} as code: CSS, Compose, SwiftUI, Flutter, Figma` : 'Your theme, as code';
+    const title = found ? `${found.theme.name} Design Tokens: CSS, Android, iOS & Figma` : 'Theme Design Tokens: CSS, Android & Figma';
     return layout({
         title,
         description: found ? `The ${found.theme.name} theme as design tokens: CSS variables, Tailwind, Jetpack Compose, SwiftUI, Flutter, Figma variables and W3C DTCG JSON, light and dark.` : 'Every OpenVibe theme as design tokens for the web, Android, iOS, Flutter and Figma.',
