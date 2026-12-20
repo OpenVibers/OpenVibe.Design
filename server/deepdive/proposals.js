@@ -9,9 +9,9 @@
 const fail = (status, code, detail) => Object.assign(new Error(detail), { status, code, detail });
 
 function createRuleProposals({ store, rulePr, config = {}, log = console }) {
-    const ownerName = String((config.deepDive && config.deepDive.ownerUsername) || config.ownerUsername || 'alex').toLowerCase();
-    const isOwner = (viewer) => Boolean(viewer && viewer.kind === 'user' && (
-        viewer.role === 'owner' || String(viewer.username || '').toLowerCase() === ownerName));
+    const owner = config.ownerSubject;
+    const configured = typeof owner === 'string' && /^usr_[0-9A-HJKMNP-TV-Z]{26}$/.test(owner);
+    const isOwner = (viewer) => Boolean(configured && viewer?.kind === 'user' && viewer.subject === owner);
 
     async function list({ state = 'proposed' } = {}) {
         const rows = await store.listProposals({ state: state || null });
@@ -23,7 +23,7 @@ function createRuleProposals({ store, rulePr, config = {}, log = console }) {
         const proposal = await store.proposal(id);
         if (!proposal) throw fail(404, 'rules.not_found', 'That proposed rule was not found.');
         if (action === 'dismiss') {
-            const row = await store.decideProposal(id, { state: 'dismissed', by: viewer.username });
+            const row = await store.decideProposal(id, { state: 'dismissed', by: viewer.subject });
             return { proposal: await store.publicProposal(row), action: 'dismissed' };
         }
         if (action !== 'approve') throw fail(422, 'rules.action', 'Approve or dismiss a proposed rule.');
@@ -34,16 +34,16 @@ function createRuleProposals({ store, rulePr, config = {}, log = console }) {
         const research = await store.get(proposal.research_id);
         let opened;
         try {
-            opened = await rulePr.open({ proposal, reportUrl: research && research.report_url, decidedBy: viewer.username });
+            opened = await rulePr.open({ proposal, reportUrl: research && research.report_url, decidedBy: viewer.subject });
         } catch (err) {
             await store.decideProposal(id, { state: proposal.state === 'approved' ? 'approved' : 'proposed', by: null, prError: String(err.detail || err.message).slice(0, 500) }).catch(() => {});
             throw err;
         }
-        const row = await store.decideProposal(id, { state: 'approved', by: viewer.username, prUrl: opened.url, prBranch: opened.branch, prError: null });
+        const row = await store.decideProposal(id, { state: 'approved', by: viewer.subject, prUrl: opened.url, prBranch: opened.branch, prError: null });
         return { proposal: await store.publicProposal(row), action: 'approved', pull: opened };
     }
 
-    return { isOwner, list, decide, ownerName };
+    return { isOwner, list, decide };
 }
 
 module.exports = { createRuleProposals };

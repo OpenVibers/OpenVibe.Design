@@ -33,7 +33,9 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
         }
 
         // The shared code that honours the scope is the pinned one.
-        const fx = fs.readFileSync(path.join(path.dirname(require.resolve('openvibe-shared/package.json')), 'ov-fx.js'), 'utf8');
+        // ov-fx's look is in ov-fx.css beside the script since openvibe-shared 4.466.0 (#813: scripts link their own stylesheets).
+        const shared = path.dirname(require.resolve('openvibe-shared/package.json'));
+        const fx = ['ov-fx.js', 'ov-fx.css'].filter((f) => fs.existsSync(path.join(shared, f))).map((f) => fs.readFileSync(path.join(shared, f), 'utf8')).join('\n');
         assert.ok(fx.includes('[data-fx-demo]'), 'openvibe-shared is 4.180.0 or newer (the demo scope)');
         assert.ok(fx.includes('html[data-ov-motion=off]{--ov-move:0;'), 'and 4.183.0 or newer (Calm reduces, only Off removes)');
 

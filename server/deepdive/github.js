@@ -104,7 +104,7 @@ function createRulePr({ config, fetchImpl = globalThis.fetch, log = console, now
                 proposal.detail || '',
                 proposal.why ? `Why: ${proposal.why}` : '',
                 reportUrl ? `Proposed by a deep dive: ${reportUrl}` : '',
-                `Approved by @${decidedBy || 'the owner'} on ${date}.`, '',
+                `Approved by ${/^usr_[0-9A-HJKMNP-TV-Z]{26}$/.test(decidedBy || '') ? `[the OpenVibe owner](https://openvibe.network/u/${decidedBy})` : 'the OpenVibe owner'} on ${date}.`, '',
                 'Nothing is added to the register by itself: merging this pull request is the decision.',
             ].filter(Boolean).join('\n'),
         });

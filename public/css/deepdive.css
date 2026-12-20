@@ -50,7 +50,7 @@
 .ddl-chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 9px; border-radius: 999px; font-size: .8rem; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-light, var(--accent)); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .ddl-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .ddl-chip.is-running .ddl-dot, .ddl-chip.is-queued .ddl-dot { animation: ddl-pulse 1.6s ease-out infinite; }
-.ddl-chip.is-failed, .ddl-chip.is-cancelled { color: var(--danger, #f26d6d); background: color-mix(in srgb, var(--danger, #f26d6d) 14%, transparent); }
+.ddl-chip.is-failed, .ddl-chip.is-cancelled { color: var(--danger-text, var(--danger, #f26d6d)); background: color-mix(in srgb, var(--danger, #f26d6d) 14%, transparent); }
 .ddl-now { flex: 1 1 200px; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
 .ddl-time { color: var(--text-secondary); font-variant-numeric: tabular-nums; font-size: .9rem; }
 .ddl-pct { font-size: 1.35rem; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
@@ -106,7 +106,7 @@
 .ddl-site.is-now .ddl-site-state { color: var(--accent-light, var(--accent)); font-weight: 650; }
 .ddl-caps { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 .ddl-caps:empty { display: none; }
-.ddl-cap { padding: 2px 9px; border-radius: 999px; font-size: .75rem; font-weight: 650; color: var(--success, #3fb950); background: color-mix(in srgb, var(--success, #3fb950) 14%, transparent); }
+.ddl-cap { padding: 2px 9px; border-radius: 999px; font-size: .75rem; font-weight: 650; color: var(--success-text, var(--success, #3fb950)); background: color-mix(in srgb, var(--success, #3fb950) 14%, transparent); }
 .ddl-cap.is-skip { color: var(--text-muted); background: color-mix(in srgb, var(--text-muted, #7386a3) 14%, transparent); }
 .ddl-cap.is-new { animation: ddl-pop .45s cubic-bezier(.34, 1.56, .64, 1) both; }
 .ddl-gapfold { margin-top: 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; }

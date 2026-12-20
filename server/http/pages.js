@@ -133,7 +133,7 @@ function createPageRoutes(ctx) {
             ctx.deepDive ? ctx.deepDive.options().catch(() => null) : null,
             signedIn && ctx.deepDive ? ctx.deepDive.list(subjectOf(req), { limit: 8 }).catch(() => []) : [],
         ]);
-        return page(res, 200, designView.create({ recent, themes, options,
+        return page(res, 200, designView.create({ recent, themes, options, signedIn,
             research: { options: diveOptions, recent: dives.filter((x) => x.status === 'done' || x.status === 'running'), signedIn } }), req.viewer, { cacheControl: 'private, no-store' });
     });
     // The design deep dive's own page (11-15, the owner: it "was supposed to be for openvibe.design", built on
@@ -499,7 +499,7 @@ function createPageRoutes(ctx) {
     });
     r.get('/components/registry', (req, res) => page(res, 200, require('../views/component-registry').registryPage(), req.viewer));
     r.get('/components/:name', async (req, res) => {
-        const designed = require('../views/component-registry').componentPage(req.params.name);
+        const designed = require('../views/component-registry').componentPage(req.params.name, { sort: req.query.sort, replyId: req.query.reply });
         if (designed) return page(res, 200, designed, req.viewer);
         const note = require('../views/component-notes').notePage(req.params.name);
         if (note) return page(res, 200, note, req.viewer);

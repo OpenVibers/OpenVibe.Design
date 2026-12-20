@@ -34,6 +34,11 @@ function publicPages(themes = []) {
         { path: '/make', changefreq: 'weekly', priority: 0.9, title: 'Make: what you make with it', text: 'Create, themes, icons, fonts, the uploader, prompts and the Arena: what you make with OpenVibe\'s design system.' },
         { path: '/rules', changefreq: 'weekly', priority: 0.9, title: 'How OpenVibe decides', text: 'Every style, design and organization rule behind OpenVibe, with the day it was decided, why, and what carries it out. Also as data at /api/v1/rules.' },
         { path: '/use', changefreq: 'weekly', priority: 0.8, title: 'Use: building with it', text: 'The SDK, the API, the files and the versions, and how to install and call them in your own app.' },
+        // 12-15 (the owner: "anything not offered to search engines is offered"): Create, Patterns and the developer page
+        // are indexable and were in no sitemap.
+        { path: '/create', changefreq: 'weekly', priority: 0.8, title: 'Create a design', text: 'Start a design: a theme on a preview, edited with contrast checks, used across the network.' },
+        { path: '/patterns', changefreq: 'weekly', priority: 0.8, title: 'Patterns', text: 'Working OpenVibe patterns, extracted from shipped code with live demos and native specs.' },
+        { path: '/developers', changefreq: 'monthly', priority: 0.6, title: 'The Design API', text: 'The Design API: what a site or an agent reads and writes through it.' },
         { path: '/watch', changefreq: 'daily', priority: 0.7, title: 'Watch: every site held to the rules', text: 'Each OpenVibe site\'s home page audited daily against the design rules, with regressions marked the day they ship.' },
         { path: '/', changefreq: 'weekly', priority: 1.0, title: 'OpenVibe.Design', text: 'Browse OpenVibe\'s themes, try them on a preview, edit one with contrast checks, use it, and roll back to any earlier setting.' },
         { path: '/gallery', changefreq: 'daily', priority: 0.8, title: 'Elements and packs', text: 'Free buttons, controls and stream widgets people made with AI: install one on your Live channel, remix it as your own, or try it on sample data first.' },

@@ -6,11 +6,15 @@
  */
 const assert = require('assert');
 const fs = require('fs');
+const path = require('path');
 const { boot, check, done } = require('./helpers/boot');
 const { FORMATS } = require('../server/tokens/exports');
 
 // The kit's own motion, read from the file the kit ships (openvibe-shared/ov-fx.js).
-const KIT_CSS = /:root\{([^}]*)\}/.exec(fs.readFileSync(require.resolve('openvibe-shared/ov-fx'), 'utf8'))[1];
+// ov-fx's tokens are in ov-fx.css beside the script since openvibe-shared 4.466.0 (#813); older releases kept them in the script.
+const FX_DIR = path.dirname(require.resolve('openvibe-shared/ov-fx'));
+const FX_TEXT = ['ov-fx.css', 'ov-fx.js'].filter((f) => fs.existsSync(path.join(FX_DIR, f))).map((f) => fs.readFileSync(path.join(FX_DIR, f), 'utf8')).join('\n');
+const KIT_CSS = /:root\{([^}]*)\}/.exec(FX_TEXT)[1];
 const KIT_VARS = Object.fromEntries([...KIT_CSS.matchAll(/(--ov-[\w-]+):([^;]+)/g)].map((m) => [m[1], m[2].trim()]));
 const msOf = (v) => { const m = /^([\d.]+)(ms|s)$/.exec(String(v).trim()); return m ? Number(m[1]) * (m[2] === 's' ? 1000 : 1) : NaN; };
 const curveOf = (v) => { const m = /cubic-bezier\(([^)]+)\)/.exec(String(v)); return m ? m[1].split(',').map((n) => Number(n.trim())) : null; };

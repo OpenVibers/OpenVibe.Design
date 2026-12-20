@@ -150,6 +150,7 @@ const cardsIn = (html, marker) => {
             const map = await t.get('/sitemap.xml');
             const locs = [...map.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
             assert.deepStrictEqual(locs.slice(0, 4), ['https://openvibe.design/see', 'https://openvibe.design/make', 'https://openvibe.design/rules', 'https://openvibe.design/use']);
+            for (const p of ['/create', '/patterns', '/developers']) assert.ok(locs.includes(`https://openvibe.design${p}`), `${p} is listed (12-15)`);
             const llms = await t.get('/llms.txt');
             const text = llms.text;
             assert.ok(text.indexOf('## The four doors') !== -1, 'the doors are a section');

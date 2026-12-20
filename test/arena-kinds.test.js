@@ -99,7 +99,7 @@ const form = (fields) => ({ body: new URLSearchParams(fields).toString(), header
             assert.ok(cookie, 'a voter cookie for the arena');
             assert.match(page.headers.get('set-cookie'), /Path=\/arena/i);
             assert.match(page.headers.get('set-cookie'), /HttpOnly/i);
-            assert.ok((page.headers.get('content-security-policy') || '').includes(`frame-src 'self' https://openvibe.network ${RENDER}`), 'the CSP lets the render origin be framed');
+            assert.ok((page.headers.get('content-security-policy') || '').includes(`frame-src 'self' https://openvibe.network https://openvibe.chat ${RENDER}`), 'the CSP lets the render origin be framed (and the Dock\'s Chat, 12-11)');
             const pair = pairPart(page.text);
             assert.ok(pair.includes('A fox curled up asleep'), 'the brief');
             assert.strictEqual((pair.match(new RegExp(`src="${RENDER}/render/e/bte_`, 'g')) || []).length, 2, 'one 4:3 frame a side for art');

@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('assert'), fs=require('fs'), path=require('path');
+const css=(f)=>fs.readFileSync(path.join(__dirname,'..','public','css',f),'utf8');
+assert.ok(css('icons.css').includes('.gp-crumbs a, .ds-crumbs a { display:inline-flex; align-items:center; min-height:44px; }'));
+assert.ok(css('icons.css').includes('.ic-btn, .ic-find input, .ic-size, .ic-fold summary { min-height:44px; }'));
+assert.ok(css('fonts.css').includes('min-height:44px'), 'font CSS links get a 44 px target');
+assert.ok(css('rules.css').includes('flex-wrap:wrap'), 'the rules rail wraps every area');
+assert.ok(css('rules.css').includes('min-height:44px'), 'rules chips are 44 px tall');
+assert.ok(css('design.css').includes('.tk .ovk-tabs { flex-wrap: wrap; overflow: visible; }'), 'format tabs wrap');
+console.log('ui-notes-targets: Design tap and rail fixes pass');

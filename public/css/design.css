@@ -87,7 +87,7 @@ html, body { margin: 0; background: var(--bg-primary, #0a0f1c); color: var(--tex
 .pv-send .ovk-i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; }
 .pv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 .pv-chips span { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); font-size: .76rem; font-weight: 600; }
-.pv-chips .is-on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--accent); color: var(--accent-light, var(--accent)); }
+.pv-chips .is-on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); color: var(--accent-light, var(--accent)); }
 .pv-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .pv-shoe { display: flex; flex-direction: column; gap: 3px; padding: 8px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border); }
 .pv-shoe-pic { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 8px; background: var(--bg-secondary); color: var(--accent); }
@@ -263,6 +263,9 @@ html.ar-fit .ar-shot--desktop .ar-shot-frame, html.ar-fit .ar-shot--desktop::bef
 @keyframes dvIn { from { opacity: 0; transform: translateY(calc(12px * var(--ov-move, 1))) scale(.985); } }
 /* Seven kinds: one row that shares the width on a computer and rides sideways on a phone. */
 .dv-kinds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+/* Wider than a phone, the kinds are two rows of four, each wide enough for its whole name (12-16, UI note #1259: at 1280
+   px eight equal columns cut "App screen", "Component", "Social card" and "Element"). A phone keeps its scroller. */
+@media (min-width: 641px) { .dv-kinds { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .dv-kinds label, .dv-opt, .dv-look { position: relative; display: block; cursor: pointer; }
 .dv-kinds input, .dv-opt input, .dv-look input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .dv-kinds span { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 8px; border-radius: 14px; color: var(--text-secondary); background: color-mix(in srgb, var(--text-primary) 5%, transparent); font-size: .92rem; transition: background-color .18s, color .18s, transform .12s; }
@@ -696,7 +699,7 @@ html.ar-fit .ar-shot--desktop .ar-shot-frame, html.ar-fit .ar-shot--desktop::bef
    A sideways rail of kinds, the blind pair right under it, then one card per kind's board (a rail on a phone). */
 .ar-hero--arena { padding-bottom: 6px; }
 .ar-hero--arena #ar-total { margin: 8px 0 0; }
-.ar-kinds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(138px, 1fr); gap: 8px; margin: 18px 0 0; padding: 2px 2px 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: thin;
+.ar-kinds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(158px, 1fr); gap: 8px; margin: 18px 0 0; padding: 2px 2px 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: thin;
     -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
 .ar-kind { scroll-snap-align: start; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 2px 9px; min-height: 58px; padding: 10px 11px; border: 1px solid var(--border, #26344d); border-radius: 14px;
     background: var(--bg-card, #0f1729); color: var(--text-primary, #e6edf7); text-decoration: none; transition: border-color var(--ov-dur-2, .15s), background-color var(--ov-dur-2, .15s); }
@@ -706,7 +709,8 @@ html.ar-fit .ar-shot--desktop .ar-shot-frame, html.ar-fit .ar-shot--desktop::bef
 .ar-kind-i { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--room-strong) 16%, transparent); color: var(--room-strong); }
 .ar-kind[aria-current] .ar-kind-i { background: var(--room-strong); color: var(--bg-primary, #0a0f1c); }
 .ar-kind-t { display: grid; gap: 1px; min-width: 0; }
-.ar-kind-t b { font-size: .88rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
+/* A kind's name stays whole, never "Compone/nts" or "Illustratio/n" (12-16, seen with UI note #1482); the tiles are wide enough. */
+.ar-kind-t b { font-size: .88rem; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ar-kind-t small { font-size: .75rem; line-height: 1.3; color: var(--text-secondary, #96a7c2); }
 
 .ar-judge { margin-top: 18px; scroll-margin-top: 72px; }
@@ -890,6 +894,11 @@ html[data-ov-motion=off] .ds-sys:hover{transform: none}
     border: 1px solid color-mix(in srgb, var(--text-primary, #e6edf7) 16%, transparent); color: var(--text-primary, #e6edf7); font-size: .86rem; font-weight: 800; white-space: nowrap;
     box-shadow: 0 8px 22px -8px rgba(0, 0, 0, .55); transform: translateY(3px); transition: transform .22s cubic-bezier(.2, .8, .2, 1), background-color .18s, color .18s, box-shadow .22s; }
 .ar-cover .ar-pick-tag { position: sticky; bottom: calc(var(--ovnav-appbar-h, 0px) + 88px + env(safe-area-inset-bottom, 0px)); }
+/* The pick tag shows only while a pointer or the keyboard is on a design, never over it otherwise (UI note #1482: "Pick A"
+   and "Pick B" sat over the designs' own headers); on a touch screen the bar's A better / B better do the same. */
+.ar-cover .ar-pick-tag { opacity: 0; }
+.ar-cover:is(:hover, :focus-visible) .ar-pick-tag { opacity: 1; }
+@media (hover: none) { .ar-cover .ar-pick-tag { display: none; } }
 .ar-pick-l { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; flex: none; background: color-mix(in srgb, var(--room-strong) 24%, transparent); color: var(--room-strong); font-weight: 900; }
 .ar-pick-tag svg { display: none; }
 .ar-cover:is(:hover, :focus-visible) .ar-pick-tag { transform: none; background: var(--room-strong); color: var(--bg-primary, #0a0f1c); box-shadow: 0 10px 26px -8px color-mix(in srgb, var(--room-strong) 70%, transparent); }
@@ -980,7 +989,9 @@ html[data-ov-motion=off] .ar-vote-pair[data-pick] .ar-pickable{transform: none}
 /* Elements (2026-11-11): the look preview, the sample run and the generated sliders. Plain, 390 px first. */
 .dv-frame--element { display: grid; place-items: center; min-height: 220px; background: var(--bg-primary, #0b0f17); }
 .dv-el-look { display: grid; place-items: center; padding: 18px; }
-.dv-elx { display: inline-grid; place-items: center; gap: 4px; min-width: 128px; max-width: 100%; padding: 18px 24px; border-radius: var(--el-radius, 999px); background: var(--el-tint); color: #fff; font-weight: 600; box-sizing: border-box; }
+/* The words take black or white from the fill's own lightness (CSS relative colour; white where unsupported): white on a
+   light tint read 1.86:1 on teal (12-16, UI note #1301). */
+.dv-elx { display: inline-grid; place-items: center; gap: 4px; min-width: 128px; max-width: 100%; padding: 18px 24px; border-radius: var(--el-radius, 999px); background: var(--el-tint); color: #fff; color: oklch(from var(--el-tint) clamp(0, (0.6 - l) * 1000, 1) 0 0); font-weight: 600; box-sizing: border-box; }
 .dv-elx small { font-weight: 400; opacity: .8; font-size: .75rem; }
 .dv-elx-label { font-size: 1.05rem; overflow-wrap: anywhere; }
 .dv-elx-number { font-size: 1.8rem; }
@@ -1163,3 +1174,12 @@ html[data-ov-motion=off] .ar-vote-pair[data-pick] .ar-pickable{transform: none}
 .el-icon-pick svg{width:18px;height:18px}
 .el-icon-pick span{color:var(--text-muted);font-size: 12px}
 @media (max-width:760px){.el-tweak--icon{grid-template-columns:minmax(0,1fr)}}
+
+/* Tokens page: show every format tab at phone/desktop widths instead of a clipped rail. */
+.tk .ovk-tabs { flex-wrap: wrap; overflow: visible; }
+
+/* Task 76 (12-16): theme swatches and the home's theme links need a focus-only ring distinct from the selected shadow (#1222, #1223). */
+.ds-swatch:focus-visible { outline: 2px solid var(--room-accent, var(--accent, #3b82f6)); outline-offset: 2px; }
+
+/* Task 146: keyboard focus ring on the Rules search field */
+#rl-q:focus-visible { outline: 2px solid var(--room-accent, var(--accent, #3b82f6)); outline-offset: 2px; }
