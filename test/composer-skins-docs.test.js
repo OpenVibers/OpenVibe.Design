@@ -19,6 +19,11 @@ const { boot, check, done } = require('./helpers/boot');
             assert.equal(r.decided, '2026-12-05');
             assert.match(r.why, /adjustable on a per site basis/);
             assert.match(r.detail, /data-ovc-skin/);
+            assert.match(r.detail, /OpenVibeComposer\.mount\(host, \{ skin: "classic" \}\)/);
+            const rules = doc.json().rules;
+            const numbers = (ids) => ids.map(id => rules.filter(row => row.id === id).map(row => row.n));
+            assert.deepEqual(numbers(['targets-44', 'site-names-as-chips']), [[51], [275]], 'existing public numbers do not move');
+            assert.deepEqual(numbers(['comments-are-a-forum-thread', 'icons-when-narrow', 'composer-skins']), [[276], [277], [278]], 'new rules are appended once');
             assert.match(r.detail, /--ovc-send-fg/);
             assert.deepEqual(r.see.map(link => link.href), ['/components/thread-composer', '/components/composer']);
             assert.ok(md.text.includes(r.rule), 'same rule in Markdown');
@@ -40,7 +45,7 @@ const { boot, check, done } = require('./helpers/boot');
                 assert.ok(component.tokens.includes(token), token);
                 assert.ok(page.text.includes(token), token + ' on the public page');
             }
-            assert.match(component.behaviors.skins, /data-ovc-skin.*mount\(\{ skin \}\)/);
+            assert.match(component.behaviors.skins, /data-ovc-skin.*mount\(host, \{ skin: "classic" \}\)/);
             assert.match(component.platforms.web.markup, /thread\.composer\(\{[^}]*\bpreset\b[^}]*\}\)/);
             assert.match(page.text, /<code>preset<\/code><\/dt><dd>post\|chat\|comment/);
             assert.match(page.text, /<code>skin<\/code><\/dt><dd>soft\|flat\|raised\|classic\|glass/);
@@ -52,6 +57,7 @@ const { boot, check, done } = require('./helpers/boot');
             assert.ok(page.text.includes('href="/rules#composer-skins"'), 'the existing demo cites the rule');
             assert.deepEqual([...page.text.matchAll(/data-ovc-spec="([a-z]+)"/g)].map(m => m[1]), ['soft', 'flat', 'raised', 'classic', 'glass']);
             assert.match(page.text, /<script[^>]+src="[^"]*ov-composer\.js[^"]*"/);
+            assert.doesNotMatch(page.text, /data-ovc-compose[ =]|data-ovc-preset[ =]/, 'the copied sample uses the real mount entry point');
         });
     } finally { await t.close(); }
     done();

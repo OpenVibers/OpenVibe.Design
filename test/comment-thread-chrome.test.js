@@ -13,6 +13,13 @@ if (process.env.OV_SKIP_BROWSER === '1' || !chrome.findChrome()) {
     process.exit(0);
 }
 
+// Run the documented call, not a hand-fixed copy of it.
+function mountCall(text) {
+    const call = String(text).match(/OpenVibeComposer\.mount\(host, \{ skin: "classic" \}\)/);
+    assert.ok(call, 'the public instruction includes both arguments to mount');
+    return call[0];
+}
+
 async function waitFor(page, check, label) {
     const end = Date.now() + 6000;
     do {
@@ -29,6 +36,9 @@ async function waitFor(page, check, label) {
     try {
         browser = await chrome.launch({ tmpDir: tmp });
         const ctx = await browser.newContext();
+        const doc = (await t.get('/api/v1/rules')).json().rules.find(r => r.id === 'composer-skins');
+        const component = (await t.get('/api/v1/components/thread-composer')).json().component;
+        const calls = [mountCall(doc.detail), mountCall(component.behaviors.skins)];
         for (const width of [390, 1280]) for (const theme of ['light', 'dark']) {
             const tag = width + 'px ' + theme;
             const p = await chrome.openPage(browser, ctx, { width, block: ['https://*'] });
@@ -75,10 +85,41 @@ async function waitFor(page, check, label) {
                 await p.goto(newest, { quietMs: 150, maxMs: 6500 });
                 assert.equal(await p.evaluate('document.querySelector("#comments [aria-current=page]").textContent'), 'Newest');
                 assert.equal(await p.evaluate('document.querySelector("#comments .ovc-list > article").id'), 'comment-3');
+                await p.goto(t.base + '/components/composer', { quietMs: 150, maxMs: 6500 });
+                assert.equal(p.state.doc.status, 200, tag + ' composer page');
+                await waitFor(p, 'document.querySelectorAll("[data-ovc-spec] form.ovc-v2").length === 5', tag + ' all five live skins mount');
+                assert.equal(await p.evaluate('[...document.links].some(a => a.getAttribute("href") === "/rules#composer-skins")'), true, tag + ' rule link');
+                const noteCall = mountCall(await p.evaluate('document.querySelector(".cn-shipped > p").textContent'));
+                const copiedCalls = [...calls, noteCall].map((call, i) => '<div id="how-' + i + '"></div><script>{ const host = document.getElementById("how-' + i + '"); ' + call + '; }</script>').join('');
+                await p.evaluate(`(() => {
+                    const sample = document.querySelector("#cn-build-composer code").textContent;
+                    const frame = document.createElement("iframe");
+                    frame.id = "copied-composer";
+                    frame.title = "Copied composer examples";
+                    frame.style.width = "100%";
+                    frame.srcdoc = sample + ${JSON.stringify(copiedCalls)};
+                    document.querySelector(".cn").appendChild(frame);
+                })()`);
+                await waitFor(p, `(() => {
+                    const frame = document.querySelector("#copied-composer");
+                    const forms = frame.contentDocument?.querySelectorAll("form.ovc-v2");
+                    return forms?.length === 5 && frame.contentWindow.getComputedStyle(forms[0]).borderTopLeftRadius === "10px";
+                })()`, tag + ' the exact copied HTML and the three documented mount calls work');
+                const samples = await p.evaluate(`(() => {
+                    const f = document.querySelector("#copied-composer");
+                    const doc = f.contentDocument;
+                    const nodes = ["forum-composer", "video-composer", "how-0", "how-1", "how-2"].map(id => doc.querySelector("#" + id + " form"));
+                    return nodes.map(form => [form.dataset.preset, form.dataset.ovcSkin || null, f.contentWindow.getComputedStyle(form).borderTopLeftRadius,
+                        !!form.querySelector('.ovc-pop'), !!form.querySelector('[type="submit"]')]);
+                })()`);
+                assert.deepEqual(samples, [
+                    ['comment', null, '10px', true, true], ['comment', 'flat', '16px', true, true],
+                    ['post', 'classic', '10px', true, true], ['post', 'classic', '10px', true, true], ['post', 'classic', '10px', true, true],
+                ], tag + ' copied examples inherit or set the right skin and activate the shared controls');
                 assert.deepEqual(p.state.errors.filter(e => e.source === 'exception'), [], tag + ' no browser exceptions');
             } finally { await p.close(); }
         }
-        console.log('comment-thread-chrome: registry, forum layout, quoting, local-only composer, and ordering at 390/1280 in light/dark');
+        console.log('comment-thread-chrome: registry, forum layout, quoting, local-only composer, ordering and all copied composer recipes at 390/1280 in light/dark');
     } finally {
         await browser?.close();
         await t.close();
