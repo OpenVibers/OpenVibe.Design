@@ -25,4 +25,40 @@
         count.textContent = words.length ? shown + ' of ' + rules.length : '';
     }
     input.addEventListener('input', apply);
+
+    // A narrower register can move the selected heading far from the old scroll position.
+    // Remember it only while it is on screen, so resizing leaves readers who scrolled away alone.
+    const register = form.closest('.rl');
+    const selectedAnchor = () => {
+        const anchor = register.querySelector(':is(.rl-sec, .rl-rule):target');
+        return anchor?.getClientRects().length ? anchor : null;
+    };
+    const pageEvents = new AbortController();
+    let anchorInView = null;
+    let width = window.innerWidth;
+    function rememberAnchor() {
+        if (!register.isConnected || window.innerWidth !== width) return;
+        const anchor = selectedAnchor();
+        const top = anchor?.getBoundingClientRect().top;
+        anchorInView = top >= 0 && top < window.innerHeight ? anchor : null;
+    }
+    window.addEventListener('scroll', rememberAnchor, { passive: true, signal: pageEvents.signal });
+    window.addEventListener('hashchange', rememberAnchor, { signal: pageEvents.signal });
+    window.addEventListener('resize', () => {
+        if (!register.isConnected || window.innerWidth === width) return;
+        width = window.innerWidth;
+        const anchor = selectedAnchor();
+        if (anchor && anchor === anchorInView) {
+            const top = anchor.getBoundingClientRect().top;
+            const offset = parseFloat(getComputedStyle(anchor).scrollMarginTop);
+            if (top < offset - 1 || top >= window.innerHeight) {
+                anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
+            }
+        }
+        rememberAnchor();
+    }, { signal: pageEvents.signal });
+    document.addEventListener('ov:boost:load', () => {
+        if (!register.isConnected) pageEvents.abort();
+    }, { signal: pageEvents.signal });
+    rememberAnchor();
 })();

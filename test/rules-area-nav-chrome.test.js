@@ -13,13 +13,14 @@ if (process.env.OV_SKIP_BROWSER === '1' || !browser.findChrome()) {
 
 const HEIGHT = 900;
 
-async function load(page, url) {
+async function load(page, url, { scripts = false } = {}) {
     const result = await page.send('Page.navigate', { url });
     assert.ok(!result.errorText, result.errorText);
     await browser.eventually(async () => {
         assert.equal(await page.evaluate('location.href'), url);
-        assert.equal(await page.evaluate('document.readyState'), 'complete');
-    });
+        if (scripts) assert.equal(await page.evaluate("document.querySelector('[data-rl-find]')?.hidden"), false);
+        else assert.equal(await page.evaluate('document.readyState'), 'complete');
+    }, { timeout: scripts ? 12000 : 5000 });
 }
 
 async function theme(page, variables) {
@@ -129,6 +130,27 @@ async function pressEnter(page, selector) {
                         await checkTarget(page, index.rule, id + ' rule after resize');
                         await click(page, sectionLink);
                         await checkTarget(page, index.section, id + ' section after resize');
+
+                        const selectedPage = await browser.openPage(chrome, context, { width, height: HEIGHT, block: ['https://*'] });
+                        try {
+                            await load(selectedPage, app.base + '/rules?direct=resize' + index.section, { scripts: true });
+                            await theme(selectedPage, variables);
+                            await checkTarget(selectedPage, index.section, id + ' selected section before resizing');
+                            await selectedPage.send('Emulation.setDeviceMetricsOverride', { width: 721, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+                            await checkTarget(selectedPage, index.section, id + ' existing section selection after resize');
+
+                            await selectedPage.evaluate(`new Promise(resolve => {
+                                window.addEventListener('scroll', () => requestAnimationFrame(resolve), { once: true });
+                                window.scrollTo({ top: 0, behavior: 'instant' });
+                            })`);
+                            await selectedPage.send('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+                            const position = await selectedPage.evaluate(
+                                'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve({ width: innerWidth, top: scrollY }))))'
+                            );
+                            assert.deepEqual(position, { width, top: 0 }, id + ' resize respects scrolling away');
+                        } finally {
+                            await selectedPage.close();
+                        }
                     }
 
                     if (width === 721) {
@@ -143,7 +165,7 @@ async function pressEnter(page, selector) {
                 }
             }
         }
-        console.log('rules-area-nav-chrome: section, rule and watch links clear the sticky chrome with scripts disabled');
+        console.log('rules-area-nav-chrome: section, rule and watch links clear the sticky chrome, and resize preserves visible selections');
     } finally {
         if (chrome) await chrome.close();
         await app.close();
