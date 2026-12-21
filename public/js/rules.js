@@ -26,34 +26,50 @@
     }
     input.addEventListener('input', apply);
 
-    // A narrower register can move the selected heading far from the old scroll position.
-    // Remember it only while it is on screen, so resizing leaves readers who scrolled away alone.
+    // Remember the selected heading while it is visible, including when the index is sticky.
     const register = form.closest('.rl');
+    const index = register.querySelector('.rl-areas');
     const selectedAnchor = () => {
         const anchor = register.querySelector(':is(.rl-sec, .rl-rule):target');
         return anchor?.getClientRects().length ? anchor : null;
     };
+    function headingIsVisible(anchor) {
+        const heading = anchor.querySelector('.rl-sec-head h2, .rl-rule-head h3');
+        if (!heading?.getClientRects().length) return false;
+        const rect = heading.getBoundingClientRect();
+        if (rect.top < -1 || rect.bottom > window.innerHeight + 1) return false;
+        const masthead = document.querySelector('#navbar-mount');
+        return ![masthead, index].some((header) => {
+            if (!header || !['sticky', 'fixed'].includes(getComputedStyle(header).position)) return false;
+            const chrome = header === masthead ? header.querySelector('.openvibe-navbar') : header;
+            if (!chrome) return false;
+            const bounds = chrome.getBoundingClientRect();
+            return rect.top < bounds.bottom - 1 && rect.bottom > bounds.top + 1 &&
+                rect.left < bounds.right && rect.right > bounds.left;
+        });
+    }
     const pageEvents = new AbortController();
     let anchorInView = null;
     let width = window.innerWidth;
+    let height = window.innerHeight;
+    const viewportChanged = () => window.innerWidth !== width || window.innerHeight !== height;
     function rememberAnchor() {
-        if (!register.isConnected || window.innerWidth !== width) return;
+        if (!register.isConnected || viewportChanged()) return;
         const anchor = selectedAnchor();
-        const top = anchor?.getBoundingClientRect().top;
-        anchorInView = top >= 0 && top < window.innerHeight ? anchor : null;
+        anchorInView = anchor && headingIsVisible(anchor) ? anchor : null;
     }
     window.addEventListener('scroll', rememberAnchor, { passive: true, signal: pageEvents.signal });
     window.addEventListener('hashchange', rememberAnchor, { signal: pageEvents.signal });
+    document.getElementById('navbar-mount')?.addEventListener('transitionend', (event) => {
+        if (event.propertyName === 'transform' && event.target.matches('.openvibe-navbar')) rememberAnchor();
+    }, { signal: pageEvents.signal });
     window.addEventListener('resize', () => {
-        if (!register.isConnected || window.innerWidth === width) return;
+        if (!register.isConnected || !viewportChanged()) return;
         width = window.innerWidth;
+        height = window.innerHeight;
         const anchor = selectedAnchor();
-        if (anchor && anchor === anchorInView) {
-            const top = anchor.getBoundingClientRect().top;
-            const offset = parseFloat(getComputedStyle(anchor).scrollMarginTop);
-            if (top < offset - 1 || top >= window.innerHeight) {
-                anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
-            }
+        if (anchor && anchor === anchorInView && !headingIsVisible(anchor)) {
+            anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
         }
         rememberAnchor();
     }, { signal: pageEvents.signal });
