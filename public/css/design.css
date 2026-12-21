@@ -45,7 +45,7 @@ html, body { margin: 0; background: var(--bg-primary, #0a0f1c); color: var(--tex
 .ds-gal-head, .ds-stage-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .ds-gal-head h2, .ds-stage-head h2 { margin: 0; }
 .ds-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--bg-card, #0f1729); border: 1px solid var(--border, #1f2d47); }
-.ds-seg button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary, #96a7c2); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.ds-seg button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary, #96a7c2); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
 .ds-seg button[aria-pressed="true"] { background: var(--room-fill); color: var(--room-on); }
 .ds-gal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ds-gal-list li[hidden] { display: none; }
