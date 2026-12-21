@@ -3,7 +3,14 @@
     'use strict';
     const strip = document.getElementById('cp-vs-strip');
     if (!strip) return;
-    const buttons = [...document.querySelectorAll('[data-vs-join]')];
+    const rooms = [...document.querySelectorAll('[data-vs-join]')].map((button) => {
+        const row = button.closest('li');
+        const people = row.querySelector('.cp-vs-people');
+        return {
+            button, people, occupants: [...people.children], count: row.querySelector('.cp-vs-count'),
+            name: button.dataset.vsName, canTalk: button.dataset.vsTalk === 'true',
+        };
+    });
     const nameEl = document.getElementById('cp-vs-name');
     const countEl = document.getElementById('cp-vs-count');
     const peopleEl = document.getElementById('cp-vs-people');
@@ -13,48 +20,60 @@
     let active = null;
     let muted = false;
 
-    function paintStatus() {
-        const state = active.dataset.vsTalk !== 'true' ? 'listening' : muted ? 'muted' : 'able to speak';
-        peopleEl.lastElementChild.textContent = `You (${state})`;
+    const paintRoster = (list, roster) => list.replaceChildren(...roster.map((person) => person.cloneNode(true)));
+
+    function paint(previous) {
+        const state = active ? (!active.canTalk ? 'listening' : muted ? 'muted' : 'able to speak') : '';
+        const you = document.createElement('li');
+        you.textContent = `You (${state})`;
+        for (const room of rooms) {
+            const joined = room === active;
+            const label = joined ? 'Leave' : 'Join';
+            room.button.textContent = label;
+            room.button.setAttribute('aria-label', `${label} ${room.name}`);
+            room.button.toggleAttribute('data-vs-active', joined);
+
+            // The sidebar and strip paint from the same room roster, never from each other's DOM.
+            const roster = joined ? [...room.occupants, you] : room.occupants;
+            const count = roster.length ? `· ${roster.length} in` : '';
+            room.count.textContent = count;
+            room.count.hidden = room.people.hidden = !roster.length;
+            paintRoster(room.people, roster);
+            if (joined) {
+                nameEl.textContent = room.name;
+                countEl.textContent = count;
+                paintRoster(peopleEl, roster);
+            }
+        }
+
+        strip.hidden = !active;
+        muteBtn.hidden = !active || !active.canTalk;
         muteBtn.setAttribute('aria-pressed', String(muted));
-        statusEl.textContent = `You are ${state} in ${active.dataset.vsName}.`;
+        if (active) {
+            leaveBtn.setAttribute('aria-label', `Leave ${active.name} from the call strip`);
+            statusEl.textContent = `You are ${state} in ${active.name}.`;
+        } else {
+            peopleEl.replaceChildren();
+            statusEl.textContent = previous ? `You left ${previous.name}.` : '';
+            previous?.button.focus();
+        }
     }
 
     function selectRoom(next) {
+        if (next === active) return;
         const previous = active;
         active = next;
         muted = false;
-        for (const button of buttons) {
-            const label = button === active ? 'Leave' : 'Join';
-            button.textContent = label;
-            button.setAttribute('aria-label', `${label} ${button.dataset.vsName}`);
-            button.toggleAttribute('data-vs-active', button === active);
-        }
-        if (!active) {
-            strip.hidden = true;
-            peopleEl.replaceChildren();
-            statusEl.textContent = `You left ${previous.dataset.vsName}.`;
-            previous.focus();
-            return;
-        }
-
-        const participants = active.closest('li').querySelector('.cp-vs-people').children;
-        nameEl.textContent = active.dataset.vsName;
-        countEl.textContent = `· ${participants.length + 1} in`;
-        peopleEl.replaceChildren(...Array.from(participants, (person) => person.cloneNode(true)), document.createElement('li'));
-        muteBtn.hidden = active.dataset.vsTalk !== 'true';
-        leaveBtn.setAttribute('aria-label', `Leave ${active.dataset.vsName} from the call strip`);
-        strip.hidden = false;
-        paintStatus();
+        paint(previous);
     }
 
-    for (const button of buttons) {
-        button.addEventListener('click', () => selectRoom(active === button ? null : button));
+    for (const room of rooms) {
+        room.button.addEventListener('click', () => selectRoom(active === room ? null : room));
     }
     leaveBtn.addEventListener('click', () => selectRoom(null));
     muteBtn.addEventListener('click', () => {
-        if (!active || muteBtn.hidden) return;
+        if (!active || !active.canTalk) return;
         muted = !muted;
-        paintStatus();
+        paint();
     });
 })();

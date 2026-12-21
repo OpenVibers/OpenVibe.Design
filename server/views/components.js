@@ -92,7 +92,7 @@ const VOICE_STRIP_SPEC = {
 };
 const VOICE_HEADPHONES = '<svg class="ovk-i" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-4a8 8 0 0 1 16 0v4"/><rect x="3" y="15" width="4" height="6" rx="1.5"/><rect x="17" y="15" width="4" height="6" rx="1.5"/></svg>';
 function voiceStripSample() {
-    const row = (name, slug, talk, people) => `<li><div class="cp-vs-row">${VOICE_HEADPHONES}<span class="cp-vs-name">${esc(name)}</span>${people.length ? `<span class="cp-vs-count">· ${people.length} in</span>` : ''}<button type="button" class="cp-vs-join" data-vs-join="${esc(slug)}" data-vs-name="${esc(name)}" data-vs-talk="${talk}" aria-label="Join ${esc(name)}">Join</button></div><ul class="cp-vs-people"${people.length ? '' : ' hidden'}>${people.join('')}</ul></li>`;
+    const row = (name, slug, talk, people) => `<li><div class="cp-vs-row">${VOICE_HEADPHONES}<span class="cp-vs-name">${esc(name)}</span><span class="cp-vs-count"${people.length ? '' : ' hidden'}>${people.length ? `· ${people.length} in` : ''}</span><button type="button" class="cp-vs-join" data-vs-join="${esc(slug)}" data-vs-name="${esc(name)}" data-vs-talk="${talk}" aria-label="Join ${esc(name)}">Join</button></div><ul class="cp-vs-people"${people.length ? '' : ' hidden'}>${people.join('')}</ul></li>`;
     return `<div class="cp-vs-demo"><div class="cp-vs-side"><p class="cp-vs-group">Voice channels</p><ul class="cp-vs-list">`
         + row('Lounge', 'lounge', true, ['<li>Ana</li>', '<li>Ben <span class="cp-vs-state">(muted)</span></li>', '<li>Maru</li>'])
         + row('Stage', 'stage', false, [])

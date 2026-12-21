@@ -44,22 +44,22 @@ function card(entry) {
     const c = entry.definition || {};
     const nProps = Object.keys(c.props || {}).length, nStates = (c.states || []).length;
     const module = c.platforms && c.platforms.web && c.platforms.web.module;
-    return `<li class="cr-card crl-card"><a class="cr-card-link" href="${entry.name === VOICE_STRIP_SPEC.id ? `/components?c=${VOICE_STRIP_SPEC.id}` : `/components/${encodeURIComponent(entry.name)}`}"><b>${esc(c.title || entry.name)}</b><span>${esc(c.summary || '')}</span></a>
-<div class="cr-card-meta"><span class="crl-counts">${plural(nProps, 'prop')} · ${plural(nStates, 'state')}</span>${module ? `<code class="crl-module">${esc(String(module).replace(/^openvibe-shared\//, ''))}</code>` : ''}</div></li>`;
+    return `<li class="cr-card crl-card"><a class="cr-card-link" href="${entry.htmlOnly ? `/components?c=${encodeURIComponent(entry.name)}` : `/components/${encodeURIComponent(entry.name)}`}"><b>${esc(c.title || entry.name)}</b><span>${esc(c.summary || '')}</span></a>
+<div class="cr-card-meta"><span class="crl-counts">${plural(nProps, 'prop')} · ${plural(nStates, 'state')}${entry.htmlOnly ? ' · HTML demo' : ''}</span>${module ? `<code class="crl-module">${esc(String(module).replace(/^openvibe-shared\//, ''))}</code>` : ''}</div></li>`;
 }
 
 /** /components: the registry, grouped by purpose. */
 function componentsListPage(entries) {
     if (!entries.some(({ name }) => name === VOICE_STRIP_SPEC.id)) {
         const { id, name: title, summary, props, states } = VOICE_STRIP_SPEC;
-        entries = [...entries, { name: id, definition: { title, summary, props, states } }];
+        entries = [...entries, { name: id, htmlOnly: true, definition: { title, summary, props, states } }];
     }
     const groups = groupsOf(entries);
     const nav = groups.length > 1 ? `<nav class="crl-jump" aria-label="Groups">${groups.map((g) => `<a href="#crl-${g.id}">${esc(g.title)}<span>${g.entries.length}</span></a>`).join('')}</nav>` : '';
     const body = `<div class="ds-wrap tk cr crl">
 <header class="ds-page-h"><p class="ds-kicker">Component registry</p><h1>Every part of OpenVibe, defined once</h1>
 <p class="ds-lede">${plural(entries.length, 'component')} from the Shared kit and OpenVibe apps, with props, states, tokens, accessibility and examples for web, Android and iOS.</p>
-<p class="cr-links"><a href="/components/registry">The interface pages</a> · <a href="/changes">What shipped</a> · <a href="/api/v1/components">All of it as JSON</a> · <a href="/kit">The kit</a></p></header>
+<p class="cr-links"><a href="/components/registry">The interface pages</a> · <a href="/changes">What shipped</a> · <a href="/api/v1/components">Registry and Shared kit JSON</a> · <a href="/kit">The kit</a></p></header>
 ${nav}
 ${groups.length ? groups.map((g) => `<section class="cr-group crl-group" id="crl-${g.id}" aria-labelledby="crl-${g.id}-h"><header class="crl-group-h"><h2 id="crl-${g.id}-h">${esc(g.title)}</h2><p>${esc(g.note)}</p></header><ul class="cr-cards">${g.entries.map(card).join('')}</ul></section>`).join('')
         : kit.empty({ icon: 'grid', title: 'No components imported yet', text: 'The registry fills from the installed openvibe-shared when the service starts.' })}
