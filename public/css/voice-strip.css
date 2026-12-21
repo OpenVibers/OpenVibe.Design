@@ -1,0 +1,30 @@
+/* The voice-strip component sample (/components?c=voice-strip): Chat's sidebar voice rows and the call
+   strip above the messages, drawn with Design's tokens. The classes mirror Chat's (public/web/chat.css
+   .oc-voice-join / .oc-call-strip) so the sample reads as the real thing on either site. */
+.cp-vs-demo { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 14px; align-items: start; }
+.cp-vs-side { background: var(--ovk-panel); border: 1px solid var(--ovk-line); border-radius: var(--ov-radius-2); padding: 10px 12px; min-width: 0; }
+.cp-vs-group { margin: 2px 0 8px; font-size: .8rem; font-weight: 700; letter-spacing: .02em; color: var(--ovk-muted); }
+.cp-vs-list { list-style: none; margin: 0; padding: 0; }
+.cp-vs-row { display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; }
+.cp-vs-row .cp-vs-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-vs-row .ovk-i { width: 20px; height: 20px; flex: none; }
+.cp-vs-count { color: var(--ovk-muted); font-size: .85em; }
+.cp-vs-join { margin-left: auto; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ovk-line); background: var(--ovk-panel-2); color: var(--ovk-text); font: inherit; font-size: .85rem; cursor: pointer; flex: none; }
+.cp-vs-join[data-vs-active] { background: color-mix(in srgb, var(--ovk-accent) 18%, transparent); }
+.cp-vs-people { list-style: none; margin: 0 0 6px 28px; padding: 0; color: var(--ovk-muted); font-size: .88rem; }
+.cp-vs-main { min-width: 0; }
+.cp-vs-strip { background: var(--ovk-panel); border: 1px solid var(--ovk-line); border-radius: var(--ov-radius-2); padding: 10px 14px; margin-bottom: 12px; }
+.cp-vs-strip[hidden] { display: none; }
+.cp-vs-strip h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.cp-vs-strip .cp-vs-people2 { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.cp-vs-strip .cp-vs-people2 .cp-vs-state { color: var(--ovk-muted); }
+.cp-vs-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.cp-vs-controls button { min-height: 44px; padding: 0 16px; border-radius: var(--ov-radius-2); border: 1px solid var(--ovk-line); background: var(--ovk-panel-2); color: var(--ovk-text); font: inherit; cursor: pointer; }
+.cp-vs-status:empty { margin: 0; }
+.cp-vs-status { color: var(--ovk-muted); margin: 4px 0 0; }
+.cp-vs-msgs { list-style: none; margin: 0; padding: 0; color: var(--ovk-muted); }
+.cp-vs-msgs li { padding: 6px 2px; border-bottom: 1px solid var(--ovk-line); min-width: 0; overflow-wrap: anywhere; }
+.cp-vs-note { color: var(--ovk-muted); font-size: .88rem; }
+@media (max-width: 640px) {
+    .cp-vs-demo { grid-template-columns: 1fr; }
+}

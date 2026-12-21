@@ -18,7 +18,7 @@ const PAGES = {
     look: { name: 'Look', href: '/look', icon: 'eye', line: 'One theme and one set of comfort settings for every OpenVibe site' },
     tokens: { name: 'Tokens', href: '/tokens', icon: 'code', line: 'Take any OpenVibe theme into your own app, its light and dark halves together' },
     brand: { name: 'Brand', href: '/brand', icon: 'star', line: 'The O is the network, open to everyone; the V is the vibe in it' },
-    components: { name: 'Components', href: '/components', icon: 'puzzle', line: 'from the shared kit, each with its props, states, tokens, behaviour, accessibility and how it is built on the web, Android and iOS' },
+    components: { name: 'Components', href: '/components', icon: 'puzzle', line: 'from the Shared kit and OpenVibe apps, with props, states, tokens, accessibility and examples for web, Android and iOS' },
     kit: { name: 'Kit', href: '/kit', icon: 'cubes', line: 'each one function call that returns plain HTML: escaped, phone first, on the site’s own theme' },
     forms: { name: 'Forms', href: '/forms', icon: 'list', line: 'Every select is OpenVibe’s own: a menu on a computer, a sheet from the bottom on a phone' },
     patterns: { name: 'Patterns', href: '/patterns', icon: 'table', line: 'Each pattern pairs a live demo with its rule, the bug that taught it, shared tokens, and generated native examples' },
