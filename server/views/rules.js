@@ -2,7 +2,7 @@
 /**
  * /rules: how OpenVibe decides. The decision register (server/rules/register.js) as a page: every style, design and
  * organization rule in one sentence, grouped by area, each with the day it was decided, why, what carries it out and
- * what checks it. Whole without JavaScript; rules.js only adds the filter.
+ * what checks it. Whole without JavaScript; rules.js adds filtering and keeps visible anchors in view on resize.
  *
  *   rulesPage()      the page
  *   rulesJson()      the same register as data (/api/v1/rules)
