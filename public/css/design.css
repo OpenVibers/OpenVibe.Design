@@ -518,6 +518,11 @@ html.ar-fit .ar-shot--desktop .ar-shot-frame, html.ar-fit .ar-shot--desktop::bef
 .tk-how code, .tk .ovk-fold-body code { padding: 1px 5px; border-radius: 6px; background: var(--ovk-panel-2); color: var(--ovk-text); font-size: .86em; overflow-wrap: anywhere; }
 .tk .ovk-fold-body .ds-fine code { font-size: .75rem; }
 .tk .ovk-snip pre { max-height: min(56vh, 520px); }
+@media (pointer: coarse) {
+    .tk-out .ovk-snip > [data-ovk-copy] { width: 44px; height: 44px; }
+    .tk-out .ovk-snip > [data-ovk-copy]::after { content: none; }
+    .tk-out .ovk-snip > [data-ovk-copy]:not([hidden]) + pre { padding-right: 58px; }
+}
 .tk .ovk-fold { margin-top: 12px; }
 .tk-table { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .tk-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 14px; padding: 8px 0; border-bottom: 1px solid var(--ovk-line); }
