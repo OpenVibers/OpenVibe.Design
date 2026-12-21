@@ -9,6 +9,7 @@
  * Every value is data from design_components, escaped.
  */
 const kit = require('openvibe-shared/kit');
+const { VOICE_STRIP_SPEC } = require('./components');
 const { layout, esc } = require('../render/layout');
 const { RULES } = require('../rules/register');
 const deepDiveView = require('./deepdive');
@@ -18,7 +19,7 @@ const FLOAT_RULE = RULES.find((r) => r.id === 'pip-goes-anywhere');
 const GROUPS = [
     ['actions', 'Actions', 'Buttons and the things a tap does.', ['button', 'icon-button', 'action', 'more', 'share', 'ask-agent']],
     ['marks', 'Marks and status', 'Small signs that say what something is or how it is.', ['badge', 'dot', 'mark', 'labels', 'notice']],
-    ['layout', 'Page and layout', 'The frame of a page: heads, sections, sidebars, rails and tabs.', ['page', 'page-head', 'head', 'section', 'fold', 'sidebar', 'rail', 'tabs', 'steps']],
+    ['layout', 'Page and layout', 'The frame of a page: heads, sections, sidebars, rails and tabs.', ['page', 'page-head', 'head', 'section', 'fold', 'sidebar', 'rail', 'tabs', 'steps', 'voice-strip']],
     ['content', 'Lists and content', 'Rows, cards and what shows while there is nothing yet.', ['list', 'row', 'card', 'empty', 'snippet', 'skeleton']],
     ['choosing', 'Choosing and settings', 'Switches, ranges, selects, segmented controls, chips and saving.', ['switch-row', 'range-row', 'select-row', 'seg', 'segmented', 'chips', 'find', 'save-bar', 'drop']],
     ['surfaces', 'Surfaces', 'What opens over the page.', ['sheet', 'dock', 'float']],
@@ -43,18 +44,22 @@ function card(entry) {
     const c = entry.definition || {};
     const nProps = Object.keys(c.props || {}).length, nStates = (c.states || []).length;
     const module = c.platforms && c.platforms.web && c.platforms.web.module;
-    return `<li class="cr-card crl-card"><a class="cr-card-link" href="/components/${encodeURIComponent(entry.name)}"><b>${esc(c.title || entry.name)}</b><span>${esc(c.summary || '')}</span></a>
-<div class="cr-card-meta"><span class="crl-counts">${plural(nProps, 'prop')} · ${plural(nStates, 'state')}</span>${module ? `<code class="crl-module">${esc(String(module).replace(/^openvibe-shared\//, ''))}</code>` : ''}</div></li>`;
+    return `<li class="cr-card crl-card"><a class="cr-card-link" href="${entry.htmlOnly ? `/components?c=${encodeURIComponent(entry.name)}` : `/components/${encodeURIComponent(entry.name)}`}"><b>${esc(c.title || entry.name)}</b><span>${esc(c.summary || '')}</span></a>
+<div class="cr-card-meta"><span class="crl-counts">${plural(nProps, 'prop')} · ${plural(nStates, 'state')}${entry.htmlOnly ? ' · HTML demo' : ''}</span>${module ? `<code class="crl-module">${esc(String(module).replace(/^openvibe-shared\//, ''))}</code>` : ''}</div></li>`;
 }
 
 /** /components: the registry, grouped by purpose. */
 function componentsListPage(entries) {
+    if (!entries.some(({ name }) => name === VOICE_STRIP_SPEC.id)) {
+        const { id, name: title, summary, props, states } = VOICE_STRIP_SPEC;
+        entries = [...entries, { name: id, htmlOnly: true, definition: { title, summary, props, states } }];
+    }
     const groups = groupsOf(entries);
     const nav = groups.length > 1 ? `<nav class="crl-jump" aria-label="Groups">${groups.map((g) => `<a href="#crl-${g.id}">${esc(g.title)}<span>${g.entries.length}</span></a>`).join('')}</nav>` : '';
     const body = `<div class="ds-wrap tk cr crl">
 <header class="ds-page-h"><p class="ds-kicker">Component registry</p><h1>Every part of OpenVibe, defined once</h1>
-<p class="ds-lede">${plural(entries.length, 'component')} from the shared kit, each with its props, states, tokens, behaviour, accessibility and how it is built on the web, Android and iOS.</p>
-<p class="cr-links"><a href="/components/registry">The interface pages</a> · <a href="/changes">What shipped</a> · <a href="/api/v1/components">All of it as JSON</a> · <a href="/kit">The kit</a></p></header>
+<p class="ds-lede">${plural(entries.length, 'component')} from the Shared kit and OpenVibe apps, with props, states, tokens, accessibility and examples for web, Android and iOS.</p>
+<p class="cr-links"><a href="/components/registry">The interface pages</a> · <a href="/changes">What shipped</a> · <a href="/api/v1/components">Registry and Shared kit JSON</a> · <a href="/kit">The kit</a></p></header>
 ${nav}
 ${groups.length ? groups.map((g) => `<section class="cr-group crl-group" id="crl-${g.id}" aria-labelledby="crl-${g.id}-h"><header class="crl-group-h"><h2 id="crl-${g.id}-h">${esc(g.title)}</h2><p>${esc(g.note)}</p></header><ul class="cr-cards">${g.entries.map(card).join('')}</ul></section>`).join('')
         : kit.empty({ icon: 'grid', title: 'No components imported yet', text: 'The registry fills from the installed openvibe-shared when the service starts.' })}

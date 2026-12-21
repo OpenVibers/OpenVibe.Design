@@ -51,6 +51,7 @@ function rule(r) {
 
 function rulesPage({ proposals = [], owner = false, notice = null, error = null } = {}) {
     const areas = byArea();
+    const indexRows = [3, 4, 5].map((columns) => `--rl-index-rows-${columns}:${Math.ceil(areas.length / columns)}`).join(';');
     const newest = latest();
     const recent = [...RULES].sort((a, b) => (a.decided < b.decided ? 1 : -1)).slice(0, 5);
     const hero = `<header class="rl-hero">
@@ -62,7 +63,7 @@ function rulesPage({ proposals = [], owner = false, notice = null, error = null 
 </header>`;
     // The Rules door's two pages: this register, then the System map (the owner, 2026-11-10).
     const door = `<p class="rl-links rl-door"><span class="rl-label">Rules</span><span class="rl-chip rl-chip--check" aria-current="page">The register</span><a class="rl-chip" href="/system">The system map</a><a class="rl-chip" href="/watch">The watch</a></p>`;
-    const index = `<nav class="rl-areas" aria-label="Areas"><ul>${areas.map((a) => `<li><a href="#area-${esc(a.id)}">${esc(a.title)}<span>${a.rules.length}</span></a></li>`).join('')}</ul></nav>`;
+    const index = `<nav class="rl-areas" aria-label="Areas"><ul>${areas.map((a) => `<li><a class="rl-area-link" href="#area-${esc(a.id)}">${esc(a.title)}<span>${a.rules.length}</span></a></li>`).join('')}</ul></nav>`;
     const latestBlock = `<section class="rl-sec rl-recent" aria-labelledby="rl-recent-h"><div class="rl-sec-head"><h2 id="rl-recent-h">Decided lately</h2><p>The newest rules first; each links to its place below.</p></div>
   <ol class="rl-recent-list">${recent.map((r) => `<li><a href="#${esc(r.id)}"><time datetime="${esc(r.decided)}">${esc(day(r.decided))}</time><b>${esc(r.rule)}</b></a></li>`).join('')}</ol></section>`;
     const sections = areas.map((a) => `<section class="rl-sec" id="area-${esc(a.id)}" aria-labelledby="area-${esc(a.id)}-h" data-rl-area>
@@ -83,7 +84,7 @@ function rulesPage({ proposals = [], owner = false, notice = null, error = null 
         scripts: ['js/rules.js'],
         shared: ['ov-scroll.js'],
         jsonLd,
-        body: `<article class="rl">${hero}${noticeBar}${door}${proposed}${index}${latestBlock}${sections}${data}</article>`,
+        body: `<article class="rl" style="${indexRows}">${hero}${noticeBar}${door}${proposed}${index}${latestBlock}${sections}${data}</article>`,
     });
 }
 

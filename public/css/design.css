@@ -45,7 +45,7 @@ html, body { margin: 0; background: var(--bg-primary, #0a0f1c); color: var(--tex
 .ds-gal-head, .ds-stage-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .ds-gal-head h2, .ds-stage-head h2 { margin: 0; }
 .ds-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--bg-card, #0f1729); border: 1px solid var(--border, #1f2d47); }
-.ds-seg button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary, #96a7c2); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.ds-seg button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary, #96a7c2); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
 .ds-seg button[aria-pressed="true"] { background: var(--room-fill); color: var(--room-on); }
 .ds-gal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ds-gal-list li[hidden] { display: none; }
@@ -518,6 +518,11 @@ html.ar-fit .ar-shot--desktop .ar-shot-frame, html.ar-fit .ar-shot--desktop::bef
 .tk-how code, .tk .ovk-fold-body code { padding: 1px 5px; border-radius: 6px; background: var(--ovk-panel-2); color: var(--ovk-text); font-size: .86em; overflow-wrap: anywhere; }
 .tk .ovk-fold-body .ds-fine code { font-size: .75rem; }
 .tk .ovk-snip pre { max-height: min(56vh, 520px); }
+@media (pointer: coarse) {
+    .tk-out .ovk-snip > [data-ovk-copy] { width: 44px; height: 44px; }
+    .tk-out .ovk-snip > [data-ovk-copy]::after { content: none; }
+    .tk-out .ovk-snip > [data-ovk-copy]:not([hidden]) + pre { padding-right: 58px; }
+}
 .tk .ovk-fold { margin-top: 12px; }
 .tk-table { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .tk-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 14px; padding: 8px 0; border-bottom: 1px solid var(--ovk-line); }
