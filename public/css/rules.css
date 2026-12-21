@@ -61,6 +61,7 @@ a.rl-chip:hover{border-color:var(--accent);color:var(--accent)}
 .rl-sec[data-rl-empty]{display:none}
 
 @media (max-width:720px){
+  .rl-areas{position:static;background:none}
   .rl-sec-head{grid-template-columns:minmax(0,1fr)}
   .rl-recent-list a{grid-template-columns:minmax(0,1fr);gap:2px}
   .rl-rule-head{flex-direction:column;gap:4px}
