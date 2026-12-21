@@ -15,7 +15,7 @@ if (process.env.OV_SKIP_BROWSER === '1' || !browser.findChrome()) {
     let chrome;
     try {
         chrome = await browser.launch({ args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
-        for (const width of [390, 1280]) {
+        for (const width of [390, 721, 1280]) {
             const context = await chrome.newContext();
             const page = await browser.openPage(chrome, context, { width, height: 900, js: false });
             try {
@@ -42,6 +42,21 @@ if (process.env.OV_SKIP_BROWSER === '1' || !browser.findChrome()) {
                     await browser.eventually(async () => {
                         assert.equal(await page.evaluate('location.hash'), index.target, label + ' native fragment navigation');
                     });
+                    const checkTarget = () => browser.eventually(async () => {
+                        const bounds = await page.evaluate(`(() => {
+                            const target = document.getElementById(location.hash.slice(1));
+                            const heading = target.querySelector('h2,h3');
+                            const index = document.querySelector('.rl-areas');
+                            return { heading: heading.getBoundingClientRect().top,
+                                index: index.getBoundingClientRect().bottom, height: innerHeight };
+                        })()`);
+                        assert.ok(bounds.heading >= Math.max(0, bounds.index) && bounds.heading < bounds.height,
+                            label + ' heading clears the index ' + JSON.stringify(bounds));
+                    });
+                    await checkTarget();
+                    const rule = await page.evaluate('document.querySelector(".rl-rule").id');
+                    await page.goto(app.base + '/rules#' + rule, { maxMs: 12000 });
+                    await checkTarget();
                 }
             } finally {
                 await page.close();

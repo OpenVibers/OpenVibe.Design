@@ -1,6 +1,8 @@
 /* /rules: the decision register. The house style of Design's reference pages (motion, brand): Nunito headings,
    two-column section heads, the theme's own tokens. */
 .rl{--rl-face:'OV Brand',Nunito,Inter,system-ui,sans-serif;display:grid;max-width:1120px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 96px;color:var(--text-primary)}
+/* Keep fragment targets clear of the wrapped sticky area links. */
+.rl{--rl-sticky-top:calc(var(--ov-nav-h,56px) + 6px);--rl-anchor-offset:calc(var(--rl-sticky-top) + 120px)}
 .rl>*{min-width:0}
 .rl a{color:inherit}
 
@@ -19,20 +21,20 @@
 .rl-find output{flex:none;color:var(--text-muted);font-size:.85rem;font-variant-numeric:tabular-nums}
 .rl-find svg{flex:none;width:18px;height:18px;color:var(--text-muted)}
 
-.rl-areas{position:sticky;top:calc(var(--ov-nav-h,56px) + 6px);z-index:2;margin:4px 0 8px;padding:8px 0;background:linear-gradient(var(--bg-primary,#0b1220) 70%,transparent)}
+.rl-areas{position:sticky;top:var(--rl-sticky-top);z-index:2;margin:4px 0 8px;padding:8px 0;background:linear-gradient(var(--bg-primary,#0b1220) 70%,transparent)}
 .rl-areas ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;overflow:visible}
 .rl-areas ul::-webkit-scrollbar{display:none}
 .rl-areas a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--border);border-radius:999px;background:var(--bg-card);text-decoration:none;white-space:nowrap;font-size:.9rem;scroll-snap-align:start}
 .rl-areas a:hover{border-color:var(--accent);color:var(--accent)}
 .rl-areas span,.rl-n{display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;padding:0 .35em;border-radius:999px;background:color-mix(in srgb,var(--text-primary) 8%,transparent);color:var(--text-secondary);font-size:.75rem;font-weight:700;font-variant-numeric:tabular-nums}
 
-.rl-sec{padding:clamp(24px,4vw,40px) 0;border-top:1px solid var(--border);scroll-margin-top:120px}
+.rl-sec{padding:clamp(24px,4vw,40px) 0;border-top:1px solid var(--border);scroll-margin-top:var(--rl-anchor-offset)}
 .rl-sec-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:6px 32px;align-items:baseline;margin-bottom:18px}
 .rl-sec-head h2{display:flex;align-items:center;gap:10px;margin:0;font-family:var(--rl-face);font-weight:900;font-size:clamp(1.35rem,3vw,1.85rem);line-height:1.15}
 .rl-sec-head p{margin:0;max-width:60ch;color:var(--text-secondary);line-height:1.5}
 
 .rl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px}
-.rl-rule{display:grid;align-content:start;gap:10px;padding:18px;border:1px solid var(--border);border-radius:18px;background:var(--bg-card);scroll-margin-top:120px;min-width:0}
+.rl-rule{display:grid;align-content:start;gap:10px;padding:18px;border:1px solid var(--border);border-radius:18px;background:var(--bg-card);scroll-margin-top:var(--rl-anchor-offset);min-width:0}
 .rl-rule:target{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
 .rl-rule-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .rl-rule h3{margin:0;font-size:1.06rem;line-height:1.35;font-weight:750}
@@ -60,7 +62,12 @@ a.rl-chip:hover{border-color:var(--accent);color:var(--accent)}
 
 .rl-sec[data-rl-empty]{display:none}
 
+@media (721px <= width < 1000px){
+  .rl{--rl-anchor-offset:calc(var(--rl-sticky-top) + 174px)}
+}
+
 @media (max-width:720px){
+  .rl{--rl-anchor-offset:120px}
   .rl-areas{position:static;background:none}
   .rl-sec-head{grid-template-columns:minmax(0,1fr)}
   .rl-recent-list a{grid-template-columns:minmax(0,1fr);gap:2px}
