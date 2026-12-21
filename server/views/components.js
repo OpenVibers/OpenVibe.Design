@@ -64,7 +64,80 @@ function facts(spec) {
 
 const PLATFORMS = [{ key: 'web', label: 'Web' }, { key: 'android', label: 'Android' }, { key: 'ios', label: 'iOS' }];
 
+/* The voice strip (Chat voice BUILD, OpenVibe.Chat#994): not a Shared kit spec — it is Chat's own sidebar
+   voice rows plus the call strip call.js mounts over the messages — so its page is drawn here in the same
+   shape as the spec pages: a live sample (Join/Leave are a demo toggle), its parts, states and code. */
+const VOICE_STRIP_SPEC = {
+    id: 'voice-strip', name: 'Voice strip', web: 'call.js strip mount',
+    summary: 'A server’s voice rooms in the chat sidebar, joinable in one tap; the joined call mounts as a strip above the messages, never a separate page.',
+    role: 'sidebar section + in-page call strip',
+    anatomy: [
+        { part: 'Voice row', tokens: {}, note: 'headphones glyph, room name, and the count when anyone is in' },
+        { part: 'Who is in it', tokens: {}, note: 'the first occupants’ names under the row; the count says the rest' },
+        { part: 'Join', tokens: {}, note: 'one tap joins that room here; it reads Leave while you are in it' },
+        { part: 'Strip', tokens: {}, note: 'the joined call above the messages: room name, count, people, mute/camera/devices/leave' },
+        { part: 'Nothing extra', tokens: {}, note: 'a server with no voice room renders nothing extra: no section, no strip, no button' },
+    ],
+    props: {
+        channels: { type: 'list', required: true },
+        occupants: { type: 'map slug → people' },
+        talk: { type: 'boolean per room (the room role decides)' },
+    },
+    states: ['empty (no voice room)', 'occupied', 'joined', 'listening', 'talking', 'focused'],
+    a11y: { name: 'the room’s name, with who is in it', keys: 'Tab to Join, Enter or Space joins or leaves; the strip’s status is announced politely', minTarget: '44 px' },
+    layout: {
+        phone: 'the voice section sits in the chat sidebar; the strip spans the messages column above the feed',
+        computer: 'the same sidebar section and strip, beside the members column',
+    },
+};
+const VOICE_HEADPHONES = '<svg class="ovk-i" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-4a8 8 0 0 1 16 0v4"/><rect x="3" y="15" width="4" height="6" rx="1.5"/><rect x="17" y="15" width="4" height="6" rx="1.5"/></svg>';
+function voiceStripSample() {
+    const row = (name, slug, count, people) => `<li><div class="cp-vs-row">${VOICE_HEADPHONES}<span class="cp-vs-name">${esc(name)}</span>${count ? `<span class="cp-vs-count">· ${count} in</span>` : ''}<button type="button" class="cp-vs-join" data-vs-join="${esc(slug)}" data-vs-name="${esc(name)}" aria-pressed="false">Join</button></div>${people.length ? `<ul class="cp-vs-people">${people}</ul>` : ''}</li>`;
+    return `<div class="cp-vs-demo"><div class="cp-vs-side"><p class="cp-vs-group">Voice channels</p><ul class="cp-vs-list">`
+        + row('Lounge', 'lounge', 3, '<li>Ana</li><li>Ben</li><li>Maru</li>')
+        + row('Stage', 'stage', 0, '')
+        + `</ul><p class="cp-vs-note">A server with no voice room draws none of this.</p></div>`
+        + `<div class="cp-vs-main"><section id="cp-vs-strip" class="cp-vs-strip" data-vs-channel="" hidden aria-labelledby="cp-vs-h">`
+        + `<h3 id="cp-vs-h">Voice: <span id="cp-vs-name">Lounge</span> <span class="cp-vs-count">· 3 in</span></h3>`
+        + `<ul class="cp-vs-people2"><li>Ana</li><li>Ben <span class="cp-vs-state">(muted)</span></li><li>Maru</li><li>You <span class="cp-vs-state">(listening)</span></li></ul>`
+        + `<p class="cp-vs-controls"><button type="button" id="cp-vs-mute" aria-pressed="false">Mute</button><button type="button" id="cp-vs-leave">Leave the call</button></p>`
+        + `<p class="cp-vs-status" role="status" aria-live="polite">You are listening.</p></section>`
+        + `<ol class="cp-vs-msgs"><li><b>#general</b> — the strip sits above these messages; the chat keeps working around the call.</li><li>Maru: deploy at four, I will be in voice.</li></ol></div></div>`;
+}
+function voiceStripPage(platform = 'web') {
+    const spec = VOICE_STRIP_SPEC;
+    const p = PLATFORMS.some((x) => x.key === platform) ? platform : 'web';
+    const code = p === 'android' ? '// Android (Compose): the same data, native views.\n// A "Voice channels" section in the chat sidebar lists each voice room with its\n// occupants; Join mounts the call strip above the messages (no WebView).'
+        : p === 'ios' ? '// iOS (SwiftUI): the same data, native views.\n// A "Voice channels" section in the chat sidebar lists each voice room with its\n// occupants; Join mounts the call strip above the messages (no WebView).'
+            : `// Web (openvibe.chat): server-rendered rows + page config, joined by public/web/call.js.\n// Sidebar row (server/web/shell.js voiceRow):\n//   <button data-oc-voice-join="room-<room slug>" data-oc-voice-talk="0|1">Join</button>\n// Page config: voiceChannels: [{ slug, name, channel: 'room-<room slug>', talk }]\n// Mount: <div id="oc-call-strip" hidden></div> above the feed; call.js builds the strip\n// (same IDs as a call's own page) and joins the room the button names.`;
+    const how = p === 'web' ? 'Chat draws the rows on the server and mounts the strip with call.js; the page config carries only the joinable rooms and who may talk in each.'
+        : 'A native app draws the same sidebar section and strip from the same channel data; the call itself is the platform WebRTC mesh, never a web page in a frame.';
+    const base = '/components?c=voice-strip';
+    const items = [...components.SPECS.map((s) => ({ key: s.id, label: s.name })), { key: 'voice-strip', label: 'Voice strip' }];
+    const body = `<header class="ds-page-h"><p class="ds-kicker">Components</p><h1>One design system, drawn natively everywhere</h1>
+<p class="ds-lede">Every OpenVibe component is described by what it is: its parts, the tokens they wear, its states, and how it reads to a screen reader. The web draws it with the kit; an Android or iOS app draws the same component with its own views, so an app is never a web page in a frame.</p></header>
+${kit.tabs({ base: '/components', param: 'c', active: spec.id, label: 'Components', items })}
+<section class="cp" aria-labelledby="cp-h"><div class="cp-head"><h2 id="cp-h">${esc(spec.name)}</h2><p class="ds-lede">${esc(spec.summary)}</p></div>
+<div class="cp-stage" aria-label="${esc(spec.name)}, drawn by the kit">${voiceStripSample()}<p class="cp-vs-note">Sample only: Join and Leave above toggle the sample strip; they join no call.</p></div>
+<div class="cp-grid"><div><h3>Parts and their tokens</h3>${anatomy(spec)}</div><div><h3>How it behaves</h3>${facts(spec)}</div></div>
+<h3 id="cp-code">Code</h3>
+${kit.tabs({ base, param: 'p', active: p, label: 'Platform', items: PLATFORMS.map((x) => ({ ...x, href: `${base}&p=${x.key}#cp-code` })) })}
+<p class="tk-how">${esc(how)}</p>
+${kit.snippet({ code, id: 'cp-code-snip', label: 'Copy the code' })}</section>
+<footer class="cn-foot"><p><a href="/components?c=card">The kit components</a> · <a href="/components/registry">The interface pages</a> · <a href="/rules">How OpenVibe decides</a></p></footer>`;
+    return layout({
+        title: `${spec.name}: an OpenVibe component for web, Android and iOS`,
+        description: `${spec.summary} Its parts, states and accessibility, with code for the web, Jetpack Compose and SwiftUI.`,
+        path: base,
+        body: `<div class="ds-wrap tk">${body}</div>`,
+        active: '/components',
+        styles: ['css/component-registry.css', 'css/specimens.css', 'css/voice-strip.css'],
+        scripts: ['js/voice-strip.js'],
+    });
+}
+
 function componentsPage({ id = '', platform = 'web' } = {}) {
+    if (id === 'voice-strip' && !components.get(id)) return voiceStripPage(platform);
     const specs = components.SPECS;
     const spec = components.get(id) || specs[0];
     const sample = SAMPLES[spec.id];
