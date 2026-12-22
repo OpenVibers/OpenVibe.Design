@@ -11,6 +11,10 @@
   message. A file with no rounding given is byte for byte the file it was. The maker's page has a "Corners" control
   beside the ground, and the preview follows it.
 - The controls rule: Stop is one plain little button a person may add, not a red-ringed disc that is always there.
+- **/tokens checks the file you take** (plan 288): each half a theme exports carries the studio's contrast checks (five
+  required pairs at 4.5:1, lines against cards as advice) and how it reads with protanopia, deuteranopia, tritanopia
+  and in gray, naming the weakest pair and a success/danger pair that looks alike (`server/tokens/checks.js`). A
+  failing pair says so in words and links back to the studio.
 
 What changed in OpenVibe.Design, newest first. Each site also publishes its patch notes at /updates.
 

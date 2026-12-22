@@ -11,6 +11,7 @@ const kit = require('openvibe-shared/kit');
 const { layout, esc } = require('../render/layout');
 const themeTokens = require('../tokens');
 const tokenFiles = require('../tokens/exports');
+const { checkDoc } = require('../tokens/checks');
 
 const SHORT = { css: 'CSS', tailwind: 'Tailwind', compose: 'Android', swiftui: 'iOS', flutter: 'Flutter', figma: 'Figma', json: 'JSON' };
 
@@ -64,6 +65,38 @@ function tokenTable(found) {
 <p class="ds-fine">Every theme also carries the kit's scales: <code>radius.*</code>, <code>space.*</code> (4 to 32), <code>size.tap</code> (44), <code>type.size.*</code>, <code>type.weight.*</code> and <code>motion.*</code>.</p>`;
 }
 
+/** The studio's contrast checks and the colour-vision views, on each half this export carries (tokens/checks.js). */
+function checksSection(found, studioHref) {
+    const ratio = (r) => `${r.toFixed(1)}:1`;
+    const half = (doc) => {
+        const c = checkDoc(doc);
+        const failing = c.contrast.filter((x) => x.required && !x.pass).length;
+        const rows = c.contrast.map((x) => (x.missing
+            ? `<li class="is-warn"><b>${esc(x.label)}</b><span>not in this file</span></li>`
+            : `<li class="${x.pass ? 'is-pass' : x.required ? 'is-fail' : 'is-warn'}"><b>${esc(x.label)}</b><span>${ratio(x.ratio)} · ${x.pass ? 'passes' : `${x.required ? 'needs' : 'aim for'} ${x.need}`}</span></li>`)).join('');
+        const seen = c.vision.map((v) => {
+            const notes = [];
+            if (!v.readable) notes.push(`${v.weakest} ${ratio(v.ratio)}`);
+            if (!v.apart) notes.push('success and danger look alike');
+            const words = notes.length ? notes.join(' · ') : (v.ratio == null ? 'reads' : `reads at ${ratio(v.ratio)}`);
+            return `<li class="${notes.length ? 'is-warn' : 'is-pass'}" data-vision="${esc(v.id)}"><b>${esc(v.label)}</b><span>${esc(words)}</span></li>`;
+        }).join('');
+        const verdict = failing
+            ? `${failing} required ${failing === 1 ? 'check is' : 'checks are'} below the floor. <a href="${esc(studioHref)}">Fix it in the studio</a> before you ship it.`
+            : 'Every required contrast check passes.';
+        const mode = c.mode === 'light' ? 'Light' : 'Dark';
+        const named = new RegExp(`\\b${mode}\\b`, 'i').test(c.name);
+        return `<div class="tk-check-half" data-ok="${c.ok ? '1' : '0'}"><h3>${esc(c.name)}${named ? '' : ` <small>${mode}</small>`}</h3>
+<p class="tk-verdict">${verdict}</p>
+<ul class="ds-checks" aria-label="Contrast">${rows}</ul>
+<h4>Without full colour vision</h4>
+<ul class="ds-checks" aria-label="Colour vision">${seen}</ul></div>`;
+    };
+    return `<section class="tk-checks" aria-labelledby="tk-checks-h"><h2 id="tk-checks-h">Checks for this file</h2>
+<p class="tk-how">The studio&rsquo;s checks, on the colours in this file: contrast for everyone, and how it reads with red, green or blue blindness or in gray. The colour-vision rows are advice: a status needs its words or icon too.</p>
+<div class="tk-check-halves">${found.docs.map(half).join('')}</div></section>`;
+}
+
 /** Files a tool can fetch by address (/tokens/<theme>.<ext>): this theme alone, with the kit's motion and the mark. */
 function filesRow(slug) {
     const chips = tokenFiles.FORMATS.map((f) => `<li><a class="tk-file" href="/tokens/${esc(slug)}.${esc(f.ext)}"><b>${esc(f.label)}</b><code>.${esc(f.ext)}</code></a></li>`).join('');
@@ -92,6 +125,7 @@ ${kit.tabs({ base, param: 'format', active: target.id, label: 'Platform', items:
 <section class="tk-out" aria-labelledby="tk-out-h"><div class="tk-out-head"><h2 id="tk-out-h">${esc(target.label)}</h2>${kit.button({ href: dl, label: `Download ${themeTokens.fileName(found.docs[0], target.id)}`, kind: 'quiet', small: true, icon: 'download' })}</div>
 <p class="tk-how">${howTo(target.id, name, pair)}</p>
 ${kit.snippet({ code, id: 'tk-code', label: 'Copy the code' })}</section>
+${checksSection(found, `/themes?theme=${encodeURIComponent(found.theme.id || slug)}`)}
 ${filesRow(slug)}
 ${kit.fold({ id: 'tk-all', title: 'Every colour token', meta: `${themeTokens.flatten(found.docs[0]).filter((t) => t.type === 'color').length} of them`, body: tokenTable(found) })}
 ${kit.fold({ id: 'tk-why', title: 'Why tokens, and what is next', body: `<p>A theme on OpenVibe is one set of design tokens: semantic names such as <code>color.accent.strong</code> and <code>space.lg</code>, kept apart from any one platform. The web reads them as CSS variables today. An Android or iOS app reads the same values in Compose or SwiftUI, so a native app wears your theme without being a web page in a frame.</p><p>The format is the W3C Design Tokens one, so the same file works in Style Dictionary, Tokens Studio and Figma. Next: the kit's components described the same way (anatomy, states, roles), so a page made on OpenVibe.Design can be drawn natively too.</p><p>${kit.button({ href: `/themes?theme=${encodeURIComponent(found.theme.id || slug)}`, label: 'Change this theme in the studio', kind: 'quiet', small: true })} ${kit.button({ href: '/developers#tokens', label: 'The tokens API', kind: 'quiet', small: true })}</p>` })}`;
