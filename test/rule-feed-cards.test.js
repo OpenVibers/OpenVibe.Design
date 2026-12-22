@@ -1,0 +1,11 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { RULES } = require('../server/rules/register');
+const rule = RULES.find((r) => r.id === 'feed-cards-one-head');
+assert.ok(rule, 'the feed-card header rule is in the register');
+assert.equal(rule.area, 'look');
+assert.match(rule.rule, /feed card/i);
+assert.match(rule.detail, /live time/i);
+assert.match(rule.detail, /tooltip/i);
+assert.match(rule.detail, /OpenVibe\.Report/);
+console.log('rule-feed-cards: ok');
