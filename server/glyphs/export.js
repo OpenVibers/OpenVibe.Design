@@ -211,14 +211,19 @@ const PACK = Object.freeze({
     'ov-glyphs-fa.css': { path: path.join(SHARED, 'ov-glyphs-fa.css'), type: 'text/css', label: 'Font Awesome names', about: 'class="' + 'fa-' + 'solid' + ' fa-eye" on the font' },
     'glyph-codepoints.json': { path: path.join(SHARED, 'glyph-codepoints.json'), type: 'application/json', label: 'Code points', about: 'each glyph\'s character' },
     // The other weights and the solid (plan 147): the same code points, so a document can change style by font alone.
-    ...Object.fromEntries(FONT_STYLES.filter((st) => st !== 'regular').flatMap((st) => [
-        [`ov-glyphs-${st}.woff2`, { path: path.join(SHARED, `ov-glyphs-${st}.woff2`), type: 'font/woff2', label: 'WOFF2', about: `the ${st} web font`, style: st }],
-        [`ov-glyphs-${st}.ttf`, { path: path.join(SHARED, 'glyph-fonts', `ov-glyphs-${st}.ttf`), type: 'font/ttf', label: 'TTF', about: `${st}, TrueType`, style: st }],
-        [`ov-glyphs-${st}.otf`, { path: path.join(SHARED, 'glyph-fonts', `ov-glyphs-${st}.otf`), type: 'font/otf', label: 'OTF', about: `${st}, OpenType`, style: st }],
-    ])),
+    // Every style also answers as ov-glyphs-<style>.<ext>, the regular one too (the same files as ov-glyphs.<ext>), so
+    // the one pattern the page and the discovery files give works for all five.
+    ...Object.fromEntries(FONT_STYLES.flatMap((st) => {
+        const shipped = st === 'regular' ? 'ov-glyphs' : `ov-glyphs-${st}`;   // the regular files carry no style in their name
+        return [
+            [`ov-glyphs-${st}.woff2`, { path: path.join(SHARED, `${shipped}.woff2`), type: 'font/woff2', label: 'WOFF2', about: `the ${st} web font`, style: st }],
+            [`ov-glyphs-${st}.ttf`, { path: path.join(SHARED, 'glyph-fonts', `${shipped}.ttf`), type: 'font/ttf', label: 'TTF', about: `${st}, TrueType`, style: st }],
+            [`ov-glyphs-${st}.otf`, { path: path.join(SHARED, 'glyph-fonts', `${shipped}.otf`), type: 'font/otf', label: 'OTF', about: `${st}, OpenType`, style: st }],
+        ];
+    })),
 });
-/** The font files of one style, by format: { woff2, ttf, otf } names in PACK. */
-const fontsOf = (st) => Object.fromEntries(['woff2', 'ttf', 'otf'].map((x) => [x, st === 'regular' ? `ov-glyphs.${x}` : `ov-glyphs-${st}.${x}`]));
+/** The font files of one style, by format: { woff2, ttf, otf } names in PACK, always ov-glyphs-<style>.<ext>. */
+const fontsOf = (st) => Object.fromEntries(['woff2', 'ttf', 'otf'].map((x) => [x, `ov-glyphs-${st}.${x}`]));
 let codepoints = null;
 function codepointOf(name) {
     if (!codepoints) { try { codepoints = JSON.parse(fs.readFileSync(PACK['glyph-codepoints.json'].path, 'utf8')).glyphs; } catch { codepoints = {}; } }
