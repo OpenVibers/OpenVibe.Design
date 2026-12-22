@@ -54,7 +54,7 @@ shared Frame/kit (`openvibe-shared`), identity.
 - **Config/db:** [server/config.js](server/config.js), [server/db.js](server/db.js),
   [server/settings.js](server/settings.js), [server/stage-art.js](server/stage-art.js) (Stage art's owner gate and budget).
 - **Studio/tokens:** [server/themes.js](server/themes.js), [server/tokens.js](server/tokens.js),
-  [server/tokens/](server/tokens/) (`kit.js`, `formats.js`, `exports.js`), [server/typefaces/](server/typefaces/),
+  [server/tokens/](server/tokens/) (`kit.js`, `formats.js`, `exports.js`, `checks.js`), [server/typefaces/](server/typefaces/),
   `openvibe-sdk/svg` (the SVG cleaner), [server/patterns/catalog.js](server/patterns/catalog.js),
   [server/kit/](server/kit/).
 - **Arena/studio:** [server/arena/](server/arena/) (`ai.js`, `jobs.js`, `store.js`, `bench.js`,

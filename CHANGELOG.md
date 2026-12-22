@@ -19,6 +19,13 @@
   reservation is settled or released exactly once, so repeating it never gives back another one (`server/stage-art.js`,
   migrations 0031 and 0032). Nothing calls a model yet.
 - The controls rule: Stop is one plain little button a person may add, not a red-ringed disc that is always there.
+- **/tokens checks the file you take** (plan 288): each half a theme exports carries the studio's contrast checks (five
+  required pairs at 4.5:1, lines against cards as advice) and how it reads with protanopia, deuteranopia, tritanopia
+  and in gray, naming the weakest pair and a success/danger pair that looks alike (`server/tokens/checks.js`). A
+  see-through colour is read where it is drawn (over its card or button and what is under that); a pair the file lacks,
+  cannot read or draws over an unknown colour is unassessed, and keeps the half from passing. Each half names the
+  theme it comes from and whether it is the dark or light half; a failing pair says so in words and links to that
+  theme in the studio.
 
 What changed in OpenVibe.Design, newest first. Each site also publishes its patch notes at /updates.
 
