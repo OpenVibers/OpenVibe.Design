@@ -16,6 +16,8 @@
  *   - provenance-name: the base recorded when it was drawn must still be the catalog's; a catalog that cannot be
  *     read, a base that changed or left, or one never recorded is unknown, not passed (and not called "not in the
  *     library"); a base's name is matched word for word, so an ordinary name that contains it passes
+ *   - migration-number: the migration adding ai_typefaces.base_source has a number no other migration uses, after
+ *     main's stage-art 0031 and 0032 (the SDK refuses two migrations with one number), and the column lands
  */
 const assert = require('node:assert/strict');
 const opentype = require('opentype.js');
@@ -227,11 +229,28 @@ const fakeAi = () => ({
         assert.match(mixed.words, /WOFF2 was built from another drawing/);
     });
 
+    await check('migration-number: base_source has a number of its own, after the stage-art migrations already applied', async () => {
+        const dir = require('path').join(__dirname, '..', 'migrations');
+        const files = require('fs').readdirSync(dir).filter((f) => f.endsWith('.sql'));
+        const numbers = files.map((f) => f.slice(0, 4));
+        const twice = numbers.filter((n, i) => numbers.indexOf(n) !== i);
+        assert.deepEqual(twice, [], 'two migrations share a number: ' + files.filter((f) => twice.includes(f.slice(0, 4))).join(', '));
+        const mine = files.filter((f) => /ADD COLUMN IF NOT EXISTS base_source/.test(require('fs').readFileSync(require('path').join(dir, f), 'utf8')));
+        assert.equal(mine.length, 1, 'one migration adds ai_typefaces.base_source');
+        // A migration numbered before one a database has already applied is refused at boot.
+        for (const f of files.filter((x) => /^003[12]_stage_art_/.test(x))) assert.ok(mine[0] > f, mine[0] + ' must come after ' + f);
+    });
+
     // ── The page and the API ──
     const t = await boot({ ai: fakeAi() });
     try {
         const user = t.network.addUser('ada');
         const other = t.network.addUser('bob');
+
+        await check('migration-number: the migrated database has ai_typefaces.base_source', async () => {
+            const rows = await t.store.db.many(`SELECT column_name FROM information_schema.columns WHERE table_name = 'ai_typefaces' AND column_name = 'base_source'`);
+            assert.equal(rows.length, 1);
+        });
 
         await check('the specimen and the API say a face of blocks is not ready, for the owner only', async () => {
             const made = await t.get('/fonts/make', { as: user, method: 'POST',
