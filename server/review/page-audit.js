@@ -15,6 +15,11 @@
  *                               counts: { high, medium, low }, note }
  */
 
+const glyphs = require('openvibe-shared/glyphs');
+const { resolve: resolveGlyph, scan: scanIcons } = require('../glyphs/aliases');
+let brands = null;
+try { brands = require('openvibe-shared/brands'); } catch { brands = null; }
+
 const RULES = 'https://openvibe.design/rules';
 const MAX_EXAMPLES = 3;
 
@@ -77,9 +82,40 @@ function auditHtml(html, { url = null } = {}) {
         fix: 'Give an icon-only button aria-label (and title for the tooltip).', examples: unnamed });
 
     // OpenVibe's glyphs, drawn without a font; the mark for waiting; arrows drawn, not typed.
+    // A glyph that draws nothing (plan 148): ov-glyphs.js leaves an element empty when its data-ov-icon or data-ov-brand
+    // names nothing in the registry, and hands a Font Awesome name it has no twin for to a font the page may not load.
+    // Either way the slot is blank. Text of the element's own is its fallback, and then it is not blank.
+    checked.push('blank-glyphs');
+    const faFont = /<(link|script)\b[^>]*\b(href|src)\s*=\s*["'][^"']*(font-?awesome|kit\.fontawesome)[^"']*["']/i.test(raw);
+    // Shared's ov-glyphs-fa.css draws a Font Awesome name it has a twin for on the glyph font, as the shim does.
+    const faTwins = sharedGlyphs || /<link\b[^>]*\bhref\s*=\s*["'][^"']*\/ov-glyphs-fa(\.[a-f0-9]{6,})?\.css\b/i.test(raw);
+    const blank = [];
+    const blankWhy = [];
+    for (const m of page.matchAll(/<[a-z][a-z0-9-]*\b[^>]*>/gi)) {
+        const t = m[0];
+        if (/&quot;|&#34;/.test(t) || /^<(link|script|meta)\b/i.test(t)) continue;
+        if (/^\s*[^<\s]/.test(page.slice(m.index + t.length, m.index + t.length + 80))) continue;
+        const own = attr(t, 'data-ov-icon');
+        const brand = attr(t, 'data-ov-brand');
+        let why = null;
+        if (own !== null) {
+            const n = own.trim();
+            if (n !== 'busy' && !glyphs.path(n)) { const twin = n && resolveGlyph(n); why = `data-ov-icon="${n}": ${twin ? `the glyph is "${twin}"` : 'no such glyph'}`; }
+        } else if (brand !== null) {
+            const n = brand.trim();
+            if (brands && !brands.get(n)) why = `data-ov-brand="${n}": no such brand`;
+        } else if (!faFont && /\sclass\s*=/i.test(t)) {
+            const lost = scanIcons(t).find((f) => (f.set === 'fa' && (!faTwins || !f.glyph)) || (f.set !== 'fa' && /^fa-/.test(f.set) && (!sharedGlyphs || !f.brand)));
+            if (lost) why = `fa-${lost.name}: ${lost.glyph ? `no icon font; the glyph is "${lost.glyph}"` : 'no glyph and no icon font'}`;
+        }
+        if (why) { blank.push(t); if (!blankWhy.includes(why)) blankWhy.push(why); }
+    }
+    add({ id: 'blank-glyphs', rule: 'icons-draw-without-a-font', severity: 'high', count: blank.length, says: `${blank.length} icon${blank.length === 1 ? '' : 's'} that draw${blank.length === 1 ? 's' : ''} nothing: a name the glyphs do not have, or a font the page does not load.`,
+        fix: 'Name a glyph from openvibe.design/icons (it finds ours by any set\'s name), or give the element text of its own.', examples: blankWhy });
+
     checked.push('icon-fonts');
-    // A Font Awesome name that OpenVibe's glyph shim draws (data-ovg, data-ov-icon) is ours.
-    const iconFonts = tags(/<(i|span|link|script)\b[^>]*>/gi).filter((t) => !/\sdata-ov(g|-icon)\b/i.test(t)).filter((t) => /font-?awesome|\bfa-(solid|regular|brands|[a-z]+-[a-z])|\bfa\s+fa-|lucide|material-(icons|symbols)|bootstrap-icons|\bbi-[a-z]/i.test(t));
+    // A Font Awesome name that OpenVibe's glyph shim draws (data-ovg, data-ov-icon) is ours. A blank one is counted above.
+    const iconFonts = tags(/<(i|span|link|script)\b[^>]*>/gi).filter((t) => !blank.includes(t)).filter((t) => !/\sdata-ov(g|-icon)\b/i.test(t)).filter((t) => /font-?awesome|\bfa-(solid|regular|brands|[a-z]+-[a-z])|\bfa\s+fa-|lucide|material-(icons|symbols)|bootstrap-icons|\bbi-[a-z]/i.test(t));
     // With ov-glyphs.js on the page a Font Awesome name is drawn as OpenVibe's glyph or brand logo: no font, only markup
     // still to write the network's way, which a release of the shim will stop reading.
     const faOnly = sharedGlyphs ? iconFonts.filter((t) => !/\bfa-(solid|regular|brands)\b|\bfab?\s+fa-/i.test(t)) : iconFonts;
