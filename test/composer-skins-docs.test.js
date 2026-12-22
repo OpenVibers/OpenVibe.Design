@@ -62,6 +62,22 @@ const { boot, check, done } = require('./helpers/boot');
             assert.match(page.text, /<script[^>]+src="[^"]*ov-composer\.js[^"]*"/);
             assert.doesNotMatch(page.text, /data-ovc-compose[ =]|data-ovc-preset[ =]/, 'the copied sample uses the real mount entry point');
         });
+
+        await check('the composer recipe only names callbacks the pinned Shared composer wires', async () => {
+            const served = await t.get('/shared/ov-composer.js');
+            assert.equal(served.status, 200, 'the page loads the pinned Shared composer from /shared');
+            const shared = served.text;
+            const { NOTES } = require('../server/views/component-notes');
+            const recipe = NOTES.composer.build;
+            const callbacks = [...new Set([...recipe.matchAll(/\b(on[A-Z]\w*)\b/g)].map(m => m[1]))];
+            assert.ok(callbacks.includes('onSubmit'), 'the recipe shows how to receive what a person sends');
+            for (const name of callbacks) {
+                // The served file is minified: match the option check, not the variable's name.
+                assert.match(shared, new RegExp('typeof\\s*[\\w$]+\\.' + name + '\\b'), name + ' is read by the pinned ov-composer.js');
+            }
+            const page = await t.get('/components/composer');
+            assert.doesNotMatch(page.text, /onSend/, 'no callback the composer ignores');
+        });
     } finally { await t.close(); }
     done();
 })().catch(err => { console.error(err); process.exitCode = 1; });

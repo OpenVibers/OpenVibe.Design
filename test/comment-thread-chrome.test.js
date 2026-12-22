@@ -116,6 +116,30 @@ async function waitFor(page, check, label) {
                     ['comment', null, '10px', true, true], ['comment', 'flat', '16px', true, true],
                     ['post', 'classic', '10px', true, true], ['post', 'classic', '10px', true, true], ['post', 'classic', '10px', true, true],
                 ], tag + ' copied examples inherit or set the right skin and activate the shared controls');
+                // The recipe's own callback receives the words and the native post never leaves the page.
+                await p.evaluate(`(() => {
+                    const w = document.querySelector("#copied-composer").contentWindow;
+                    w.__posts = [];
+                    w.__native = [];
+                    w.fetch = async (url, init) => { w.__posts.push([String(url), init.method, JSON.parse(init.body).text]); return { ok: true }; };
+                    for (const id of ["forum-composer", "video-composer"]) {
+                        const form = w.document.querySelector("#" + id + " form");
+                        form.addEventListener("submit", (event) => { w.__native.push([id, event.defaultPrevented]); event.preventDefault(); });
+                        const box = form.querySelector("textarea");
+                        box.value = "Hello from " + id;
+                        box.dispatchEvent(new w.Event("input", { bubbles: true }));
+                        form.requestSubmit();
+                    }
+                })()`);
+                await waitFor(p, 'document.querySelector("#copied-composer").contentWindow.__posts.length === 2', tag + ' the recipe onSubmit runs for each composer');
+                assert.deepEqual(await p.evaluate(`(() => {
+                    const w = document.querySelector("#copied-composer").contentWindow;
+                    return { posts: w.__posts, native: w.__native, url: w.location.href };
+                })()`), {
+                    posts: [['/comments', 'POST', 'Hello from forum-composer'], ['/comments', 'POST', 'Hello from video-composer']],
+                    native: [['forum-composer', true], ['video-composer', true]],
+                    url: 'about:srcdoc',
+                }, tag + ' onSubmit ran once per send and the composer prevented the native submit');
                 assert.deepEqual(p.state.errors.filter(e => e.source === 'exception'), [], tag + ' no browser exceptions');
             } finally { await p.close(); }
         }

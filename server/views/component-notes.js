@@ -351,10 +351,19 @@ const art = appIcon.svg({ site, maskable: false }); // Example art from openvibe
 
 <script src="/shared/ov-composer.js"></script>
 <script>
+  // onSubmit receives { text, files, uploads, reply } and the composer stops the native form post.
+  // Return false (or throw) to keep the words in the box.
+  async function sendComment({ text }) {
+    const res = await fetch('/comments', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    return res.ok;
+  }
   // The first composer inherits its ancestor's skin; the second names it directly.
-  OpenVibeComposer.mount(document.getElementById('forum-composer'), { preset: 'comment' });
-  OpenVibeComposer.mount(document.getElementById('video-composer'), { preset: 'comment', skin: 'flat' });
-  // Pass your site's onSend callback when you're ready to publish messages.
+  OpenVibeComposer.mount(document.getElementById('forum-composer'), { preset: 'comment', onSubmit: sendComment });
+  OpenVibeComposer.mount(document.getElementById('video-composer'), { preset: 'comment', skin: 'flat', onSubmit: sendComment });
 </script>
 
 <style>
