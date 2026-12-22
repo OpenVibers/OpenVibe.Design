@@ -115,7 +115,7 @@ ${helpers}
 <p class="kt-more">Eleven parts are also drawn natively, in Jetpack Compose and SwiftUI: see <a href="/components">Components</a>. The icons are at <a href="/icons">Icons</a>.</p>
 </div>`;
     return layout({
-        title: 'The OpenVibe Kit',
+        title: 'UI Kit: HTML Components for Any Website',
         description: `${PARTS.length} UI parts as one function call each: plain, escaped HTML on any theme, phone first, with what each weighs. MIT, from npm or the CDN.`,
         path: '/kit', active: '/kit', body: `<div class="ds-wrap">${body}</div>`,
         styles: ['css/kit-pages.css'], sharedStyles: ['kit-data.css'], shared: ['kit-data-web.js'],
