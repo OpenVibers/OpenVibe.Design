@@ -59,7 +59,8 @@ function auditHtml(html, { url = null } = {}) {
     // OpenVibe's shared runtime on the page (11-17: the room check bounced Live's own home for what it draws). Shared's
     // navbar.js brings ov-forms.js, which takes every <select> (the native one kept under it, data-ov-native), and
     // ov-glyphs.js, which draws Font Awesome markup as OpenVibe glyphs and brand logos. Markup alone cannot see either.
-    // Only a script that runs counts: one in a comment, a template, <noscript> or of another type loads nothing.
+    // Only a script that runs counts: one in a comment, a template, <noscript> or of another type loads nothing, and
+    // navbar.js loads them only once the page starts it (OpenVibeNavbar.init, without glyphs: false or forms: false).
     const icons = blankGlyphs(raw);
     const sharedForms = icons.renderer.forms;
     const sharedGlyphs = icons.renderer.glyphs;

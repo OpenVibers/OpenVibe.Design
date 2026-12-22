@@ -8,7 +8,9 @@ const assert = require('node:assert/strict');
 const { auditHtml } = require('../server/review/page-audit');
 
 const page = (head, body) => `<html lang="en"><head><title>T</title><meta name="viewport" content="width=device-width">${head}</head><body><main>${body}</main></body></html>`;
-const SHARED = '<script src="/shared/navbar.js?v=cfd1cfab5534"></script>';
+// navbar.js loads ov-glyphs.js from OpenVibeNavbar.init() (its render), as Shared's shell.js and Frame pages start it.
+const INIT = '<script>window.addEventListener(\'DOMContentLoaded\', function () { OpenVibeNavbar.init({"service":"design"}); });</script>';
+const SHARED = `<script src="/shared/navbar.js?v=cfd1cfab5534" defer></script>${INIT}`;
 const blankOf = (html) => auditHtml(html).findings.find((f) => f.id === 'blank-glyphs') || null;
 
 // Names the registry has, "busy", a known brand and the shim's Font Awesome twins draw: no finding.
@@ -62,7 +64,7 @@ for (const inert of [`<!-- ${SHARED} -->`, `<template>${SHARED}</template>`, `<n
     '<link rel="preload" as="script" href="/shared/ov-glyphs.js">', '<div data-src=\'<script src="/shared/navbar.js"></script>\'></div>']) {
     assert.equal(countOf(page(inert, KNOWN)), 2, `inert: ${inert}`);
 }
-for (const live of [SHARED, '<script defer src="/shared/ov-glyphs.js"></script>', '<script src="ov-glyphs.a1b2c3d4.js" type="module"></script>', '<script type="text/javascript" src=/shared/navbar.js></script>']) {
+for (const live of [SHARED, '<script defer src="/shared/ov-glyphs.js"></script>', '<script src="ov-glyphs.a1b2c3d4.js" type="module"></script>', `<script type="text/javascript" src=/shared/navbar.js></script>${INIT}`]) {
     assert.equal(blankOf(page(live, KNOWN)), null, `runs: ${live}`);
 }
 const FA_ZZ = '<i class="fa-solid fa-zz-not-an-icon"></i>';
@@ -124,6 +126,59 @@ assert.deepEqual(findingIds(page('', '<i class="fa-solid fa-gear"></i><i class="
 assert.deepEqual(findingIds(page('', '<i class="fa-solid fa-spinner fa-spin"></i>')), [['blank-glyphs', 1]]);
 assert.deepEqual(findingIds(page('<!-- note --><style>p{}</style>', '<!-- a --><i class="fa-solid fa-gear"></i><script>x()</script><i class="fa-solid fa-gear">Gear</i><div class="spinner"></div>')),
     [['blank-glyphs', 1], ['icon-fonts', 1], ['spinners', 1]], 'offsets hold across what the audit strips');
+
+// ── The review of 3754e2e9 (Design #621) ──
+// page-audit-blank-glyphs::active-screen-renderer. navbar.js draws icons only once the page starts it
+// (OpenVibeNavbar.init, its render loads ov-glyphs.js and ov-forms.js), and not with { glyphs: false }; a stylesheet
+// draws on a screen only when its media is the screen's (media="print" is for paper).
+const NAVBAR = '<script src="/shared/navbar.js?v=cfd1cfab5534" defer></script>';
+for (const inactive of [NAVBAR, `${NAVBAR}<script>OpenVibeNavbar.init({ service: 'design', glyphs: false });</script>`,
+    `${NAVBAR}<script type="text/plain">OpenVibeNavbar.init({});</script>`, `${NAVBAR}<!-- ${INIT} -->`, `${NAVBAR}<template>${INIT}</template>`,
+    `<script>OpenVibeNavbar.init({});</script>`]) {
+    assert.deepEqual(blankOf(page(inactive, KNOWN)).examples, ['data-ov-icon="gear": ov-glyphs.js is not on the page', 'data-ov-brand="github": ov-glyphs.js is not on the page'], `not started: ${inactive}`);
+}
+assert.equal(blankOf(page(`${NAVBAR}<script>try{OpenVibeNavbar.init({service:"design",forms:false,token:t?decodeURIComponent(t):null})}catch(e){}</script>`, KNOWN)), null, 'started, its forms off');
+assert.deepEqual(findingIds(page(NAVBAR, '<select><option>A</option></select>')), [['native-controls', 1]], 'a navbar.js nobody starts takes no <select>');
+assert.deepEqual(findingIds(page(`${NAVBAR}<script>OpenVibeNavbar.init({ forms: false });</script>`, '<select><option>A</option></select>')), [['native-controls', 1]]);
+assert.deepEqual(findingIds(page(SHARED, '<select><option>A</option></select>')), []);
+for (const paper of ['<link rel="stylesheet" media="print" href="/css/font-awesome.min.css">', '<link rel="stylesheet" media="print, speech" href="/css/font-awesome.min.css">',
+    '<link rel="stylesheet" media="not screen" href="/css/font-awesome.min.css">', '<link rel="stylesheet" media="only print and (min-width: 10cm)" href="/css/font-awesome.min.css">',
+    '<style media="print">@import url("/css/fontawesome/all.css");</style>', '<style>@import url("/css/fontawesome/all.css") print;</style>',
+    '<style>@import "/css/fontawesome/all.css" layer(icons) print;</style>', '<link rel="preload" as="style" media="print" href="/css/font-awesome.min.css" onload="this.rel=\'stylesheet\'">']) {
+    assert.equal(countOf(page(SHARED + paper, FA_ZZ)), 1, `print only: ${paper}`);
+}
+assert.equal(countOf(page('<link rel="stylesheet" media="print" href="/shared/ov-glyphs-fa.css">', '<i class="fa-solid fa-gear"></i>')), 1, 'a print-only ov-glyphs-fa.css');
+for (const screen of ['<link rel="stylesheet" media="screen" href="/css/font-awesome.min.css">', '<link rel="stylesheet" media="all" href="/css/font-awesome.min.css">',
+    '<link rel="stylesheet" media="print, screen" href="/css/font-awesome.min.css">', '<link rel="stylesheet" media="(min-width: 600px)" href="/css/font-awesome.min.css">',
+    '<link rel="stylesheet" media="not print" href="/css/font-awesome.min.css">', '<link rel="stylesheet" media="print" onload="this.media=\'all\'" href="/css/font-awesome.min.css">',
+    '<style>@import url("/css/fontawesome/all.css") screen and (min-width: 1px);</style>', '<style>@import url("/css/fontawesome/all.css") layer(icons);</style>']) {
+    assert.equal(blankOf(page(SHARED + screen, FA_ZZ)), null, `on screen: ${screen}`);
+}
+
+// page-audit-blank-glyphs::painted-fallback-and-siblings. A fallback counts only when it paints: an <svg> with a
+// <title> alone, a path with no d, or only <defs> paints nothing, nor does an <img> with nothing to show. The markup is
+// read as the browser builds it: the next <li>, <p>, <dt>/<dd>, <button> or cell closes an open one, so what follows is
+// not inside the icon; an end tag with a block between is ignored, so a valid fallback stays inside; an icon inside one
+// ov-glyphs.js draws is replaced, not blank; an icon's own inline SVG paints.
+for (const unpainted of ['<i data-ov-icon="nope"><svg viewBox="0 0 24 24"><title>Plans</title></svg></i>', '<i data-ov-icon="nope"><svg><desc>Plans</desc><defs><path d="M0 0h24"/></defs></svg></i>',
+    '<i data-ov-icon="nope"><svg viewBox="0 0 24 24"><path/></svg></i>', '<i data-ov-icon="nope"><svg><path d="M0 0h24" display="none"/></svg></i>', '<i data-ov-icon="nope"><svg><symbol id="s"><rect width="9" height="9"/></symbol></svg></i>',
+    '<i data-ov-icon="nope"><img></i>', '<i data-ov-icon="nope"><input type="hidden" name="x"></i>', '<i data-ov-icon="nope"><picture><source srcset="/a.webp"></picture></i>',
+    '<span data-ov-icon="nope"><svg viewBox="0 0 24 24"/></span><b>Plans</b>']) {
+    assert.equal(countOf(page(SHARED, unpainted)), 1, `paints nothing: ${unpainted}`);
+}
+for (const painted of ['<i data-ov-icon="nope"><svg viewBox="0 0 24 24"><title>Plans</title><path d="M0 0h24"/></svg></i>', '<i data-ov-icon="nope"><svg><g><circle cx="12" cy="12" r="4"/></g></svg></i>',
+    '<i data-ov-icon="nope"><svg><use href="#plans"/></svg></i>', '<i data-ov-icon="nope"><svg><text x="0" y="12">Plans</text></svg></i>', '<i data-ov-icon="nope"><img alt="Plans"></i>']) {
+    assert.equal(blankOf(page(SHARED, painted)), null, `paints: ${painted}`);
+}
+for (const closed of ['<ul><li><i data-ov-icon="nope"><li>Plans</li></ul>', '<p><span data-ov-icon="nope"><p>Plans</p>', '<button data-ov-icon="nope"><button>Plans</button>',
+    '<dl><dt><span data-ov-icon="nope"><dd>Plans</dd></dl>', '<table><tr><td><span data-ov-icon="nope"><td>Plans</td></tr></table>', '<p><span data-ov-icon="nope"><div>Plans</div>']) {
+    assert.equal(countOf(page(SHARED, closed)), 1, `closed before its sibling: ${closed}`);
+}
+assert.equal(countOf(page(SHARED, '<span data-ov-icon="nope"><svg><rect/></svg><svg></span>')), 0, 'a painted child stays inside');
+for (const valid of ['<span data-ov-icon="nope"><div></span>Plans</div></span>', '<span data-ov-icon="gear"><i data-ov-icon="nope"></i></span>',
+    '<svg class="svg-inline--fa fa-gear" viewBox="0 0 512 512" aria-hidden="true"><path d="M0 0h512v512z"/></svg>', '<i data-ov-icon="nope"><b>New</b></i> <p>Next</p>']) {
+    assert.equal(blankOf(page(SHARED, valid)), null, `rendered: ${valid}`);
+}
 
 // The renderer's selectors and classes, held to the installed openvibe-shared: a release that changes them fails here.
 const { MOD, SHIM_TAGS, FA_CSS_BASE } = require('../server/review/blank-glyphs');
