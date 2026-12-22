@@ -14,7 +14,10 @@
 - **/tokens checks the file you take** (plan 288): each half a theme exports carries the studio's contrast checks (five
   required pairs at 4.5:1, lines against cards as advice) and how it reads with protanopia, deuteranopia, tritanopia
   and in gray, naming the weakest pair and a success/danger pair that looks alike (`server/tokens/checks.js`). A
-  failing pair says so in words and links back to the studio.
+  see-through colour is read where it is drawn (over its card or button and what is under that); a pair the file lacks,
+  cannot read or draws over an unknown colour is unassessed, and keeps the half from passing. Each half names the
+  theme it comes from and whether it is the dark or light half; a failing pair says so in words and links to that
+  theme in the studio.
 
 What changed in OpenVibe.Design, newest first. Each site also publishes its patch notes at /updates.
 

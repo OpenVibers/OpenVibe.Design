@@ -5,7 +5,7 @@
  * deriveTokens adds the readable text, status and on-accent colours every site derives, so the export is exactly the
  * theme the network paints. A theme with a light or dark half (builtin-themes PAIRS) exports both by default.
  *
- *   resolve(list, idOrSlug, { both })  → { theme, other, docs: [dark, light?] } | null
+ *   resolve(list, idOrSlug, { both })  → { theme, other, docs: [dark, light?], sources: [the theme each doc is] } | null
  *   TARGETS                             → openvibe-shared/tokens' targets, with the response type of each
  */
 const tokens = require('openvibe-shared/tokens');
@@ -25,9 +25,10 @@ function resolve(list, idOrSlug, { both = true } = {}) {
     const pairSlug = ((PAIRS || []).find((p) => p.includes(theme.slug) || p.includes(theme.id)) || []).find((s) => s !== theme.slug && s !== theme.id);
     const other = both && pairSlug ? find(pairSlug) || null : null;
     const full = (t) => ({ ...t, variables: deriveTokens({ ...(t.variables || {}) }, t.mode === 'light' ? 'light' : 'dark') });
-    const docs = [tokens.fromTheme(full(theme))].concat(other ? [tokens.fromTheme(full(other))] : []);
-    docs.sort((a, b) => (modeOf(a) === 'dark' ? 0 : 1) - (modeOf(b) === 'dark' ? 0 : 1));
-    return { theme, other, docs };
+    // Dark first; each half keeps the catalog theme it came from, so a page can name it and send its repairs there.
+    const halves = [theme].concat(other ? [other] : []).map((t) => ({ theme: t, doc: tokens.fromTheme(full(t)) }));
+    halves.sort((a, b) => (modeOf(a.doc) === 'dark' ? 0 : 1) - (modeOf(b.doc) === 'dark' ? 0 : 1));
+    return { theme, other, docs: halves.map((h) => h.doc), sources: halves.map((h) => h.theme) };
 }
 
 module.exports = { resolve, TARGETS, compile: tokens.compile, fileName: tokens.fileName, flatten: tokens.flatten, parseColor: tokens.parseColor, ident: tokens.ident, modeOf };

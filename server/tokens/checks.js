@@ -4,14 +4,20 @@
  * someone with protanopia, deuteranopia, tritanopia or no colour vision sees it. The studio checks its preview; this
  * checks the file someone downloads, so a theme is never taken into an app without its readings beside it.
  *
- *   checkDoc(doc) → { name, mode, ok, contrast: [{ label, ratio, need, required, pass, missing? }],
- *                     vision: [{ id, label, ratio, weakest, readable, delta, apart }] }
+ *   checkDoc(doc) → { name, mode, ok, verdict: pass|fail|partial, failing, unassessed,
+ *                     contrast: [{ label, ratio, need, required, status: pass|fail|unassessed, pass, why?, missing? }],
+ *                     vision: [{ id, label, ratio, weakest, readable, assessed, of, partial, delta, apart }] }
  *
  * Contrast follows the studio (public/js/studio.js): five pairs at 4.5:1 are required, "lines against cards" at 1.3:1
- * is advice. Colour vision uses the Machado (2009) full-strength matrices, the ones the studio's "See it as" filters
- * use, in linear light: under each one the required pairs should still read at 4.5:1 (the weakest is named), and success
- * and danger should stay apart (a CIE Lab difference of 20 or more). Both are advice, like "lines against cards": the
- * simulation is an estimate, and a status never rests on its colour alone. ok is the required contrast. Pure, no I/O.
+ * is advice. A see-through colour is read where it is drawn: text over its background over what that sits on (a card on
+ * the page, a filled button on the page and on cards, the weakest counting), down to a solid colour. When that bottom is
+ * see-through or not in the file, or a colour is missing or unreadable, the pair is unassessed (why: missing,
+ * unreadable, underlay), never a pass: ok is every required pair read and passing, and verdict is "partial" when none
+ * fails but one was not read. Colour vision uses the Machado (2009) full-strength matrices, the ones the studio's "See
+ * it as" filters use, in linear light: under each one the required pairs it could read should still read at 4.5:1 (the
+ * weakest is named), and success and danger should stay apart (a CIE Lab difference of 20 or more); null when there is
+ * nothing to read. Both are advice, like "lines against cards": the simulation is an estimate, and a status never rests
+ * on its colour alone. Pure, no I/O.
  */
 const tokens = require('openvibe-shared/tokens');
 
@@ -55,49 +61,106 @@ const delta = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] -
 // Down, so a ratio just under its floor never shows as the floor itself.
 const round1 = (x) => Math.floor(x * 10) / 10;
 
+// What each background is drawn on, as the network paints it: the page on nothing this file knows, a card on the page,
+// a filled button on the page or on a card. The first surface is the one it always has; the others count when present.
+const ON = {
+    'color.bg.base': [],
+    'color.bg.raised|color.bg.surface': ['color.bg.base'],
+    'color.accent.strong|color.accent.base': ['color.bg.base', 'color.bg.raised|color.bg.surface'],
+};
+
+/**
+ * Translucent colours laid over each other, top first, onto the solid colour at the bottom (in sRGB, as a browser
+ * blends), in linear light. Null when the bottom is see-through: what shows through it is not in the file.
+ */
+function composite(stack) {
+    const bottom = stack[stack.length - 1];
+    if (!bottom || bottom.a < 1) return null;
+    let rgb = [bottom.r, bottom.g, bottom.b];
+    for (let i = stack.length - 2; i >= 0; i--) {
+        const c = stack[i];
+        rgb = [c.r, c.g, c.b].map((v, k) => v * c.a + rgb[k] * (1 - c.a));
+    }
+    return rgb.map(toLinear);
+}
+
 function checkDoc(doc) {
     const meta = (doc && doc.$extensions && doc.$extensions['network.openvibe']) || {};
-    const one = (path) => { const t = path.split('.').reduce((o, k) => (o ? o[k] : null), doc); return t ? tokens.parseColor(t.$value) : null; };
-    const at = (paths) => paths.split('|').map(one).find(Boolean) || null;
-    const page = at('color.bg.base');
-    // A see-through colour is read where it lands: over its own background, or the page.
-    const solid = (c, under) => {
-        const u = under || page || { r: 0, g: 0, b: 0 };
-        const a = c.a == null ? 1 : c.a;
-        return [c.r, c.g, c.b].map((v, i) => toLinear(v * a + [u.r, u.g, u.b][i] * (1 - a)));
+    const token = (path) => path.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), doc);
+    // The first token of the list the file has decides, as a browser takes the first variable that is set: one it has but
+    // this cannot read (an alias, a colour function) is unreadable, not a reason to check the next one in its place.
+    const at = (paths) => {
+        for (const path of paths.split('|')) {
+            const t = token(path);
+            if (t == null || typeof t !== 'object' || t.$value == null) continue;
+            const c = tokens.parseColor(t.$value);
+            return c ? { c } : { why: 'unreadable' };
+        }
+        return { why: 'missing' };
+    };
+    // Every stack a background lands as, top first down to something solid; or why it cannot be known.
+    const grounds = (key) => {
+        const x = at(key);
+        if (!x.c) return { why: x.why };
+        if (x.c.a >= 1) return { stacks: [[x.c]] };
+        const out = [];
+        for (const [i, under] of (ON[key] || []).entries()) {
+            const g = grounds(under);
+            if (!g.stacks && i > 0 && g.why === 'missing') continue;
+            if (!g.stacks) return { why: 'underlay' };
+            for (const st of g.stacks) out.push([x.c].concat(st));
+        }
+        return out.length ? { stacks: out } : { why: 'underlay' };
     };
     const all = PAIRS.map(([label, fg, bg, need, required]) => {
-        const b = at(bg), f = at(fg);
-        return { label, need, required, fg: f && b ? solid(f, b.a < 1 ? null : b) : null, bg: b ? solid(b) : null };
+        const f = at(fg), g = grounds(bg);
+        const why = !f.c ? f.why : !g.stacks ? g.why : null;
+        const lands = why ? [] : g.stacks.map((st) => ({ fg: composite([f.c].concat(st)), bg: composite(st) }));
+        return { label, need, required, why, lands };
     });
-    const pairs = all.filter((p) => p.fg && p.bg);
+    // The weakest place a pair lands (a see-through button reads worst on one of its surfaces), as seen through m.
+    const worst = (lands, m) => lands.reduce((low, l) => {
+        const r = m ? ratio(see(l.fg, m), see(l.bg, m)) : ratio(l.fg, l.bg);
+        return low == null || r < low ? r : low;
+    }, null);
 
-    // A pair the file does not carry is said, not dropped; it cannot fail what is not there.
+    // A pair the file does not carry, or cannot be read, is said and left unassessed: never a pass.
     const contrast = all.map((p) => {
-        if (!p.fg || !p.bg) return { label: p.label, ratio: null, need: p.need, required: p.required, pass: true, missing: true };
-        const r = ratio(p.fg, p.bg);
-        return { label: p.label, ratio: round1(r), need: p.need, required: p.required, pass: r >= p.need };
+        if (p.why) return { label: p.label, ratio: null, need: p.need, required: p.required, status: 'unassessed', pass: null, why: p.why, missing: p.why === 'missing' };
+        const r = worst(p.lands);
+        return { label: p.label, ratio: round1(r), need: p.need, required: p.required, status: r >= p.need ? 'pass' : 'fail', pass: r >= p.need };
     });
-    const required = pairs.filter((p) => p.required);
-    const ok = at('color.status.ok.base'), bad = at('color.status.bad.base');
+    const asked = contrast.filter((c) => c.required);
+    const failing = asked.filter((c) => c.status === 'fail').length;
+    const unassessed = asked.filter((c) => c.status === 'unassessed').length;
+    const read = all.filter((p) => p.required && !p.why);
+
+    // Status fills are drawn on the page.
+    const page = grounds('color.bg.base');
+    const fill = (x) => (!x.c ? null : x.c.a >= 1 ? composite([x.c]) : page.stacks ? composite([x.c].concat(page.stacks[0])) : null);
+    const okLin = fill(at('color.status.ok.base')), badLin = fill(at('color.status.bad.base'));
     const vision = VISIONS.map((v) => {
         let low = null, weakest = null;
-        for (const p of required) {
-            const r = ratio(see(p.fg, v.m), see(p.bg, v.m));
+        for (const p of read) {
+            const r = worst(p.lands, v.m);
             if (low == null || r < low) { low = r; weakest = p.label; }
         }
-        const d = ok && bad ? delta(see(solid(ok), v.m), see(solid(bad), v.m)) : null;
+        const d = okLin && badLin ? delta(see(okLin, v.m), see(badLin, v.m)) : null;
         return {
             id: v.id, label: v.label,
-            ratio: low == null ? null : round1(low), weakest, readable: low == null || low >= NEED,
-            delta: d == null ? null : Math.round(d), apart: d == null || d >= APART,
+            // Over the required pairs the file lets it read: null when none, partial when some are not there.
+            ratio: low == null ? null : round1(low), weakest, readable: low == null ? null : low >= NEED,
+            assessed: read.length, of: asked.length, partial: read.length < asked.length,
+            delta: d == null ? null : Math.round(d), apart: d == null ? null : d >= APART,
         };
     });
     return {
         name: String(meta.name || ''), mode: meta.mode === 'light' ? 'light' : 'dark',
-        ok: contrast.every((c) => c.pass || !c.required),
-        contrast, vision,
+        // ok: every required pair read and passing. verdict says which way it is not: a failing pair, or one not read.
+        ok: failing === 0 && unassessed === 0,
+        verdict: failing ? 'fail' : unassessed ? 'partial' : 'pass',
+        failing, unassessed, contrast, vision,
     };
 }
 
-module.exports = { checkDoc, PAIRS, VISIONS, NEED, APART };
+module.exports = { checkDoc, composite, PAIRS, VISIONS, NEED, APART };
