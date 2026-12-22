@@ -45,4 +45,95 @@ assert.equal(blankOf(page('<link rel="stylesheet" href="/shared/ov-glyphs-fa.css
 assert.equal(blankOf(page(SHARED, '<div data-tpl="<i data-ov-icon=&quot;nope&quot;></i>"></div>')), null);
 assert.ok(auditHtml(page('', '')).checked.includes('blank-glyphs'));
 
+// ── The review of 4870e833 (Design #621) ──
+const fs = require('node:fs');
+const path = require('node:path');
+const countOf = (html) => (blankOf(html) || { count: 0 }).count;
+const findingIds = (html) => auditHtml(html).findings.map((f) => [f.id, f.count]);
+
+// 1. A known glyph with no renderer that runs draws nothing. ov-glyphs.js (or navbar.js) counts only as a script that
+// executes: one in a comment, a <template>, <noscript>, of a data type or nomodule loads nothing. Font Awesome counts only
+// as an applied stylesheet, @import or script; a preconnect, a preload for a font, a disabled or alternate sheet do not.
+const KNOWN = '<i data-ov-icon="gear"></i><i data-ov-brand="github"></i>';
+assert.equal(countOf(page('', KNOWN)), 2, 'no ov-glyphs.js: a known glyph and a known brand are blank');
+assert.deepEqual(blankOf(page('', KNOWN)).examples, ['data-ov-icon="gear": ov-glyphs.js is not on the page', 'data-ov-brand="github": ov-glyphs.js is not on the page']);
+for (const inert of [`<!-- ${SHARED} -->`, `<template>${SHARED}</template>`, `<noscript>${SHARED}</noscript>`,
+    '<script type="text/plain" src="/shared/ov-glyphs.js"></script>', '<script nomodule src="/shared/ov-glyphs.js"></script>',
+    '<link rel="preload" as="script" href="/shared/ov-glyphs.js">', '<div data-src=\'<script src="/shared/navbar.js"></script>\'></div>']) {
+    assert.equal(countOf(page(inert, KNOWN)), 2, `inert: ${inert}`);
+}
+for (const live of [SHARED, '<script defer src="/shared/ov-glyphs.js"></script>', '<script src="ov-glyphs.a1b2c3d4.js" type="module"></script>', '<script type="text/javascript" src=/shared/navbar.js></script>']) {
+    assert.equal(blankOf(page(live, KNOWN)), null, `runs: ${live}`);
+}
+const FA_ZZ = '<i class="fa-solid fa-zz-not-an-icon"></i>';
+for (const inert of ['<link rel="preconnect" href="https://kit.fontawesome.com">', '<link rel="preload" as="font" href="/fonts/fontawesome/fa-solid-900.woff2">',
+    '<link rel="alternate stylesheet" href="/css/font-awesome.min.css">', '<link rel="stylesheet" disabled href="/css/font-awesome.min.css">',
+    '<noscript><link rel="stylesheet" href="/css/font-awesome.min.css"></noscript>', '<!-- <link rel="stylesheet" href="/css/font-awesome.min.css"> -->']) {
+    assert.equal(countOf(page(SHARED + inert, FA_ZZ)), 1, `no font: ${inert}`);
+}
+for (const live of ['<script src="https://kit.fontawesome.com/abc123.js" crossorigin="anonymous"></script>', '<style>@import url("/css/fontawesome/all.css");</style>',
+    '<link rel="preload" as="style" href="/css/font-awesome.min.css" onload="this.rel=\'stylesheet\'">', '<link rel=stylesheet href=/css/font-awesome.min.css>']) {
+    assert.equal(blankOf(page(SHARED + live, FA_ZZ)), null, `font: ${live}`);
+}
+assert.equal(countOf(page('<!-- <link rel="stylesheet" href="/shared/ov-glyphs-fa.css"> -->', '<i class="fa-solid fa-gear"></i>')), 1, 'a commented ov-glyphs-fa.css draws nothing');
+// The same holds for ov-forms.js (navbar.js brings it): a commented navbar.js takes no <select>.
+assert.deepEqual(findingIds(page(`<!-- ${SHARED} -->`, '<select><option>A</option></select>')), [['native-controls', 1]]);
+
+// 2. What the element shows of its own is its fallback, wherever it sits inside it: text in a child, an <svg>, an <img>,
+// an icon inside that draws. ov-glyphs.js leaves an unknown name's content as it is. Text nobody sees (sr-only, hidden)
+// and an empty child are no fallback; neither is text beside the element.
+for (const shown of ['<i data-ov-icon="nope"><span>Plans</span></i>', '<i data-ov-icon="nope"><svg viewBox="0 0 24 24"><path d="M0 0h24"/></svg></i>',
+    '<span data-ov-brand="no-such-brand"><img src="/logo.png" alt="Logo"></span>', '<i data-ov-icon="nope">\n' + ' '.repeat(120) + 'Plans</i>',
+    '<i class="fa-solid fa-zz-not-an-icon"><b>New</b></i>', '<span data-ov-icon="nope"><i data-ov-icon="gear"></i></span>']) {
+    assert.equal(blankOf(page(SHARED, shown)), null, `shows: ${shown}`);
+}
+for (const empty of ['<i data-ov-icon="nope"><span class="sr-only">Plans</span></i>', '<i data-ov-icon="nope"><span hidden>Plans</span></i>',
+    '<i data-ov-icon="nope"><span></span></i>', '<i data-ov-icon="nope"></i> Plans', '<i data-ov-icon="nope"><svg hidden></svg></i>']) {
+    assert.equal(countOf(page(SHARED, empty)), 1, `blank: ${empty}`);
+}
+// A Font Awesome brand with text nobody sees: ov-glyphs.js leaves it (it has text), so the slot is blank.
+assert.deepEqual(blankOf(page(SHARED, '<i class="fa-brands fa-github"><span class="visually-hidden">GitHub</span></i>')).examples, ['fa-github: its text is hidden, so ov-glyphs.js leaves it; the brand is "github"']);
+
+// 3. Attributes as the browser reads them and the renderer's own selectors: a bare data-ov-icon is "" (blank), a name
+// inside another attribute's value is no attribute, entities are decoded, the first of a repeated attribute wins, an
+// element with &quot; in a title is still an element. Markup in an attribute value (any quotes), <textarea>, <title>,
+// <xmp> and <iframe> is text. ov-glyphs.js reads Font Awesome names on <i> and <span> only, the first name only, and a
+// fa-brands element only as a brand.
+assert.equal(countOf(page(SHARED, '<i data-ov-icon></i>')), 1, 'a bare data-ov-icon names nothing');
+assert.deepEqual(blankOf(page(SHARED, '<i title=\'see data-ov-icon="gear"\' class="fa-solid fa-zz-not-an-icon"></i>')).examples, ['fa-zz-not-an-icon: no glyph and no icon font']);
+assert.equal(blankOf(page(SHARED, '<i data-ov-icon="g&#101;ar"></i><i data-ov-icon="&#x67;ear"></i>')), null, 'entities decode to "gear"');
+assert.equal(countOf(page(SHARED, '<i data-ov-icon="nope" data-ov-icon="gear"></i>')), 1, 'the first attribute wins');
+assert.equal(countOf(page(SHARED, '<i data-ov-icon="nope" title="say &quot;hi&quot;"></i>')), 1);
+assert.equal(countOf(page(SHARED, '<i data-ov-icon="nope" title="a > b"></i>')), 1);
+for (const inert of ['<div data-tpl=\'<i data-ov-icon="nope"></i>\'></div>', '<div data-tpl="<i data-ov-icon=\'nope\'></i>"></div>',
+    '<textarea><i data-ov-icon="nope"></i></textarea>', '<xmp><i data-ov-icon="nope"></i></xmp>', '<iframe><i data-ov-icon="nope"></i></iframe>',
+    '<template><template></template><i data-ov-icon="nope"></i></template>']) {
+    assert.equal(blankOf(page(SHARED, inert)), null, `inert: ${inert}`);
+}
+assert.equal(blankOf(`<html lang="en"><head><title><i data-ov-icon="nope"></i></title><meta name="viewport" content="width=device-width">${SHARED}</head><body></body></html>`), null, 'title is text');
+assert.deepEqual(blankOf(page(SHARED, '<div class="fa-solid fa-gear"></div><a class="fa fa-house"></a>')).examples,
+    ['fa-gear on <div>: ov-glyphs.js draws only <i> and <span>; the glyph is "gear"', 'fa-house on <a>: ov-glyphs.js draws only <i> and <span>; the glyph is "home"']);
+assert.equal(blankOf(page(SHARED, '<i class="fa-solid fa-gear fa-zz-not-an-icon"></i>')), null, 'the first name is the one drawn');
+assert.equal(countOf(page(SHARED, '<i class="fa-solid fa-zz-not-an-icon fa-gear"></i>')), 1, 'the first name is the one drawn');
+assert.equal(countOf(page(SHARED, '<i class="fa-brands fa-gear"></i>')), 1, 'a fa-brands element is drawn only as a brand');
+assert.equal(blankOf(page('<link rel="stylesheet" href="/shared/ov-glyphs-fa.css">', '<span class="fa-gear"></span>')).count, 1, 'ov-glyphs-fa.css gives a name alone no font');
+
+// 4. Each icon is counted once, as the element it is: a blank one is not counted again as an icon font or a spinner, and a
+// drawn twin of its markup elsewhere is not hidden by it.
+assert.deepEqual(findingIds(page('', '<i class="fa-solid fa-gear"></i><i class="fa-solid fa-gear">Gear</i>')), [['blank-glyphs', 1], ['icon-fonts', 1]]);
+assert.deepEqual(findingIds(page('', '<i class="fa-solid fa-spinner fa-spin"></i>')), [['blank-glyphs', 1]]);
+assert.deepEqual(findingIds(page('<!-- note --><style>p{}</style>', '<!-- a --><i class="fa-solid fa-gear"></i><script>x()</script><i class="fa-solid fa-gear">Gear</i><div class="spinner"></div>')),
+    [['blank-glyphs', 1], ['icon-fonts', 1], ['spinners', 1]], 'offsets hold across what the audit strips');
+
+// The renderer's selectors and classes, held to the installed openvibe-shared: a release that changes them fails here.
+const { MOD, SHIM_TAGS, FA_CSS_BASE } = require('../server/review/blank-glyphs');
+const shared = path.join(path.dirname(require.resolve('openvibe-shared/glyphs')));
+const shim = fs.readFileSync(path.join(shared, 'ov-glyphs.js'), 'utf8');
+assert.equal(/const MOD = (\/.*\/);/.exec(shim)[1], String(MOD));
+assert.equal(/const SEL = '([^']*)'/.exec(shim)[1], `[data-ov-icon],[data-ov-brand],${[...SHIM_TAGS].map((t) => `${t}[class*="fa-"]`).join(',')}`);
+const faCss = fs.readFileSync(path.join(shared, 'ov-glyphs-fa.css'), 'utf8');
+assert.deepEqual(/\n(\.fa,[^{]*)\{display:inline-block;font-family:'OV Glyphs'/.exec(faCss)[1].split(',').map((c) => c.slice(1)), FA_CSS_BASE);
+const glyphsMod = require('openvibe-shared/glyphs');
+assert.deepEqual([...faCss.matchAll(/\n\.fa-([a-z0-9-]+)::before/g)].map((m) => m[1]).filter((n) => !glyphsMod.fromFa(n)), [], 'every name ov-glyphs-fa.css draws has a glyph twin');
+
 console.log('page audit: blank glyphs ok');
