@@ -1,0 +1,11 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { RULES } = require('../server/rules/register');
+const rule = RULES.find((r) => r.id === 'app-tiles-use-app-names');
+assert.ok(rule, 'the app-tile naming rule is in the register');
+assert.equal(rule.area, 'look');
+assert.match(rule.rule, /app tile/i);
+assert.match(rule.detail, /no extra plate or ring/i);
+assert.match(rule.detail, /OpenVibe\.… name stays in the link/);
+assert.match(rule.detail, /running text/i);
+console.log('rule-app-tiles: ok');
