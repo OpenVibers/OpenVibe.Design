@@ -45,6 +45,8 @@ const { boot, check, done } = require('./helpers/boot');
                 assert.ok(css.text.includes(sel), `rules.css styles ${sel}`);
             }
             assert.match(css.text, /\.rl-demo-list\{[^}]*overflow-y:auto/, 'the list is its own vertical scroller');
+            assert.match(css.text, /\.rl-demo-list\{[^}]*display:flex;flex-direction:column/, 'the overlay list is a flex column so sticky rail/jump constrain to its scrollport');
+            assert.match(css.text, /\.rl-demo-row\{[^}]*flex:0 0 auto/, 'demo rows do not shrink in the flex column');
             const shared = await t.get('/shared/ov-scroll.js');
             assert.equal(shared.status, 200);
             assert.match(shared.text, /OpenVibeScroll/);
