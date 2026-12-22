@@ -3,6 +3,11 @@
 
 ## Unreleased — a plain Stop
 
+- **Is it ready?** (plan 289) A typeface the model drew now says whether it is ready for brand and UI text,
+  on its page (`/fonts/made/:id`) and in `GET /api/v1/typefaces/:id` (`readiness`): every character drawn, no two
+  letters drawn the same, one cap height, baseline and x-height, a licence the open face it started from allows
+  (a base outside the open font library cannot pass, and an OFL base's name is not reused), and an OTF and a WOFF2
+  that carry every drawn letter. It also says the maker draws one style (Regular) only.
 - **The corner of a ground is a choice now** (plan AB.29): one corner scale for the marks, the app icons and the PNG
   maker, in one module (`server/glyphs/rounding.js`) — none, soft (a 12 % corner), round (the corner the app icons
   use) or squircle (a superellipse). `ground` still picks the shape (none, circle, square, squircle); `rounding`

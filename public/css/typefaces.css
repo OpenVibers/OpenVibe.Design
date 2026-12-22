@@ -64,3 +64,13 @@
 .tf-form .tv-item { display: none; border: 0; margin: 0; padding: 0; min-width: 0; }
 .tf-form:has(#tv-kind option[value="item"]:checked) .tv-item { display: grid; gap: inherit; }
 .tf-form .tv-item legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+
+/* Is it ready (plan 289): each check passed, to fix, or a note. Theme tokens only. */
+.tf-ready ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;max-width:820px}
+.tf-check{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg-secondary);color:var(--text-secondary);line-height:1.5;overflow-wrap:anywhere}
+.tf-check b{color:var(--text-primary);margin-right:4px}
+.tf-check .ovk-i{flex:none;width:20px;height:20px;margin-top:2px}
+.tf-check.is-ok .ovk-i{color:var(--success-text,var(--success))}
+.tf-check.is-fix{border-color:var(--danger)}.tf-check.is-fix .ovk-i{color:var(--danger-text,var(--danger))}
+.tf-check.is-note .ovk-i{color:var(--text-secondary)}
+.tf-verdict{margin:0;font-weight:800;color:var(--text-primary)}.tf-verdict.is-ok{color:var(--success-text,var(--success))}

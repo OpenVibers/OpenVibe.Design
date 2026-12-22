@@ -65,7 +65,17 @@ function make({ bases = [], mine = [], signedIn = false, left = 0, perDay = 0 } 
 }
 
 /** The specimen: the face in its own voice, the download, and the redraw. */
-function specimen({ face, compiled, chars = '' } = {}) {
+/** Is it ready: each check as a line, passed or to fix, so a download is not mistaken for a finished face. */
+function readyPanel(ready) {
+    if (!ready || !Array.isArray(ready.checks)) return '';
+    const items = ready.checks.map((c) => '<li class="tf-check ' + (c.ok ? 'is-ok' : c.blocking ? 'is-fix' : 'is-note') + '">'
+        + kit.icon(c.ok ? 'check' : c.blocking ? 'close' : 'info')
+        + '<span><b>' + esc(c.title) + '</b> ' + esc(c.words) + '</span></li>').join('');
+    return '<section class="tf-ready" aria-labelledby="tf-ready-h"><h2 id="tf-ready-h">Is it ready?</h2>'
+        + '<p class="tf-verdict' + (ready.ready ? ' is-ok' : '') + '">' + esc(ready.label) + '</p><ul>' + items + '</ul></section>';
+}
+
+function specimen({ face, compiled, chars = '', ready = null } = {}) {
     const glyphs = Array.isArray(face.glyphs) ? face.glyphs : [];
     const css = compiled && compiled.ok ? fontFace(compiled.woff2) : '';
     const sample = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -84,6 +94,7 @@ function specimen({ face, compiled, chars = '' } = {}) {
         + '<p class="tf-sample" style="font-family:\'OpenVibe Made\',sans-serif">' + esc(sample) + '</p>'
         + '<p class="tf-sample tf-words" style="font-family:\'OpenVibe Made\',sans-serif">The quick brown fox jumps over the lazy dog.</p>'
         + '<div class="tf-letters">' + letters + '</div>'
+        + readyPanel(ready)
         + '<section class="tf-download"><h2>Take it with you</h2><p>'
         + (compiled && compiled.ok
             ? '<a href="/api/v1/typefaces/' + esc(face.id) + '/font.woff2" download>Download the WOFF2</a> · <a href="/api/v1/typefaces/' + esc(face.id) + '/font.otf" download>Download the OTF</a>'

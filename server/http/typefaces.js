@@ -14,7 +14,7 @@
  *
  *   The API, for agents and for the pages themselves:
  *   POST /api/v1/typefaces       draw a typeface
- *   GET  /api/v1/typefaces/:id   read it
+ *   GET  /api/v1/typefaces/:id   read it, with whether it is ready for brand and UI text
  *   POST /api/v1/typefaces/:id/glyph  redraw one glyph
  *   POST /api/v1/vectors         draw a vector
  *   GET  /api/v1/vectors/:id     read it
@@ -28,6 +28,7 @@ const { asyncRouter } = require('./router');
 const views = require('../views/typefaces');
 const { send } = require('../render/layout');
 const { writeAllowed } = require('./same-origin');
+const readiness = require('../typefaces/readiness');
 
 /** The plain words a person gets when the model is not there or says no. */
 function plainError(err) {
@@ -56,6 +57,17 @@ function createTypefaceRoutes(ctx) {
         const row = await store.typeface(id, owner);
         if (!row) { res.status(404).type('text/plain').send('Not found.'); return null; }
         return row;
+    }
+
+    /** The face compiled from its stored outlines, or null. */
+    const compiledOf = (row) => require('../typefaces/compile').compile({
+        familyName: row.name, glyphs: row.glyphs, license: row.license, model: row.model, designer: 'Made on OpenVibe.Design',
+    }).catch(() => null);
+
+    /** Is it ready for brand and UI text: the checks, with the open face it started from looked up in the catalog. */
+    async function readinessOf(row, compiled) {
+        const base = row.baseFamily ? ((await fonts.list().catch(() => [])).find((f) => f.family === row.baseFamily) || null) : null;
+        return readiness.evaluate({ face: row, compiled, base });
     }
 
     // ── The maker ──
@@ -105,10 +117,9 @@ function createTypefaceRoutes(ctx) {
         res.set('Cache-Control', 'private, no-store');
         const row = await own(req, res, req.params.id);
         if (!row) return undefined;
-        const compiled = await require('../typefaces/compile').compile({
-            familyName: row.name, glyphs: row.glyphs, license: row.license, model: row.model, designer: 'Made on OpenVibe.Design',
-        }).catch(() => null);
-        return page(res, 200, views.specimen({ face: row, compiled, chars: maker.CORE }), req.viewer,
+        const compiled = await compiledOf(row);
+        const ready = await readinessOf(row, compiled);
+        return page(res, 200, views.specimen({ face: row, compiled, chars: maker.CORE, ready }), req.viewer,
             { cacheControl: 'private, no-store' });
     });
 
@@ -163,7 +174,7 @@ function createTypefaceRoutes(ctx) {
         if (!owner) return res.status(401).json({ error: 'Sign in to open this on openvibe.design.' });
         const row = await store.typeface(req.params.id, owner);
         if (!row) return res.status(404).json({ error: 'Not found.' });
-        return res.json(row);
+        return res.json({ ...row, readiness: await readinessOf(row, await compiledOf(row)) });
     });
 
     // The font files. They are compiled from the stored outlines on the way out, so a redrawn letter
