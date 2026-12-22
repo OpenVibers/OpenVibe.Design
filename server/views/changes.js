@@ -66,7 +66,7 @@ function releasePage(version) {
     const navigation = `<nav class="chg-release-nav" aria-label="Release navigation">${index < all.length - 1 ? `<a rel="prev" href="/changes/${esc(all[index + 1].version)}">${kit.icon('back')} ${esc(all[index + 1].version)}</a>` : '<span></span>'}${index > 0 ? `<a rel="next" href="/changes/${esc(all[index - 1].version)}">${esc(all[index - 1].version)} ${kit.icon('forward')}</a>` : '<span></span>'}</nav>`;
     return layout({
         title: `OpenVibe.Shared ${r.version}: ${r.title}`,
-        description: r.title,
+        description: `OpenVibe.Shared ${r.version} release notes: ${r.title} What changed, the component pages it touches, the rules it carries out, and its screenshots.`,
         path: canonicalPath,
         active: '/components',
         styles: ['css/changes.css'],
@@ -93,7 +93,7 @@ ${kit.stats([[all.length, 'releases'], [counted, 'with screenshots'], [pin.versi
     }
     const folds = [...monthGroups.values()].map((group) => `<details class="chg-month"><summary><b>${esc(group.label)}</b><span class="chg-month-n">${group.releases.length} ${group.releases.length === 1 ? 'release' : 'releases'}</span></summary><div class="chg-month-rows">${group.releases.map(releaseRow).join('')}</div></details>`).join('');
     return layout({
-        title: `Changes: ${all.length} OpenVibe.Shared releases`,
+        title: 'OpenVibe.Shared Changelog & Releases',
         description: `Every OpenVibe.Shared release in the pinned changelog, newest first: what changed, the component pages it touches, the rules it carries out, and its screenshots.`,
         path: '/changes',
         active: '/components',

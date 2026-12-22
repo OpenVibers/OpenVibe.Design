@@ -219,7 +219,7 @@ ${kit.snippet({ code, id: 'cp-code-snip', label: 'Copy the code' })}</section>
 ${kit.fold({ id: 'cp-docs', title: 'Kit documents: screens as data', body: `<p>A screen can be sent as a tree of these components, for example <code>{ "type": "rail", "children": [{ "type": "card", … }] }</code>. Every OpenVibe client renders the same document with its own views, so a screen can change without an app release (the server-driven UI pattern of Airbnb and DivKit). Documents are checked strictly: known components and props only, typed values, which children each takes, a size limit, and https or same-site links.</p><p>${kit.button({ href: '/api/v1/components', label: 'The specs as JSON', kind: 'quiet', small: true })} ${kit.button({ href: '/tokens', label: 'The tokens they wear', kind: 'quiet', small: true })}</p>` })}
 <footer class="cn-foot"><p><a href="/changes">Every Shared release, and the component it changed</a> · <a href="/components/registry">The interface pages</a> · <a href="/rules">How OpenVibe decides</a></p></footer>`;
     return layout({
-        title: `${spec.name}: an OpenVibe component for web, Android and iOS`,
+        title: `${spec.name} Component for Web, Android & iOS`,
         description: `${spec.summary} Its parts, tokens, states and accessibility, with code for the web, Jetpack Compose and SwiftUI.`,
         path: `/components?c=${encodeURIComponent(spec.id)}`,
         body: `<div class="ds-wrap tk">${body}</div>`,

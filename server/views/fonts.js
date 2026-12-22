@@ -32,7 +32,7 @@ function index(fonts, filters) {
 <p class="fo-sample" style="font-family:${esc(JSON.stringify(f.family))}">${esc('The quick brown fox jumps over the lazy dog.')}</p>
 <p class="fo-meta"><span>${esc(f.licence)}</span> · ${f.weights.join(', ')} weight${f.weights.length === 1 ? '' : 's'} · <a class="fo-css" href="/fonts/css2?family=${encodeURIComponent(f.family)}" aria-label="${esc(f.family)} CSS">CSS</a></p></div></article>`).join('');
     const selfHeading = selfShown.length === VENDORED.length ? `${VENDORED.length} families` : `${selfShown.length} of ${VENDORED.length} families`;
-    return layout({ title: 'Open font library', description: 'Browse open licence typefaces, self-hosted by openvibe.design, by category, script and weight.',
+    return layout({ title: 'Free Open-Source Font Library', description: 'Browse and download free open-licence fonts, self-hosted by openvibe.design, by category, script and weight — with the licence beside every face.',
         path: '/fonts', active: '/fonts', styles: ['css/fonts.css'], scripts: ['js/fonts.js'],
         inlineStyles: [...selfShown.map(selfFace), ...shown.map(f => face(f, f.files['400-normal'] ? 400 : f.weights[0], 'normal'))],
         body: `<div class="fo"><header class="fo-hero"><p class="fo-eyebrow">The font library</p><h1>Find a face for your idea.</h1><p>Open licence typefaces with their source and licence beside them. Every self-hosted family is served from openvibe.design itself, with its CSS at <a href="/fonts/css2">/fonts/css2</a>.</p></header>
@@ -58,7 +58,7 @@ function detail(f) {
     const stylesMore = moreStyles.length ? `<details class="fo-more"><summary>More styles <span>(${moreStyles.length})</span></summary><div class="fo-styles">${moreStyles.map(style).join('')}</div></details>` : '';
     const url = previewFile(f);
     const css = `@font-face {\n  font-family: ${JSON.stringify(f.family)};\n  src: url("${url}") format("woff2");\n  font-weight: 400;\n  font-style: normal;\n  font-display: swap;\n}`;
-    return layout({ title: f.family, description: `${f.family} by ${f.designer}: ${f.license} font, styles, CSS and download.`,
+    return layout({ title: `${f.family} Font — Free Download, CSS & Preview`, description: `${f.family} by ${f.designer}: ${f.license} font, styles, CSS and download.`,
         path: `/fonts/${f.id}`, active: '/fonts', styles: ['css/fonts.css'], scripts: ['js/fonts.js'],
         preloads: f.sri ? [{ url, sri: f.sri }] : [],
         inlineStyles: [Object.keys(f.files).map(key => { const [w, s] = key.split('-'); return face(f, Number(w), s); }).join('\n')

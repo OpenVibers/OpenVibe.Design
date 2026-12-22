@@ -95,7 +95,7 @@ ${CLASSES.map((c) => `<div class="nv-tr" role="row"><span role="cell"><b>${esc(c
 <ul class="nv-check">${CHECKLIST.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
 <p class="nv-more"><a href="/components?p=android">Components for Android</a> · <a href="/components?p=ios">Components for iOS</a> · <a href="/tokens">Tokens</a> · <a href="/patterns">Patterns</a></p></section>`;
     return layout({
-        title: 'Apps for Android and iOS: the OpenVibe design system, natively',
+        title: 'Android & iOS Design System: Native Apps',
         description: 'How an OpenVibe page becomes a real Android or iOS screen: one set of tokens, components, patterns and icons, three size classes, what each platform does its own way, and the road from the web to apps.',
         path: '/native',
         active: '/native',
