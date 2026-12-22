@@ -95,10 +95,17 @@ function createPageRoutes(ctx) {
         // look at"): ?wild=1 still shows them.
         page(res, 200, require('../views/marks-explore').explorePage({ tally, wild: req.query.wild === '1' }), req.viewer);
     });
+    // The whole brand as one versioned family: every file with its revision, size and an address that carries it.
+    r.get('/brand/family.json', (req, res) => {
+        res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=300').set('Access-Control-Allow-Origin', '*');
+        res.json(require('../brand-family').family({ base: layoutBase() }));
+    });
     r.get('/brand/:file', (req, res) => {
         const svg = brandView.file(req.params.file);
         if (!svg) return page(res, 404, views.notFound(), req.viewer);
-        res.set('Cache-Control', 'public, max-age=86400').set('Access-Control-Allow-Origin', '*').type('image/svg+xml').send(svg);
+        // ?v=<its revision> names these exact bytes, so it may be kept for good; any other address is a day's copy.
+        const pinned = req.query.v && req.query.v === require('../brand-family').svgRev(req.params.file);
+        res.set('Cache-Control', pinned ? 'public, max-age=31536000, immutable' : 'public, max-age=86400').set('Access-Control-Allow-Origin', '*').type('image/svg+xml').send(svg);
     });
     // ── How OpenVibe moves: the mark's motion and the shared effects kit (plan L45) ──
     r.get('/motion', (req, res) => page(res, 200, motionView.motionPage({ base: layoutBase() }), req.viewer));

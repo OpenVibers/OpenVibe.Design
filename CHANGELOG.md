@@ -3,6 +3,11 @@
 
 ## Unreleased — a plain Stop
 
+- **The brand is one versioned family** (plan 149): `GET /brand/family.json` lists every file /brand offers (the
+  mark's SVGs, the kit's pictures, the motion, the brand face and the app icon) with its revision, its size and an
+  address that carries the revision, plus one version for the whole family and the openvibe-shared release it came
+  from. Those addresses are kept for good, so no cache serves an old mark under them. /brand links each download at
+  its revision and shows the family version.
 - **The corner of a ground is a choice now** (plan AB.29): one corner scale for the marks, the app icons and the PNG
   maker, in one module (`server/glyphs/rounding.js`) — none, soft (a 12 % corner), round (the corner the app icons
   use) or squircle (a superellipse). `ground` still picks the shape (none, circle, square, squircle); `rounding`
