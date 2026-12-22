@@ -8,26 +8,46 @@
  *     baseline, small letters as tall as capitals, a base the catalog does not know, a licence the base does
  *     not allow, an OFL base's name reused, an OTF that does not read back
  *   - the specimen page and the API say it, for the owner only
+ *   - compiled-shapes: letters are compared as the filled outlines the compiler places, so a moved, restarted or
+ *     renumbered copy is the same letter and a folded outline draws no ink; the check says it is a heuristic
+ *   - artifact-pair: both files are decoded and must be this face, Regular, this drawing, with these outlines: a
+ *     cut-short WOFF2, files from an older drawing (even ones that claim this drawing's revision), another face's or
+ *     a bold's files all fail
+ *   - provenance-name: the base recorded when it was drawn must still be the catalog's; a catalog that cannot be
+ *     read, a base that changed or left, or one never recorded is unknown, not passed (and not called "not in the
+ *     library"); a base's name is matched word for word, so an ordinary name that contains it passes
  */
 const assert = require('node:assert/strict');
+const opentype = require('opentype.js');
+const wawoff2 = require('wawoff2');
 const { boot, check, done } = require('./helpers/boot');
 const { compile, CHARSET } = require('../server/typefaces/compile');
 const { evaluate } = require('../server/typefaces/readiness');
 
 const rect = (x1, y1, x2, y2) => `M${x1} ${y1} L${x2} ${y1} L${x2} ${y2} L${x1} ${y2} Z`;
+/** A counter: the same box drawn the other way round, so it is cut out of the ink. */
+const hole = (x1, y1, x2, y2) => `M${x1} ${y1} L${x1} ${y2} L${x2} ${y2} L${x2} ${y1} Z`;
 
-/** A face where every character has its own outline: capitals 0..700, small letters 0..500, digits 0..680. */
+/**
+ * A face where every character has its own outline: capitals 0..700, small letters 0..500, digits 0..680, each with a
+ * counter at its own height and its own width, so no two letters fill the same ink.
+ */
 function goodGlyphs() {
     return [...CHARSET].map((char, i) => {
         const w = 200 + i * 5;
-        if (/[A-Z]/.test(char)) return { char, d: rect(60, 0, 60 + w, 700) };
-        if (/[a-z]/.test(char)) return { char, d: rect(60, 0, 60 + w, 500) };
-        if (/[0-9]/.test(char)) return { char, d: rect(60, 0, 60 + w, 680) };
+        const counter = ' ' + hole(100, 40 + (i % 8) * 50, 220, 100 + (i % 8) * 50);
+        if (/[A-Z]/.test(char)) return { char, d: rect(60, 0, 60 + w, 700) + counter };
+        if (/[a-z]/.test(char)) return { char, d: rect(60, 0, 60 + w, 500) + counter };
+        if (/[0-9]/.test(char)) return { char, d: rect(60, 0, 60 + w, 680) + counter };
         return { char, d: rect(60, 0, 60 + Math.round(w / 4), 120 + i) };
     });
 }
 const face = (over = {}) => ({ name: 'Pebble', license: 'OFL-1.1', baseFamily: null, glyphs: goodGlyphs(), ...over });
+/** Move an outline sideways, number by number: the same letter, written with other numbers. */
+const moved = (d, dx) => d.replace(/([ML])(-?[\d.]+)/g, (m, c, n) => c + (Number(n) + dx));
+const FIRA = { id: 'fira-sans', family: 'Fira Sans', license: 'OFL-1.1', version: 'v18' };
 const byId = (r, id) => r.checks.find((c) => c.id === id);
+const checkOf = async (args, id) => byId(await evaluate(args), id);
 const fakeAi = () => ({
     enabled: true,
     text: async ({ prompt }) => {
@@ -42,8 +62,8 @@ const fakeAi = () => ({
     const good = face();
     const goodFiles = await compile({ familyName: good.name, glyphs: good.glyphs, license: good.license });
 
-    await check('a full, distinct, even face with good files is ready, and says it has one style', () => {
-        const r = evaluate({ face: good, compiled: goodFiles });
+    await check('a full, distinct, even face with good files is ready, and says it has one style', async () => {
+        const r = await evaluate({ face: good, compiled: goodFiles });
         assert.equal(r.ready, true, JSON.stringify(r.checks.filter((c) => !c.ok)));
         assert.match(r.label, /^Ready/);
         for (const id of ['coverage', 'readable', 'consistent', 'licence', 'export']) assert.equal(byId(r, id).ok, true, id);
@@ -53,53 +73,158 @@ const fakeAi = () => ({
         assert.match(variants.words, /Regular/);
     });
 
-    await check('a missing character is named', () => {
-        const r = evaluate({ face: face({ glyphs: goodGlyphs().filter((g) => g.char !== 'q') }), compiled: goodFiles });
+    await check('a missing character is named', async () => {
+        const glyphs = goodGlyphs().filter((g) => g.char !== 'q');
+        const r = await evaluate({ face: face({ glyphs }), compiled: await compile({ familyName: 'Pebble', glyphs }) });
         assert.equal(r.ready, false);
         assert.match(byId(r, 'coverage').words, /Not drawn yet: q\./);
         assert.match(r.label, /Not ready yet: 1 thing/);
     });
 
-    await check('letters drawn the same are not readable, look-alikes are allowed', () => {
+    await check('letters drawn the same are not readable, look-alikes are allowed', async () => {
         const same = goodGlyphs().map((g) => ('abc'.includes(g.char) ? { ...g, d: rect(60, 0, 300, 500) } : g));
-        const r = evaluate({ face: face({ glyphs: same }), compiled: goodFiles });
+        const r = await evaluate({ face: face({ glyphs: same }), compiled: goodFiles });
         assert.equal(byId(r, 'readable').ok, false);
         assert.match(byId(r, 'readable').words, /a b c/);
         const alike = goodGlyphs().map((g) => ('lI1'.includes(g.char) ? { ...g, d: rect(60, 0, 160, 700) } : g));
-        assert.equal(byId(evaluate({ face: face({ glyphs: alike }) }), 'readable').ok, true);
+        assert.equal((await checkOf({ face: face({ glyphs: alike }) }, 'readable')).ok, true);
     });
 
-    await check('a letter off the cap height or the baseline, and small letters as tall as capitals, are named', () => {
+    await check('compiled-shapes: copies written differently are the same letter, a folded outline draws no ink, and it says it is a heuristic', async () => {
+        const base = goodGlyphs();
+        const a = base.find((g) => g.char === 'a').d;
+        // b is a moved sideways (the compiler centres the ink, so the font draws them alike); c is a started from
+        // its other corners; d is a written with decimals and commas. Every one differs from a as text.
+        const i = CHARSET.indexOf('a');
+        const x2 = 260 + i * 5, y1 = 40 + (i % 8) * 50, y2 = y1 + 60;
+        assert.equal(a, rect(60, 0, x2, 500) + ' ' + hole(100, y1, 220, y2));
+        const restarted = `M${x2} 0 L${x2} 500 L60 500 L60 0 Z M100 ${y2} L220 ${y2} L220 ${y1} L100 ${y1} Z`;
+        const renumbered = a.replace(/(\d+)/g, '$1.00').replace(/ (?=\d)/g, ',');
+        const copies = base.map((g) => (g.char === 'b' ? { ...g, d: moved(a, 40) } : g.char === 'c' ? { ...g, d: restarted }
+            : g.char === 'd' ? { ...g, d: renumbered } : g));
+        for (const c of 'bcd') assert.notEqual(copies.find((g) => g.char === c).d, a, c + ' is written differently');
+        const same = await checkOf({ face: face({ glyphs: copies }) }, 'readable');
+        assert.equal(same.ok, false);
+        assert.match(same.words, /drawn the same[^.]*: a b c d\./);
+        assert.equal(same.heuristic, true);
+        assert.match(same.words, /a shape check, not a reading test/);
+
+        // A contour folded back on itself has a box (so the path checks pass) and no ink.
+        const folded = base.map((g) => (g.char === 'k' ? { ...g, d: 'M60 0 L400 500 L60 0 Z' } : g));
+        const blank = await checkOf({ face: face({ glyphs: folded }) }, 'readable');
+        assert.equal(blank.ok, false);
+        assert.match(blank.words, /draw no ink[^.]*: k\./);
+
+        const fine = await checkOf({ face: good }, 'readable');
+        assert.equal(fine.ok, true);
+        assert.equal(fine.heuristic, true);
+    });
+
+    await check('a letter off the cap height or the baseline, and small letters as tall as capitals, are named', async () => {
         const tall = goodGlyphs().map((g) => (g.char === 'H' ? { ...g, d: rect(60, 0, 400, 790) } : g.char === 'n' ? { ...g, d: rect(60, -150, 400, 500) } : g));
-        const r = evaluate({ face: face({ glyphs: tall }) });
+        const r = await evaluate({ face: face({ glyphs: tall }) });
         assert.equal(byId(r, 'consistent').ok, false);
         assert.match(byId(r, 'consistent').words, /H n/);
-        const caps = goodGlyphs().map((g) => (/[a-z]/.test(g.char) ? { ...g, d: g.d.replace(/500/g, '700') } : g));
-        assert.match(byId(evaluate({ face: face({ glyphs: caps }) }), 'consistent').words, /as tall as the capitals/);
+        const caps = goodGlyphs().map((g) => (/[a-z]/.test(g.char) ? { ...g, d: g.d.replace(/ 500/g, ' 700') } : g));
+        assert.match((await checkOf({ face: face({ glyphs: caps }) }, 'consistent')).words, /as tall as the capitals/);
     });
 
-    await check('the licence: a known base allows it, an unknown or wrong one does not, an OFL name is not reused', () => {
-        const fira = { family: 'Fira Sans', license: 'OFL-1.1' };
-        assert.equal(byId(evaluate({ face: face({ baseFamily: 'Fira Sans' }), compiled: goodFiles, base: fira }), 'licence').ok, true);
-        const reused = byId(evaluate({ face: face({ baseFamily: 'Fira Sans', name: 'Fira Round' }), base: fira }), 'licence');
+    await check('the licence: a known base allows it, an unknown or wrong one does not, an OFL name is not reused', async () => {
+        const fromFira = (over = {}) => face({ baseFamily: 'Fira Sans', baseSource: FIRA, ...over });
+        assert.equal((await checkOf({ face: fromFira(), compiled: goodFiles, base: FIRA }, 'licence')).ok, true);
+        const reused = await checkOf({ face: fromFira({ name: 'Fira Round' }), base: FIRA }, 'licence');
         assert.equal(reused.ok, false);
         assert.match(reused.words, /reserved name/);
-        const unknown = byId(evaluate({ face: face({ baseFamily: 'Helvetica' }), base: null }), 'licence');
+        const unknown = await checkOf({ face: face({ baseFamily: 'Helvetica' }), base: null }, 'licence');
         assert.equal(unknown.ok, false);
         assert.match(unknown.words, /cannot be checked/);
-        const ufl = byId(evaluate({ face: face({ baseFamily: 'Ubuntu' }), base: { family: 'Ubuntu', license: 'UFL-1.0' } }), 'licence');
+        const ubuntu = { id: 'ubuntu', family: 'Ubuntu', license: 'UFL-1.0', version: 'v21' };
+        const ufl = await checkOf({ face: face({ baseFamily: 'Ubuntu', baseSource: ubuntu }), base: ubuntu }, 'licence');
         assert.equal(ufl.ok, false);
         assert.match(ufl.words, /does not allow/);
-        assert.equal(byId(evaluate({ face: face({ baseFamily: 'Roboto' }), base: { family: 'Roboto', license: 'Apache-2.0' } }), 'licence').ok, true);
+        const slab = { id: 'roboto-slab', family: 'Roboto Slab', license: 'Apache-2.0', version: 'v36' };
+        assert.equal((await checkOf({ face: face({ baseFamily: 'Roboto Slab', baseSource: slab }), base: slab }, 'licence')).ok, true);
     });
 
-    await check('the files: no build, a broken OTF and a wrong web file each fail', () => {
-        assert.equal(byId(evaluate({ face: good, compiled: null }), 'export').ok, false);
-        assert.match(byId(evaluate({ face: good, compiled: { ...goodFiles, otf: Buffer.from('OTTO broken') } }), 'export').words, /does not read back/);
-        assert.match(byId(evaluate({ face: good, compiled: { ...goodFiles, woff2: Buffer.from('nope') } }), 'export').words, /not a WOFF2/);
+    await check('provenance-name: the recorded base must still be the catalog\'s, an unreadable catalog is unknown, and names match word for word', async () => {
+        const fromFira = (over = {}) => face({ baseFamily: 'Fira Sans', baseSource: FIRA, ...over });
+        // The catalog could not be read: unknown, and not "not in the open font library".
+        const down = await checkOf({ face: fromFira(), base: null, catalog: 'unavailable' }, 'licence');
+        assert.equal(down.ok, false);
+        assert.equal(down.unknown, true);
+        assert.match(down.words, /could not be read/);
+        assert.doesNotMatch(down.words, /not in the open font library/);
+        // The base has a new version, or a new licence, since the face was drawn: unknown, saying what changed.
+        const newer = await checkOf({ face: fromFira(), base: { ...FIRA, version: 'v19' } }, 'licence');
+        assert.equal(newer.ok, false);
+        assert.equal(newer.unknown, true);
+        assert.match(newer.words, /has changed[^)]*v18[^)]*v19/);
+        const relicensed = await checkOf({ face: fromFira(), base: { ...FIRA, license: 'Apache-2.0' } }, 'licence');
+        assert.equal(relicensed.unknown, true);
+        // The base left the catalog since: unknown. A base never recorded: unknown.
+        const gone = await checkOf({ face: fromFira(), base: null }, 'licence');
+        assert.equal(gone.unknown, true);
+        assert.match(gone.words, /is not now/);
+        const unrecorded = await checkOf({ face: face({ baseFamily: 'Fira Sans' }), base: FIRA }, 'licence');
+        assert.equal(unrecorded.ok, false);
+        assert.equal(unrecorded.unknown, true);
+        assert.match(unrecorded.words, /not recorded/);
+        const r = await evaluate({ face: fromFira(), compiled: goodFiles, base: null, catalog: 'unavailable' });
+        assert.equal(r.ready, false);
+        assert.match(r.label, /to fix or check/);
+        // An ordinary name that contains the base's name passes; the base's name as a word, or run together, does not.
+        const inter = { id: 'inter', family: 'Inter', license: 'OFL-1.1', version: 'v20' };
+        for (const [name, base, ok] of [['Safira', FIRA, true], ['Winter Grotesk', inter, true], ['Interval', inter, true], ['Sans Fira', FIRA, false],
+            ['Fira Round', FIRA, false], ['FiraRound', FIRA, false], ['Firasans Text', FIRA, false], ['Inter Display', inter, false]]) {
+            const got = await checkOf({ face: face({ name, baseFamily: base.family, baseSource: base }), base }, 'licence');
+            assert.equal(got.ok, ok, name + ' from ' + base.family + ': ' + got.words);
+        }
+    });
+
+    await check('the files: no build, a broken OTF and a wrong web file each fail', async () => {
+        assert.equal((await checkOf({ face: good, compiled: null }, 'export')).ok, false);
+        assert.match((await checkOf({ face: good, compiled: { ...goodFiles, otf: Buffer.from('OTTO broken') } }, 'export')).words, /does not read back/);
+        assert.match((await checkOf({ face: good, compiled: { ...goodFiles, woff2: Buffer.from('nope') } }, 'export')).words, /not a WOFF2/);
         // A character drawn after the files were built is not in them.
         const more = face({ glyphs: good.glyphs.concat([{ char: '~', d: rect(60, 300, 400, 400) }]) });
-        assert.match(byId(evaluate({ face: more, compiled: goodFiles }), 'export').words, /missing from the OTF: ~/);
+        assert.match((await checkOf({ face: more, compiled: goodFiles }, 'export')).words, /missing from the OTF: ~/);
+    });
+
+    await check('artifact-pair: both files are decoded and must be this face, Regular, this drawing, with these outlines', async () => {
+        assert.equal((await checkOf({ face: good, compiled: goodFiles }, 'export')).ok, true);
+        // A WOFF2 cut short still starts with wOF2.
+        const cut = await checkOf({ face: good, compiled: { ...goodFiles, woff2: goodFiles.woff2.subarray(0, goodFiles.woff2.length - 64) } }, 'export');
+        assert.equal(cut.ok, false);
+        assert.match(cut.words, /does not decode/);
+        // Files from an older drawing: the same characters, so every one is mapped, but a is drawn wider now.
+        const redrawn = face({ glyphs: good.glyphs.map((g) => (g.char === 'a' ? { ...g, d: rect(60, 0, 520, 500) } : g)) });
+        const stale = await checkOf({ face: redrawn, compiled: goodFiles }, 'export');
+        assert.equal(stale.ok, false);
+        assert.match(stale.words, /OTF was built from another drawing/);
+        assert.match(stale.words, /OTF has other outlines than the ones drawn for: a\./);
+        assert.match(stale.words, /WOFF2 has other outlines than the ones drawn for: a\./);
+        // An older drawing's outlines in files that claim this drawing's revision: the outlines are still compared.
+        const fresh = await compile({ familyName: 'Pebble', glyphs: redrawn.glyphs });
+        const font = goodFiles.font;
+        const claimed = new opentype.Font({ familyName: 'Pebble', styleName: 'Regular', unitsPerEm: font.unitsPerEm, ascender: font.ascender,
+            descender: font.descender, version: 'Version 1.000; rev ' + fresh.revision,
+            glyphs: Array.from({ length: font.glyphs.length }, (_, i) => font.glyphs.get(i)) });
+        claimed.outlinesFormat = 'cff';
+        const otf = Buffer.from(claimed.toArrayBuffer());
+        const lying = await checkOf({ face: redrawn, compiled: { ok: true, otf, woff2: Buffer.from(await wawoff2.compress(otf)) } }, 'export');
+        assert.equal(lying.ok, false);
+        assert.doesNotMatch(lying.words, /another drawing/);
+        assert.match(lying.words, /other outlines than the ones drawn for: a\./);
+        // Another face's files, and a bold's.
+        const other = await compile({ familyName: 'Gravel', glyphs: good.glyphs });
+        assert.match((await checkOf({ face: good, compiled: other }, 'export')).words, /OTF is of another face \(Gravel\), not Pebble/);
+        const bold = await compile({ familyName: 'Pebble', styleName: 'Bold', glyphs: good.glyphs });
+        assert.match((await checkOf({ face: good, compiled: bold }, 'export')).words, /OTF is Bold, not Regular/);
+        // A pair whose WOFF2 is another drawing's, beside a good OTF.
+        const mixed = await checkOf({ face: redrawn, compiled: { ok: true, otf: fresh.otf, woff2: goodFiles.woff2 } }, 'export');
+        assert.equal(mixed.ok, false);
+        assert.doesNotMatch(mixed.words, /OTF/);
+        assert.match(mixed.words, /WOFF2 was built from another drawing/);
     });
 
     // ── The page and the API ──
@@ -135,6 +260,40 @@ const fakeAi = () => ({
             assert.equal(made.status, 201, made.text);
             const r = (await t.get('/api/v1/typefaces/' + made.json().id, { as: user })).json().readiness;
             assert.equal(r.checks.find((c) => c.id === 'licence').ok, false);
+        });
+
+        await check('provenance-name: the base is recorded when a face is drawn, and a changed or unreadable catalog makes it unknown', async () => {
+            const made = await t.get('/fonts/make', { as: user, method: 'POST',
+                body: new URLSearchParams({ prompt: 'a softer fira', name: 'Pebble', base: 'fira-sans' }).toString(),
+                headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://openvibe.design' } });
+            assert.equal(made.status, 303, made.text);
+            const id = made.headers.get('location').split('/').pop();
+            const read = async () => (await t.get('/api/v1/typefaces/' + id, { as: user })).json();
+            const first = await read();
+            assert.deepEqual(first.baseSource, FIRA);
+            const licence = (r) => r.readiness.checks.find((c) => c.id === 'licence');
+            assert.equal(licence(first).ok, true, licence(first).words);
+
+            // Through the API, a base named by its family is looked up and recorded too.
+            const api = await t.get('/api/v1/typefaces', { as: user, method: 'POST', json: { prompt: 'a rounder fira', baseFamily: 'Fira Sans', name: 'Cobble' } });
+            assert.equal(api.status, 201, api.text);
+            assert.deepEqual(api.json().baseSource, FIRA);
+
+            await t.store.db.exec(`UPDATE font_families SET metadata = jsonb_set(metadata, '{version}', '"v19"') WHERE id = 'fira-sans'`);
+            const changed = licence(await read());
+            assert.equal(changed.ok, false);
+            assert.equal(changed.unknown, true);
+            assert.match(changed.words, /has changed/);
+
+            const list = t.ctx.fonts.list;
+            t.ctx.fonts.list = async () => { throw new Error('the catalog is down'); };
+            try {
+                const down = licence(await read());
+                assert.equal(down.unknown, true);
+                assert.match(down.words, /could not be read/);
+                const page = await t.get('/fonts/made/' + id, { as: user });
+                assert.match(page.text, /could not be read/);
+            } finally { t.ctx.fonts.list = list; }
         });
     } finally { await t.close(); }
 

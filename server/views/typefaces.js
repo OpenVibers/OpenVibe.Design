@@ -68,8 +68,9 @@ function make({ bases = [], mine = [], signedIn = false, left = 0, perDay = 0 } 
 /** Is it ready: each check as a line, passed or to fix, so a download is not mistaken for a finished face. */
 function readyPanel(ready) {
     if (!ready || !Array.isArray(ready.checks)) return '';
+    // A check that could not be made (unknown) blocks like a failure, and shows as a question rather than a cross.
     const items = ready.checks.map((c) => '<li class="tf-check ' + (c.ok ? 'is-ok' : c.blocking ? 'is-fix' : 'is-note') + '">'
-        + kit.icon(c.ok ? 'check' : c.blocking ? 'close' : 'info')
+        + kit.icon(c.ok ? 'check' : c.blocking && !c.unknown ? 'close' : 'info')
         + '<span><b>' + esc(c.title) + '</b> ' + esc(c.words) + '</span></li>').join('');
     return '<section class="tf-ready" aria-labelledby="tf-ready-h"><h2 id="tf-ready-h">Is it ready?</h2>'
         + '<p class="tf-verdict' + (ready.ready ? ' is-ok' : '') + '">' + esc(ready.label) + '</p><ul>' + items + '</ul></section>';

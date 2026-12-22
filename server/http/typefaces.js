@@ -64,10 +64,22 @@ function createTypefaceRoutes(ctx) {
         familyName: row.name, glyphs: row.glyphs, license: row.license, model: row.model, designer: 'Made on OpenVibe.Design',
     }).catch(() => null);
 
-    /** Is it ready for brand and UI text: the checks, with the open face it started from looked up in the catalog. */
+    /**
+     * Is it ready for brand and UI text: the checks, with the open face it started from looked up in the catalog as it
+     * is now. A catalog that cannot be read is said to be unavailable, not taken for one without the base.
+     */
     async function readinessOf(row, compiled) {
-        const base = row.baseFamily ? ((await fonts.list().catch(() => [])).find((f) => f.family === row.baseFamily) || null) : null;
-        return readiness.evaluate({ face: row, compiled, base });
+        let base = null;
+        let catalog = 'read';
+        if (row.baseFamily) {
+            const all = await fonts.list().catch(() => null);
+            if (!Array.isArray(all)) catalog = 'unavailable';
+            else {
+                const id = row.baseSource && row.baseSource.id;
+                base = (id && all.find((f) => f.id === id)) || all.find((f) => f.family === row.baseFamily) || null;
+            }
+        }
+        return readiness.evaluate({ face: row, compiled, base, catalog });
     }
 
     // ── The maker ──
@@ -100,6 +112,7 @@ function createTypefaceRoutes(ctx) {
             await store.saveTypeface({
                 id, owner, name: drawn.name, prompt,
                 baseFamily: base ? base.family : null,
+                baseSource: readiness.baseSourceOf(base),
                 styleNotes: prompt,
                 glyphs: drawn.glyphs,
                 metrics: drawn.metrics,
@@ -156,10 +169,11 @@ function createTypefaceRoutes(ctx) {
         try {
             const prompt = String((req.body && req.body.prompt) || '').trim();
             if (!prompt) return res.status(422).json({ error: 'Describe the typeface you want.' });
-            const drawn = await maker.drawTypeface({ owner, prompt, baseFamily: (req.body && req.body.baseFamily) || null, name: (req.body && req.body.name) || null });
+            const baseFamily = (req.body && req.body.baseFamily) || null;
+            const drawn = await maker.drawTypeface({ owner, prompt, baseFamily, name: (req.body && req.body.name) || null });
             const id = s.newId('typ');
             const saved = await store.saveTypeface({
-                id, owner, name: drawn.name, prompt, baseFamily: (req.body && req.body.baseFamily) || null,
+                id, owner, name: drawn.name, prompt, baseFamily, baseSource: await readiness.catalogSource(fonts, baseFamily),
                 styleNotes: prompt, glyphs: drawn.glyphs, metrics: drawn.metrics,
                 provider: drawn.provider, model: drawn.model, license: drawn.license, state: 'ready',
             });

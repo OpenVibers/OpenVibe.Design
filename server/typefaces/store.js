@@ -17,6 +17,7 @@ function typefaceRow(row) {
         name: String(row.name),
         prompt: String(row.prompt || ''),
         baseFamily: row.base_family ? String(row.base_family) : null,
+        baseSource: row.base_source && typeof row.base_source === 'object' ? row.base_source : null,
         styleNotes: row.style_notes ? String(row.style_notes) : null,
         glyphs: Array.isArray(row.glyphs) ? row.glyphs : [],
         metrics: row.metrics && typeof row.metrics === 'object' ? row.metrics : {},
@@ -71,14 +72,19 @@ function createStore({ db, log = console, now = () => new Date() } = {}) {
         return rows.map(vectorRow);
     }
 
-    async function saveTypeface({ id, owner, name, prompt, baseFamily = null, styleNotes = null, glyphs = [], metrics = {}, provider = null, model = null, license = 'OFL-1.1', state = 'drawing', note = null }) {
+    /**
+     * Save a typeface. `baseSource` is the catalog entry of the open face it was drawn from, recorded on the first save
+     * and never changed by a redraw: it is where the face came from, not where its base is now.
+     */
+    async function saveTypeface({ id, owner, name, prompt, baseFamily = null, baseSource = null, styleNotes = null, glyphs = [], metrics = {}, provider = null, model = null, license = 'OFL-1.1', state = 'drawing', note = null }) {
         await db.exec(
-            'INSERT INTO ai_typefaces (id, owner, name, prompt, base_family, style_notes, glyphs, metrics, provider, model, license, state, note) ' +
-            'VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13) ' +
+            'INSERT INTO ai_typefaces (id, owner, name, prompt, base_family, style_notes, glyphs, metrics, provider, model, license, state, note, base_source) ' +
+            'VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13,$14::jsonb) ' +
             'ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, style_notes = EXCLUDED.style_notes, glyphs = EXCLUDED.glyphs, ' +
             'metrics = EXCLUDED.metrics, provider = EXCLUDED.provider, model = EXCLUDED.model, license = EXCLUDED.license, ' +
             'state = EXCLUDED.state, note = EXCLUDED.note, updated_at = now()',
-            [String(id), String(owner), String(name), String(prompt || ''), baseFamily, styleNotes, JSON.stringify(glyphs), JSON.stringify(metrics), provider, model, String(license || 'OFL-1.1'), String(state || 'drawing'), note],
+            [String(id), String(owner), String(name), String(prompt || ''), baseFamily, styleNotes, JSON.stringify(glyphs), JSON.stringify(metrics), provider, model, String(license || 'OFL-1.1'), String(state || 'drawing'), note,
+                baseSource && typeof baseSource === 'object' ? JSON.stringify(baseSource) : null],
         );
         return await typeface(id, owner);
     }
