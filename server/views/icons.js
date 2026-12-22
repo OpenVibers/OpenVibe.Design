@@ -16,6 +16,7 @@ const glyphs = require('openvibe-shared/glyphs');
 const { layout, esc } = require('../render/layout');
 const usage = require('../glyphs/fa-usage.json');
 const ex = require('../glyphs/export');
+const parity = require('../glyphs/parity');
 
 const BRANDS = new Set(['youtube', 'twitch', 'github', 'discord', 'twitter', 'x-twitter', 'facebook', 'instagram', 'tiktok', 'reddit', 'google', 'apple', 'android', 'windows', 'linux', 'steam', 'spotify', 'kickstarter', 'patreon', 'paypal', 'stripe', 'bitcoin', 'ethereum', 'telegram', 'whatsapp', 'slack', 'linkedin', 'mastodon', 'bluesky', 'vimeo', 'soundcloud', 'itch-io', 'npm', 'node-js', 'docker', 'cloudflare', 'chrome', 'firefox', 'safari', 'edge', 'opera', 'gitlab', 'bitbucket', 'figma', 'openai', 'markdown', 'kick', 'rumble', 'trello']);
 
@@ -136,6 +137,7 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
   <div class="ic-sec-head"><h2 id="ic-get">Get them all</h2><p>Free, MIT. The fonts carry every glyph at its own character (U+E001 up, never reused), so a document made with them keeps working. Each glyph&rsquo;s page makes a PNG at any size and colour.</p></div>
   <p class="ic-more"><a href="/icons/kit"><b>Make a kit</b></a>: a font with only the icons your site uses, from a few hundred bytes.</p>
   <ul class="ic-packs">${packs.map(([f, label, about]) => `<li><a href="/icons/pack/${esc(f)}" download><b>${esc(label)}</b><small>${esc(about)}</small><code>${esc(f)}</code></a></li>`).join('')}</ul>
+  ${stylesHtml(parity.report())}
 </section>`;
 
     const use = `<section class="ic-sec" id="use" aria-labelledby="ic-use">
@@ -165,6 +167,24 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
         path: '/icons', active: '/icons', styles: ['css/icons.css'], scripts: ['js/icons.js'],
         body: `<article class="ic">${hero}${suggestSec}${browse}${get}${leftHtml}${drawSec}${use}</article>`,
     });
+}
+
+/**
+ * Every style as a font (plan 147): one row a style with its three files, and what the parity check read from them:
+ * how many of the glyphs each style's fonts carry at their own code points, or which file falls short.
+ */
+function stylesHtml(check) {
+    const head = check.ok
+        ? `Every style carries all ${check.glyphs} glyphs at the same code points, checked in each file.`
+        : 'Some files do not match the set yet: the files named below miss a glyph or carry a stray code point.';
+    const rows = ex.FONT_STYLES.map((st) => {
+        const files = ex.fontsOf(st);
+        const read = check.fonts.filter((f) => f.style === st);
+        const short = read.filter((f) => !f.ok);
+        const note = !read.length ? 'not checked' : short.length ? `${short.map((f) => f.file).join(', ')}: ${short[0].error || `${short[0].missing.length + short[0].extra.length} off`}` : `${check.glyphs} of ${check.glyphs}`;
+        return `<li><b>${esc(st[0].toUpperCase() + st.slice(1))}</b><span class="ic-style-files">${Object.entries(files).map(([x, f]) => `<a href="/icons/pack/${esc(f)}" download>${esc(x.toUpperCase())}</a>`).join('')}</span><small${short.length ? ' class="is-off"' : ''}>${esc(note)}</small></li>`;
+    }).join('');
+    return `<h3 id="ic-styles">Every style as a font</h3><p class="ic-more">${esc(head)} <a href="/api/v1/glyphs/parity">The check as data</a>.</p><ul class="ic-styles">${rows}</ul>`;
 }
 
 /** The registry as data (GET /api/v1/glyphs). */
