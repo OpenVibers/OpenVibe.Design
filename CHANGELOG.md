@@ -10,6 +10,11 @@
   `/icons/<name>/favicon.zip` and the maker's page): a name that is not one of the four is refused with a plain
   message. A file with no rounding given is byte for byte the file it was. The maker's page has a "Corners" control
   beside the ground, and the preview follows it.
+- **Generated Stage art has an owner gate, off by default** (plan 368): `design.stage_art` holds the switch (a fresh
+  sign-in to change), the one approved image model and a daily budget in nano-USD. Each missing piece keeps it off,
+  and `GET /api/v1/stage-art` says why in one line, with no model or money in it. The budget is enforced: a picture
+  with no price, one over the cap, or one that would take the day past it is refused (`server/stage-art.js`,
+  migration 0031). Nothing calls a model yet.
 - The controls rule: Stop is one plain little button a person may add, not a red-ringed disc that is always there.
 
 What changed in OpenVibe.Design, newest first. Each site also publishes its patch notes at /updates.
