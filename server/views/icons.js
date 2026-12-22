@@ -171,26 +171,35 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
 
 /**
  * Every style as a font (plan 147): one row a style with its three files, and what the parity check read from them:
- * how many of the glyphs the style's files carry at their code points (the least any of its files carries, never the
- * size of the set), or which file falls short. When glyph-codepoints.json itself is short, it is named, not the fonts.
+ * how many of the glyphs the style's files draw at their code points (the least any of its files draws, never the size
+ * of the set), which file falls short, or, when a file maps a glyph to an empty outline, that the style is incomplete and
+ * which glyphs show nothing. When glyph-codepoints.json itself is short, it is named, not the fonts.
  */
 function stylesHtml(check) {
     const cp = check.codepoints;
-    const cpNote = cp.ok ? '' : `glyph-codepoints.json ${[cp.missing.length ? `gives no code point to ${cp.missing.length} glyph${cp.missing.length === 1 ? '' : 's'} (${cp.missing.slice(0, 5).join(', ')}${cp.missing.length > 5 ? ', …' : ''})` : '', cp.unique ? '' : 'gives two glyphs the same code point'].filter(Boolean).join(' and ')}.`;
-    const filesShort = check.fonts.some((f) => !f.ok);
+    const title = (st) => st[0].toUpperCase() + st.slice(1);
+    const list = (names) => `${names.slice(0, 5).join(', ')}${names.length > 5 ? ', …' : ''}`;
+    const cpNote = cp.ok ? '' : `glyph-codepoints.json ${[cp.missing.length ? `gives no code point to ${cp.missing.length} glyph${cp.missing.length === 1 ? '' : 's'} (${list(cp.missing)})` : '', cp.unique ? '' : 'gives two glyphs the same code point'].filter(Boolean).join(' and ')}.`;
+    const broken = (f) => Boolean(f.error || f.missing.length || f.extra.length);
+    const incomplete = (check.styles || []).filter((s) => s.blank.length);
     const head = check.ok
-        ? `Every style carries all ${check.glyphs} glyphs at the same code points, read from the character maps of each WOFF2, TTF and OTF.`
-        : [cpNote, filesShort ? 'The files named below miss a glyph, carry a stray code point or could not be read.' : '', !check.fonts.length ? 'No font file was read.' : ''].filter(Boolean).join(' ');
+        ? `Every style draws all ${check.glyphs} glyphs at the same code points, read from the character maps and outlines of each WOFF2, TTF and OTF.`
+        : [cpNote,
+            check.fonts.some(broken) ? 'The files named below miss a glyph, carry a stray code point or could not be read.' : '',
+            incomplete.length ? `Incomplete: ${incomplete.map((s) => `${title(s.style)} draws ${s.drawn} of ${check.glyphs}, and ${s.blank.length} of its characters map to an empty outline and show nothing`).join('; ')}.` : '',
+            !check.fonts.length ? 'No font file was read.' : ''].filter(Boolean).join(' ');
     const rows = ex.FONT_STYLES.map((st) => {
         const files = ex.fontsOf(st);
         const read = check.fonts.filter((f) => f.style === st);
-        const short = read.filter((f) => !f.ok);
-        const least = read.length ? Math.min(...read.map((f) => f.mapped)) : 0;
-        const off = !read.length || short.length || least < check.glyphs;
+        const short = read.filter(broken);
+        const least = read.length ? Math.min(...read.map((f) => f.drawn)) : 0;
+        const blank = [...new Set(read.flatMap((f) => f.blank))];
+        const off = !read.length || short.length || blank.length || least < check.glyphs;
         const note = !read.length ? 'not checked'
-            : short.length ? short.map((f) => `${f.file}: ${f.error || [f.missing.length ? `${f.missing.length} missing` : '', f.extra.length ? `${f.extra.length} stray` : ''].filter(Boolean).join(', ')}`).join('; ')
-                : `${least} of ${check.glyphs}`;
-        return `<li><b>${esc(st[0].toUpperCase() + st.slice(1))}</b><span class="ic-style-files">${Object.entries(files).map(([x, f]) => `<a href="/icons/pack/${esc(f)}" download>${esc(x.toUpperCase())}</a>`).join('')}</span><small${off ? ' class="is-off"' : ''}>${esc(note)}</small></li>`;
+            : short.length ? short.map((f) => `${f.file}: ${f.error || [f.missing.length ? `${f.missing.length} missing` : '', f.extra.length ? `${f.extra.length} stray` : '', f.blank.length ? `${f.blank.length} blank` : ''].filter(Boolean).join(', ')}`).join('; ')
+                : blank.length ? `incomplete: ${least} of ${check.glyphs} drawn, ${blank.length} blank (${list(blank)})`
+                    : `${least} of ${check.glyphs}`;
+        return `<li><b>${esc(title(st))}</b><span class="ic-style-files">${Object.entries(files).map(([x, f]) => `<a href="/icons/pack/${esc(f)}" download>${esc(x.toUpperCase())}</a>`).join('')}</span><small${off ? ' class="is-off"' : ''}>${esc(note)}</small></li>`;
     }).join('');
     return `<h3 id="ic-styles">Every style as a font</h3><p class="ic-more">${esc(head)} <a href="/api/v1/glyphs/parity">The check as data</a>.</p><ul class="ic-styles">${rows}</ul>`;
 }

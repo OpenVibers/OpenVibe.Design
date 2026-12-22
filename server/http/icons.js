@@ -24,7 +24,7 @@
  *                                       guest caps (L50 step 5), behind Cloudflare Turnstile when it is configured
  *   POST /icons/drafts/:id/review       an admin approves or rejects one (same-origin form)
  *   GET  /api/v1/glyphs                 the registry as data; ?names=a,b,fa-c (up to 120) for just those, with solids
- *   GET  /api/v1/glyphs/parity          every font file (WOFF2, TTF, OTF) checked against each glyph's code point, from its bytes
+ *   GET  /api/v1/glyphs/parity          every font file (WOFF2, TTF, OTF) checked against each glyph's code point and outline, from its bytes
  *   GET  /api/v1/glyphs/drafts          approved drafts, for openvibe-shared to take in (an admin may ask for others)
  */
 const express = require('express');
@@ -380,7 +380,8 @@ function createIconRoutes(ctx) {
         res.json({ count: out.length, glyphs: out });
     });
     // Code-point parity (plan 147): every WOFF2, TTF and OTF this site serves, each Unicode map read from its bytes and
-    // held to the glyph set and glyph-codepoints.json; a font that misses a glyph or maps a stray code point is named. The
+    // held to the glyph set and glyph-codepoints.json, each mapped glyph's outline read; a font that misses a glyph, maps one to
+    // an empty outline or maps a stray code point is named, and a style with blanks is marked incomplete. The
     // files change only with a release, so a day's cache.
     r.get('/api/v1/glyphs/parity', (req, res) => {
         res.set('Cache-Control', 'public, max-age=86400').set(OPEN).json(require('../glyphs/parity').report());
