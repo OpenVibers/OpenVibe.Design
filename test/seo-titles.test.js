@@ -49,6 +49,15 @@ const ldOf = (html) => [...html.matchAll(/<script type="application\/ld\+json">(
             }
         });
 
+        await check('the gallery keeps its own name on the page: only the search title changed', async () => {
+            // Every way in (the /create door, a listing's back link, the publish notice) calls it "Elements and packs".
+            const r = await t.get('/gallery');
+            assert.strictEqual(r.status, 200);
+            assert.ok(titleOf(r.text).includes('Free UI Elements'), titleOf(r.text));
+            const h1 = ((r.text.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1] || '').replace(/<[^>]+>/g, '').trim();
+            assert.strictEqual(h1, 'Elements and packs');
+        });
+
         await check('pages that had no description now name what they are', async () => {
             const dev = await t.get('/developers');
             assert.strictEqual(dev.status, 200);

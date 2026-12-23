@@ -2,7 +2,25 @@
     'use strict';
     const root = document.querySelector('.cr');
     if (!root) return;
-    root.querySelectorAll('form[action="#"]').forEach((form) => form.addEventListener('submit', (event) => event.preventDefault()));
+    // Shared can upgrade/replace a demo form after this script starts. Keep every '#' demo form local.
+    root.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (form.closest('.cr-demo--comment-thread') || form.matches('form[action="#"]')) event.preventDefault();
+    }, true);
+    // The server renders the demo's forms inert: with no script they cannot post. The handler above is now on.
+    root.querySelectorAll('.cr-demo--comment-thread form[inert]').forEach((form) => form.removeAttribute('inert'));
+
+    // Mount the existing composer under the selected post. ov-thread.js supplies the quoted text and its format.
+    const forum = root.querySelector('.cr-demo--comment-thread [data-ovc-thread]');
+    const slot = forum?.querySelector('[data-ovc-composer-slot]');
+    if (slot) forum.addEventListener('click', (event) => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const actions = event.target.closest('[data-ovc-reply]')?.closest('.ovc-actions');
+        if (!actions) return;
+        event.preventDefault();
+        actions.after(slot);
+        slot.querySelector('textarea')?.focus();
+    });
     const cancel = document.querySelector('#cr-upload-cancel');
     if (cancel) cancel.addEventListener('click', () => {
         const progress = document.querySelector('.cr-upload progress');
