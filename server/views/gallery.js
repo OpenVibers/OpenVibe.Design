@@ -117,7 +117,7 @@ function galleryPage({ listings = [], count = 0, counts = null, q = '', kind = '
         ? kit.empty({ icon: 'search', title: `Nothing matches “${q}”`, text: 'Try another word, or make the control you were looking for.', action: { href: '/create', label: 'Make one' } })
         : kit.empty({ icon: 'spark', title: 'Nothing here yet', text: 'Make a control with AI and publish it from its preview.', action: { href: '/create', label: 'Make one' } });
     const body = `<section class="el-page el-gallery">
-${kit.head({ title: 'Free UI Elements & Stream Widgets', sub: 'Free controls, buttons and stream widgets made with AI. Try one, install it, remix it.', actions: [kit.button({ href: '/create', label: 'Make one', icon: 'spark' })] })}
+${kit.head({ title: 'Elements and packs', sub: 'Free controls, buttons and stream widgets made with AI. Try one, install it, remix it.', actions: [kit.button({ href: '/create', label: 'Make one', icon: 'spark' })] })}
 ${notice ? kit.notice({ kind: 'ok', text: notice }) : ''}
 ${kit.find({ action: '/gallery', value: q, placeholder: 'Search elements and packs', hidden: { ...(kind ? { kind } : {}), ...(sort !== 'new' ? { sort } : {}) } })}
 ${filters({ q, kind, sort, counts: n })}
