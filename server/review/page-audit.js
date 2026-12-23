@@ -38,7 +38,10 @@ function stripped(html) {
         text = out + text.slice(last);
         passes.unshift(cuts);
     }
-    const at = (i) => passes.reduce((p, cuts) => { let d = 0; for (const [o, delta] of cuts) { if (o > p) break; d = delta; } return p + d; }, i);
+    // Each pass's cuts are in order: the last one at or before p says how far p moved (a binary search, so a page of many
+    // cuts and many tags is not cuts × tags).
+    const shift = (cuts, p) => { let lo = 0; let hi = cuts.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (cuts[mid][0] <= p) lo = mid + 1; else hi = mid; } return lo ? cuts[lo - 1][1] : 0; };
+    const at = (i) => passes.reduce((p, cuts) => p + shift(cuts, p), i);
     return { text, at };
 }
 const textOf = (fragment) => String(fragment || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();

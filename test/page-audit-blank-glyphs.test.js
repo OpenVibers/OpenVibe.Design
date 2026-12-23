@@ -204,4 +204,41 @@ assert.deepEqual(/\n(\.fa,[^{]*)\{display:inline-block;font-family:'OV Glyphs'/.
 const glyphsMod = require('openvibe-shared/glyphs');
 assert.deepEqual([...faCss.matchAll(/\n\.fa-([a-z0-9-]+)::before/g)].map((m) => m[1]).filter((n) => !glyphsMod.fromFa(n)), [], 'every name ov-glyphs-fa.css draws has a glyph twin');
 
+// The review of d8d9b30f: anyone can have the audit read a page of theirs (the MCP tool needs no sign-in), up to the
+// guarded reader's cap, and it runs on the event loop. A page nested deep threw RangeError (the tool answered 500, the
+// watch kept ok: false), and pages under the cap held the loop for minutes: every open element walked for each tag,
+// each icon's question asked again for every icon around it, each tag's offset mapped through every cut comment.
+// Now the tree nests no deeper than Blink's 512 (deeper ones go in beside each other), each answer is worked out once
+// and an offset is found by binary search. The budget is ten times what these take here; the old code took 12 s to
+// 4 minutes, or threw.
+{
+    const { MAX_BYTES } = require('../server/create/egress');
+    const fill = (unit, tail = '') => unit.repeat(Math.floor((MAX_BYTES - tail.length - 200) / unit.length)) + tail;
+    const BUDGET_MS = 4000;
+    const timed = (name, html) => {
+        const t = process.hrtime.bigint();
+        const a = auditHtml(html);
+        const ms = Number(process.hrtime.bigint() - t) / 1e6;
+        assert.ok(ms < BUDGET_MS, `${name}: ${Math.round(ms)} ms`);
+        return a.findings.find((f) => f.id === 'blank-glyphs') || null;
+    };
+    // Past the depth limit an icon is still read, and still blank.
+    assert.equal(timed('nested spans', fill('<span>', '<i data-ov-icon="nope"></i>')).count, 1);
+    assert.equal(timed('nested divs', fill('<div>', '<i data-ov-icon="nope"></i>')).count, 1);
+    assert.equal(timed('nested paragraphs and divs', fill('<p><div>', '<i data-ov-icon="nope"></i>')).count, 1);
+    // Icons inside icons: every one is counted, none twice.
+    const icons = fill('<span class="fa-nope">');
+    assert.equal(timed('nested icons', icons).count, icons.length / '<span class="fa-nope">'.length);
+    // Headings and table parts at the depth limit, and many comments before many tags.
+    assert.equal(timed('terms and headings', fill('<dt><h1>')), null);
+    assert.equal(timed('stray cells', fill('</td><g><tr>')), null);
+    assert.equal(timed('comments then links', '<!---->'.repeat(21000) + '<link>'.repeat(60000)), null);
+    // Past the limit, as in Chrome, an element holds nothing: what it would hold goes in beside it. So text there is no
+    // icon's fallback, an end tag closes the element it names there, and a drawn icon there is still drawn.
+    const deep = '<div>'.repeat(600);
+    assert.equal(blankOf(page(SHARED, `${deep}<span data-ov-icon="nope">Plans</span>`)).count, 1);
+    assert.equal(blankOf(page(SHARED, `${deep}<div><span data-ov-icon="nope"></span></div>Plans<i data-ov-icon="gear"></i>`)).count, 1);
+    assert.equal(blankOf(page(SHARED, `${deep}<i data-ov-icon="gear"></i><span data-ov-brand="github"></span>`)), null);
+}
+
 console.log('page audit: blank glyphs ok');

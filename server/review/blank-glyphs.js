@@ -10,6 +10,7 @@
  * of a repeated attribute wins, a bare attribute is "", entities are decoded. The tree is the one the browser builds:
  * the next <li>, <p>, <dd>/<dt>, <button> or cell closes an open one, an end tag with a block between is ignored, an
  * open <i> (or <b>, <a> …) goes on as a copy into what follows, SVG closes its self-closing tags.
+ * Past Blink's depth limit (512) an element holds nothing: what it would hold goes in beside it.
  *
  * What draws an icon is only what the page actually runs on a screen:
  *   - Shared's ov-glyphs.js, from a <script src> that executes, or navbar.js once the page starts it
@@ -60,7 +61,10 @@ const JS_TYPES = /^(|module|(text|application)\/(x-)?(java|ecma)script|text\/(ja
 // <dt>, <option>, <button> or table cell closed by the next one, an end tag that a block in between makes the browser
 // ignore, Font Awesome's <i> and the other formatting elements carried on into what follows, SVG and MathML with their
 // self-closing tags, and what a table holds outside its cells put before it.
-const set = (s) => new Set(s.split(' '));
+// Made once per list (every name passed in is one of the fixed lists here): the scope checks ask for one on every
+// element they pass.
+const SETS = new Map();
+const set = (s) => { let v = SETS.get(s); if (!v) { v = new Set(s.split(' ')); SETS.set(s, v); } return v; };
 const SPECIAL = set('address applet area article aside base basefont bgsound blockquote body br button caption center col colgroup dd details dir div dl dt embed fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html iframe img input keygen li link listing main marquee menu meta nav noembed noframes noscript object ol p param plaintext pre script search section select source style summary table tbody td template textarea tfoot th thead title tr track ul wbr xmp');
 const SPECIAL_SVG = set('foreignobject desc title');
 const SPECIAL_MATH = set('mi mo mn ms mtext annotation-xml');
@@ -83,6 +87,9 @@ const htmlPoint = (n) => (n.ns === 'svg' && SPECIAL_SVG.has(n.name))
     || (n.ns === 'math' && n.name === 'annotation-xml' && /^(text\/html|application\/xhtml\+xml)$/i.test(String(n.attrs.get('encoding') || '').trim()));
 const mathText = (n) => n.ns === 'math' && SPECIAL_MATH.has(n.name) && n.name !== 'annotation-xml';
 const is = (n, names) => n.ns === 'html' && names.has(n.name);
+// Blink's limit on how deep the parser nests elements (kMaximumHTMLParserDOMTreeDepth): deeper ones go in beside each
+// other. It also bounds the work: every scope check walks the open elements, and the walks of the tree recurse.
+const MAX_DEPTH = 512;
 
 /** A start tag at s[i] (s[i] is '<', s[i+1] a letter): { name, attrs (first wins), end, selfClosing }. */
 function startTag(s, i) {
@@ -130,16 +137,26 @@ function parse(html) {
     const afe = [];   // the list of active formatting elements: { node, tok } or { marker: true }
     const top = () => stack[stack.length - 1];
     const seen = { html: false, head: false, body: false };
+    // Elements opened past MAX_DEPTH: in the tree, under the deepest open one, but not open themselves. Their end tags
+    // close them here (by name, the latest first), not an element of the same name further out.
+    const flat = [];
+    const flatCount = new Map();
 
-    const pop = () => { const n = stack.pop(); if (n.marker) { const k = afe.indexOf(n.marker); if (k >= 0) afe.length = k; } return n; };
+    // How many open elements of each HTML name: a scope check for a name none is open of answers at once, not after
+    // walking every open element (a <p> or heading at the depth limit would walk 512 of them).
+    const openN = new Map();
+    const opened = (n, d) => { if (n.ns === 'html') openN.set(n.name, (openN.get(n.name) || 0) + d); };
+    const pop = () => { const n = stack.pop(); opened(n, -1); if (n.marker) { const k = afe.indexOf(n.marker); if (k >= 0) afe.length = k; } return n; };
     const popTo = (node) => { while (stack.length > 1 && pop() !== node) { /* popping */ } };
     const popWhile = (keep) => { while (stack.length > 1 && !keep(top())) pop(); };
     const boundary = (n, extra) => n === root || (n.ns === 'html' ? SCOPE.has(n.name) || (extra && extra.has(n.name)) : isSpecial(n));
     const inScope = (names, extra) => {
+        if (![...names].some((x) => openN.get(x) > 0)) return null;
         for (let d = stack.length - 1; d > 0; d--) { const n = stack[d]; if (is(n, names)) return n; if (boundary(n, extra)) return null; }
         return null;
     };
     const inTableScope = (names) => {
+        if (![...names].some((x) => openN.get(x) > 0)) return null;
         for (let d = stack.length - 1; d > 0; d--) { const n = stack[d]; if (is(n, names)) return n; if (n.ns === 'html' && (n.name === 'table' || n.name === 'template' || n.name === 'html')) return null; }
         return null;
     };
@@ -166,11 +183,18 @@ function parse(html) {
         const node = make(tok, ns);
         const cur = top();
         if (foster && is(cur, TABLEISH)) fosterAppend(node); else append(cur, node);
-        if (push) stack.push(node);
+        if (push && stack.length > MAX_DEPTH) { node.flat = true; flat.push(node.name); flatCount.set(node.name, (flatCount.get(node.name) || 0) + 1); } else if (push) { stack.push(node); opened(node, 1); }
         return node;
     }
-    const addMarker = (node) => { node.marker = { marker: true }; afe.push(node.marker); };
+    const closeFlat = (name) => {
+        if (!flatCount.get(name)) return false;
+        const k = flat.lastIndexOf(name);
+        for (const n of flat.splice(k)) flatCount.set(n, flatCount.get(n) - 1);
+        return true;
+    };
+    const addMarker = (node) => { if (!node.flat) { node.marker = { marker: true }; afe.push(node.marker); } return node; };
     function pushFormatting(node, tok) {
+        if (node.flat) return;
         // No more than three of the same element with the same attributes after the last marker.
         const same = [];
         for (let k = afe.length - 1; k >= 0 && !afe[k].marker; k--) {
@@ -182,7 +206,7 @@ function parse(html) {
     }
     // An open formatting element that was closed by a block goes on into what follows, as a copy of itself.
     function reconstruct() {
-        if (!afe.length) return;
+        if (!afe.length || stack.length > MAX_DEPTH) return;
         let k = afe.length - 1;
         if (afe[k].marker || stack.includes(afe[k].node)) return;
         while (k > 0 && !afe[k - 1].marker && !stack.includes(afe[k - 1].node)) k--;
@@ -214,10 +238,10 @@ function parse(html) {
                 if (node === fe) break;
                 let ai = afe.findIndex((e) => e.node === node);
                 if (inner > 3 && ai >= 0) { afe.splice(ai, 1); if (ai < bookmark) bookmark--; ai = -1; }
-                if (ai < 0) { stack.splice(ni, 1); continue; }
+                if (ai < 0) { stack.splice(ni, 1); opened(node, -1); continue; }
                 const copy = make(afe[ai].tok, 'html');
                 afe[ai].node = copy;
-                stack[ni] = copy;
+                stack[ni] = copy; opened(node, -1); opened(copy, 1);
                 if (last === fb) bookmark = ai + 1;
                 detach(last);
                 append(copy, last);
@@ -235,8 +259,8 @@ function parse(html) {
             afe.splice(fk, 1);
             if (fk < bookmark) bookmark--;
             afe.splice(bookmark, 0, { node: copy, tok });
-            stack.splice(stack.indexOf(fe), 1);
-            stack.splice(stack.indexOf(fb) + 1, 0, copy);
+            stack.splice(stack.indexOf(fe), 1); opened(fe, -1);
+            stack.splice(stack.indexOf(fb) + 1, 0, copy); opened(copy, 1);
         }
     }
     // Any other end tag: it closes the nearest element of its name, unless a block lies between (then it is ignored).
@@ -312,7 +336,7 @@ function parse(html) {
         if (name === 'body') { if (!seen.body) { seen.body = true; insert(tok); } continue; }
         if (name === 'svg' || name === 'math') { reconstruct(); insert(tok, { ns: name, push: !t.selfClosing }); continue; }
         if (TABLE_PARTS.has(name)) {
-            const ctx = (() => { for (let d = stack.length - 1; d > 0; d--) { const n = stack[d]; if (is(n, set('td th caption table'))) return n; if (is(n, set('template'))) return null; } return null; })();
+            const ctx = !['td', 'th', 'caption', 'table'].some((x) => openN.get(x) > 0) ? null : (() => { for (let d = stack.length - 1; d > 0; d--) { const n = stack[d]; if (is(n, set('td th caption table'))) return n; if (is(n, set('template'))) return null; } return null; })();
             if (!ctx) continue;   // outside a table the browser drops it
             if (ctx.name !== 'table') { implied(); popTo(ctx); }
             if (name === 'td' || name === 'th') { popWhile((n) => is(n, set('tr tbody tfoot thead table template'))); addMarker(insert(tok, { foster: false })); continue; }
@@ -351,7 +375,7 @@ function parse(html) {
                 const old = afe[k].node;
                 adopt('a');
                 const ak = afe.findIndex((e) => e.node === old); if (ak >= 0) afe.splice(ak, 1);
-                const sk = stack.indexOf(old); if (sk > 0) stack.splice(sk, 1);
+                const sk = stack.indexOf(old); if (sk > 0) { stack.splice(sk, 1); opened(old, -1); }
             }
         }
         if (name === 'nobr') { reconstruct(); if (inScope(set('nobr'))) adopt('nobr'); }
@@ -380,6 +404,7 @@ function parse(html) {
     }
 
     function endTag(name) {
+        if (closeFlat(name)) return;
         if (top().ns !== 'html') {
             for (let d = stack.length - 1; d > 0; d--) {
                 if (stack[d].name === name) { popTo(stack[d]); return; }
@@ -532,14 +557,19 @@ function sized(n) {
 // Element.textContent: every descendant's text, a template's content aside.
 const textContent = (n) => n.text + n.children.filter((c) => c.name !== 'template').map(textContent).join('');
 
+// Each answer about an element is worked out once: an icon's question reaches into everything inside it, and icons
+// nest, so asking again for each icon around it would be the depth times the page.
+const once = (fn) => { const seen = new Map(); return (n) => { if (!seen.has(n)) seen.set(n, fn(n)); return seen.get(n); }; };
+
 function blankGlyphs(html) {
     const tree = parse(html);
     const r = renderersOf(tree);
-    const hasText = (n) => textContent(n).trim() !== '';
-    const faNames = (n) => classesOf(n).filter((c) => c.startsWith('fa-') && !MOD.test(c)).map((c) => c.slice(3));
+    // Element.textContent has text: its own, or a descendant's (a template's content aside).
+    const hasText = once((n) => /[^\s]/.test(n.text) || n.children.some((c) => c.name !== 'template' && hasText(c)));
+    const faNames = once((n) => classesOf(n).filter((c) => c.startsWith('fa-') && !MOD.test(c)).map((c) => c.slice(3)));
 
     // What ov-glyphs.js draws in this element (its draw()), or null.
-    function shim(n) {
+    const shim = once((n) => {
         if (!r.glyphs) return null;
         if (n.attrs.has('data-ov-icon')) { const g = n.attrs.get('data-ov-icon').trim(); return g === 'busy' || glyphs.path(g) ? g : null; }
         if (n.attrs.has('data-ov-brand')) {
@@ -557,7 +587,7 @@ function blankGlyphs(html) {
         const fa = faNames(n)[0];
         const g = fa && glyphs.fromFa(fa);
         return g && !hasText(n) ? g : null;
-    }
+    });
     // A font a stylesheet puts in front of it.
     const font = (n) => {
         const names = faNames(n);
@@ -566,9 +596,9 @@ function blankGlyphs(html) {
         return r.faCss && classesOf(n).some((c) => FA_CSS_BASE.includes(c)) && names.some((x) => glyphs.fromFa(x));
     };
     const isIcon = (n) => n.attrs.has('data-ov-icon') || n.attrs.has('data-ov-brand') || faNames(n).length > 0;
-    const draws = (n) => isIcon(n) && (shim(n) !== null || font(n));
+    const draws = once((n) => isIcon(n) && (shim(n) !== null || font(n)));
     // What an element paints by itself: an <svg> with something drawn in it, a picture with a source, a field.
-    function paints(n) {
+    const paints = once((n) => {
         if (n.ns === 'svg') {
             if (hidden(n) || SVG_UNPAINTED.has(n.name)) return false;
             if (n.name === 'path') return filled(n, 'd');
@@ -589,11 +619,11 @@ function blankGlyphs(html) {
         case 'canvas': case 'video': case 'iframe': case 'textarea': case 'select': case 'meter': case 'progress': return true;
         default: return false;
         }
-    }
+    });
     // Something of its own a person sees: visible text, a picture that paints, or an icon inside it that draws.
-    const shows = (n) => n.shownText.trim() !== '' || n.children.some((c) => (c.ns === 'html' ? c.name !== 'template' && !hidden(c) && (paints(c) || draws(c) || shows(c)) : paints(c)));
+    const shows = once((n) => n.shownText.trim() !== '' || n.children.some((c) => (c.ns === 'html' ? c.name !== 'template' && !hidden(c) && (paints(c) || draws(c) || shows(c)) : paints(c))));
     // ov-glyphs.js replaces what an element it draws holds: an icon inside one is gone, not blank.
-    const insideDrawn = (n) => { for (let p = n.parent; p; p = p.parent) if (isIcon(p) && shim(p) !== null) return true; return false; };
+    const insideDrawn = once((n) => !!n.parent && ((isIcon(n.parent) && shim(n.parent) !== null) || insideDrawn(n.parent)));
 
     function why(n) {
         const fallback = hasText(n) ? 'its text is hidden' : null;
