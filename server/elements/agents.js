@@ -11,7 +11,9 @@
  * Actor does not answer, the last good list stays, or the Agents tab says it could not be read, and the rest of the
  * gallery is unchanged.
  */
-const ID = /^bp_[a-z0-9_]{1,80}$/;
+// Actor's own blueprint id (server/agents/blueprints.js): a stock slug (bp_budget_coach) or a maker's bp_ + ULID, whose
+// Crockford letters are upper case (bp_01KD2X7M…). Every character stays the same through encodeURIComponent and esc.
+const ID = /^bp_[A-Za-z0-9_-]{3,40}$/;
 const GLYPH = /^[a-z0-9-]{1,40}$/;
 const KEEP_MS = 60_000;
 const RETRY_MS = 15_000;
@@ -19,6 +21,39 @@ const MAX_CARDS = 200;
 
 const words = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const count = (v) => (Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+const msOf = (v) => { const t = v ? new Date(v).getTime() : NaN; return Number.isFinite(t) ? t : 0; };
+
+/**
+ * One order for Design's listings and Actor's agents together, the same as the gallery's SQL (server/elements/gallery.js
+ * list): Newest by when it was published, Most installed by installs, Best rated by the average then the number of
+ * ratings (none counts as 0, as an unrated listing does). Agents carry no rating on Actor, so they rank as unrated.
+ */
+const whenOf = (x) => (x.kind === 'agent' ? x.at : msOf(x.created_at));
+const ratingOf = (x) => (x.kind !== 'agent' && x.rating && x.rating.count > 0 ? [Number(x.rating.average) || 0, Number(x.rating.count) || 0] : [0, 0]);
+function byOrder(sort) {
+    if (sort === 'installs') return (a, b) => count(b.installs) - count(a.installs) || whenOf(b) - whenOf(a);
+    if (sort === 'rating') {
+        return (a, b) => { const [ra, na] = ratingOf(a); const [rb, nb] = ratingOf(b); return rb - ra || nb - na || whenOf(b) - whenOf(a); };
+    }
+    return (a, b) => whenOf(b) - whenOf(a);
+}
+/** The agents in that order (a stable sort: equal ones keep Actor's order). */
+const ordered = (items, sort) => items.slice().sort(byOrder(sort));
+/**
+ * Design's listings (already in the SQL's order, which is kept exactly) and the agents (in that order) as one list: an
+ * agent goes before a listing only when it ranks strictly higher, so ties keep Design's own first.
+ */
+function merged(local, agents, sort) {
+    const cmp = byOrder(sort);
+    const out = [];
+    let i = 0;
+    let j = 0;
+    while (i < local.length || j < agents.length) {
+        if (j < agents.length && (i >= local.length || cmp(agents[j], local[i]) < 0)) out.push(agents[j++]);
+        else out.push(local[i++]);
+    }
+    return out;
+}
 
 /** One of Actor's cards as the gallery draws it, or null. Never the author's account id: only "OpenVibe" or nothing. */
 function cardOf(c) {
@@ -32,6 +67,7 @@ function cardOf(c) {
         kind: 'agent', id, version, name, summary: words(c.summary, 300), who: words(c.who, 200), glyph,
         official: c.official === true, tags: (Array.isArray(c.tags) ? c.tags : []).map((t) => words(t, 30)).filter(Boolean).slice(0, 8),
         installs: count(c.installs), remixes: count(c.remixes), remix: typeof c.forked_from === 'string' && c.forked_from !== '',
+        at: msOf(c.updated_at), // when its latest version was published on Actor; 0 when Actor does not say
     };
 }
 
@@ -42,6 +78,7 @@ function createAgentGallery({ config, fetchImpl = globalThis.fetch, log = consol
     const site = String(actor.publicUrl || 'https://openvibe.actor').replace(/\/+$/, '');
     let kept = null;        // { at, cards }
     let failedAt = -Infinity;
+    let reading = null;     // the one read in flight: requests that come while it runs wait on it, not on Actor again
 
     async function read() {
         const r = await fetchImpl(`${base}/api/v1/gallery`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(actor.timeoutMs || 3000) });
@@ -49,15 +86,11 @@ function createAgentGallery({ config, fetchImpl = globalThis.fetch, log = consol
         const body = await r.json();
         if (!body || !Array.isArray(body.experts)) throw new Error('no experts list');
         const seen = new Set();
-        return body.experts.slice(0, MAX_CARDS).map(cardOf).filter((c) => c && !seen.has(c.id) && seen.add(c.id));
+        // Checked first, then cut: cards that do not fit never take the place of ones that do.
+        return body.experts.map(cardOf).filter((c) => c && !seen.has(c.id) && seen.add(c.id)).slice(0, MAX_CARDS);
     }
 
-    /** All public agents, or null when Actor could not be read and nothing is kept. [] when the switch is off. */
-    async function all() {
-        if (!on) return [];
-        const t = now();
-        if (kept && t - kept.at < KEEP_MS) return kept.cards;
-        if (t - failedAt < RETRY_MS) return kept ? kept.cards : null;
+    async function refresh(t) {
         try {
             kept = { at: t, cards: await read() };
         } catch (err) {
@@ -67,14 +100,23 @@ function createAgentGallery({ config, fetchImpl = globalThis.fetch, log = consol
         return kept ? kept.cards : null;
     }
 
+    /** All public agents, or null when Actor could not be read and nothing is kept. [] when the switch is off. */
+    async function all() {
+        if (!on) return [];
+        const t = now();
+        if (kept && t - kept.at < KEEP_MS) return kept.cards;
+        if (t - failedAt < RETRY_MS) return kept ? kept.cards : null;
+        if (!reading) reading = refresh(t).finally(() => { reading = null; });
+        return reading;
+    }
+
     /** The agents matching the search words, in the order asked for; null when they could not be read. */
     async function list({ q = '', sort = 'new' } = {}) {
         const cards = await all();
         if (!cards) return null;
         const needle = String(q || '').trim().toLowerCase();
-        const shown = needle ? cards.filter((c) => [c.name, c.summary, c.who, ...c.tags].some((s) => s.toLowerCase().includes(needle))) : cards.slice();
-        if (sort === 'installs') shown.sort((a, b) => b.installs - a.installs);
-        return shown;
+        const shown = needle ? cards.filter((c) => [c.name, c.summary, c.who, ...c.tags].some((s) => s.toLowerCase().includes(needle))) : cards;
+        return ordered(shown, sort);
     }
 
     /** The exact version on Actor: its page, Try it, Install and Remix all stay on it. */
@@ -83,4 +125,4 @@ function createAgentGallery({ config, fetchImpl = globalThis.fetch, log = consol
     return { on, all, list, href };
 }
 
-module.exports = { createAgentGallery, cardOf };
+module.exports = { createAgentGallery, cardOf, ordered, merged };

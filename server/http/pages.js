@@ -33,6 +33,7 @@ const designView = require('../views/design');
 const elementPreviewView = require('../views/element-preview');
 const elementLib = require('../create/element');
 const galleryView = require('../views/gallery');
+const { merged: inGalleryOrder } = require('../elements/agents');
 const { isStaff } = require('../identity/staff');
 const patternsView = require('../views/patterns');
 const brandView = require('../views/brand');
@@ -680,13 +681,16 @@ function createPageRoutes(ctx) {
         const kind = ['element', 'pack', 'mixer', 'game', ...(agentsOn ? ['agent'] : [])].includes(req.query.kind) ? req.query.kind : '';
         const sort = ['new', 'installs', 'rating'].includes(String(req.query.sort)) ? String(req.query.sort) : 'new';
         // The kind chips carry their counts (rule 134), so every one is read whichever one is open. Agents are Actor's
-        // public blueprints (server/elements/agents.js): listed after Design's own under All, null when Actor is not read.
+        // public blueprints (server/elements/agents.js), null when Actor is not read. Under All they share one order with
+        // Design's own, so Newest, Most installed and Best rated rank every kind together; the page keeps the first 60,
+        // which is exact because Design's own top 60 in that order are all read.
         const [local, all, element, pack, mixer, game, agents] = await Promise.all([kind === 'agent' ? [] : ctx.gallery.list({ q, kind, sort, limit: 60 }),
             ctx.gallery.count({ q }), ctx.gallery.count({ q, kind: 'element' }), ctx.gallery.count({ q, kind: 'pack' }), ctx.gallery.count({ q, kind: 'mixer' }),
             ctx.gallery.count({ q, kind: 'game' }), agentsOn ? ctx.agentGallery.list({ q, sort }) : null]);
         const agentCards = (agents || []).map((a) => ({ ...a, href: ctx.agentGallery.href(a) }));
-        const listings = kind === 'agent' ? agentCards : kind ? local : [...local, ...agentCards].slice(0, 120);
-        const counts = { all: all + agentCards.length, element, pack, mixer, game, ...(agentsOn ? { agent: agentCards.length } : {}) };
+        const listings = kind === 'agent' ? agentCards : kind ? local : inGalleryOrder(local, agentCards, sort).slice(0, 60);
+        // When Actor is not read the Agents chip has no number (null), not a 0 that says there are none.
+        const counts = { all: all + agentCards.length, element, pack, mixer, game, ...(agentsOn ? { agent: agents === null ? null : agentCards.length } : {}) };
         return page(res, 200, galleryView.galleryPage({ listings, count: kind ? counts[kind] : counts.all, counts, q, kind, sort, botUrl: config.bot.publicUrl,
             agentsUnread: agentsOn && agents === null, notice: req.query.published === '1' ? 'Published to the gallery.' : null }), req.viewer, { cacheControl: 'public, max-age=60' });
     });

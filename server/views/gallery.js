@@ -99,7 +99,11 @@ function filters({ q, kind, sort, counts }) {
         return `/gallery${qs ? `?${qs}` : ''}`;
     };
     const n = (k) => (k ? counts[k] : counts.all);
-    const chips = KINDS.filter(([k]) => k !== 'agent' || counts.agent !== undefined).map(([k, label, ic]) => `<a class="el-g-chip" href="${esc(href(k, sort))}"${k === kind ? ' aria-current="page"' : ''}><span class="el-g-chip-ic">${kit.icon(ic)}</span><span>${label}</span><span class="el-g-n">${Number(n(k)) || 0}</span></a>`).join('');
+    // A count that could not be read (null: Actor did not answer) is a dash that says so, never a 0.
+    const num = (k) => (n(k) === null
+        ? '<span class="el-g-n" aria-hidden="true">–</span><span class="dv-visually-hidden">could not be read</span>'
+        : `<span class="el-g-n">${Number(n(k)) || 0}</span>`);
+    const chips = KINDS.filter(([k]) => k !== 'agent' || counts.agent !== undefined).map(([k, label, ic]) => `<a class="el-g-chip" href="${esc(href(k, sort))}"${k === kind ? ' aria-current="page"' : ''}><span class="el-g-chip-ic">${kit.icon(ic)}</span><span>${label}</span>${num(k)}</a>`).join('');
     const order = SORTS.map(([s, label]) => `<a href="${esc(href(kind, s))}"${s === sort ? ' aria-current="true"' : ''}>${label}</a>`).join('');
     return `<div class="el-g-filters"><nav class="el-g-chips" aria-label="Kind">${chips}</nav><nav class="el-g-sort" aria-label="Order">${order}</nav></div>`;
 }
