@@ -97,6 +97,59 @@ const PARTS = [{ label: 'The message', text: '.al-msg', on: ['.al', 'body'] }];
         assert.deepEqual([mixed.r, mixed.a], [255, 0.5], 'color-mix with transparent keeps the colour and halves it');
     });
 
+    await check('a flash is found however the CSS writes it: wrapped, guarded, after a statement, in longhand, counted', async () => {
+        const blink = '@keyframes blink { 50% { opacity: 0; } }';
+        const still = '@media (prefers-reduced-motion: reduce) { .x { animation: none; } }';
+        const flashing = {
+            'a no-preference query': `@media (prefers-reduced-motion: no-preference) { .x { animation: blink 200ms linear infinite; } } ${blink}`,
+            'a :not(Off) guard': `html:not([data-ov-motion=off]) .x { animation: blink 200ms linear infinite; } ${blink} ${still}`,
+            '@charset before it': `@charset "utf-8"; .x { animation: blink 200ms linear infinite; } ${blink} ${still}`,
+            '@import before it': `@import url(fonts.css); .x { animation: blink 200ms linear infinite; } ${blink} ${still}`,
+            'an @supports block': `@supports (display: grid) { .x { animation: blink 200ms linear infinite; } } ${blink} ${still}`,
+            'an @layer block': `@layer base { .x { animation: blink 200ms linear infinite; } } ${blink} ${still}`,
+            'longhands': `.x { animation-name: blink; animation-duration: 200ms; animation-iteration-count: infinite; } ${blink} ${still}`,
+            'six counted repeats': `.x { animation: blink 200ms linear 6; } ${blink} ${still}`,
+            'a staggered part made to loop': `.x { animation: blink 200ms both; } .x:nth-child(2) { animation-iteration-count: infinite; } ${blink} ${still}`,
+        };
+        for (const [how, source] of Object.entries(flashing)) {
+            const r = lint({ kind: 'alert', source, theme: vibe, parts: [] });
+            assert.equal(r.verdict, 'fail', `${how}: ${JSON.stringify(r.motion)}`);
+            assert.ok(r.motion.findings.some((f) => f.id === 'flash'), `${how}: ${JSON.stringify(r.motion.findings)}`);
+        }
+        // The guarded and the no-preference forms honour the viewer's choice, so they need no other reduced rule.
+        const guarded = lint({ kind: 'alert', source: flashing['a :not(Off) guard'].replace(still, ''), theme: vibe, parts: [] });
+        assert.equal(guarded.motion.reduced, true);
+        // Only Off stills: another value of the switch plays.
+        const full = lint({ kind: 'alert', source: `html[data-ov-motion=full] .x { animation: blink 200ms infinite; } ${blink} ${still}`, theme: vibe, parts: [] });
+        assert.ok(full.motion.findings.some((f) => f.id === 'flash'), JSON.stringify(full.motion));
+        // A mixed rule stills only its Off selector.
+        const mixed = lint({ kind: 'alert', source: `html[data-ov-motion=off] .y, .x { animation: blink 200ms infinite; } ${blink}`, theme: vibe, parts: [] });
+        assert.deepEqual(mixed.motion.findings.filter((f) => f.id === 'flash').map((f) => f.selector), ['.x']);
+        // Three repeats are allowed (no more than three flashes a second).
+        const three = lint({ kind: 'alert', source: `.x { animation: blink 200ms linear 3; } ${blink} ${still}`, theme: vibe, parts: [] });
+        assert.ok(!three.motion.findings.some((f) => f.id === 'flash'), JSON.stringify(three.motion.findings));
+    });
+
+    await check('a duration in the overlay\'s own variable counts, and animation: none is not motion', async () => {
+        const slow = lint({ kind: 'alert', source: ':root { --in: 3s; } .x { animation: rise var(--in) both; } @keyframes rise { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { .x { animation: none; } }', theme: vibe, parts: [] });
+        assert.ok(slow.motion.findings.some((f) => f.id === 'slow' && f.say.includes('3000 ms')), JSON.stringify(slow.motion));
+        const none = lint({ kind: 'alert', source: '.x { animation: none; }', theme: vibe, parts: [] });
+        assert.deepEqual(none.motion.findings, []);
+        assert.equal(none.verdict, 'pass');
+    });
+
+    await check('text faded by opacity is unassessed, never read as solid', async () => {
+        const source = 'body { background: transparent; } .c { background: #000000; } .m { color: #ffffff; }';
+        const parts = [{ label: 'm', text: '.m', on: ['.c', 'body'] }];
+        assert.equal(lint({ kind: 'alert', source, theme: vibe, parts }).contrast[0].status, 'pass');
+        for (const faded of ['.m { opacity: .3; }', '.c { opacity: 30%; }', 'body { opacity: var(--dim); }']) {
+            const c = lint({ kind: 'alert', source: `${source} ${faded}`, theme: vibe, parts }).contrast[0];
+            assert.equal(c.status, 'unassessed', `${faded}: ${JSON.stringify(c)}`);
+            assert.equal(c.ratio, null);
+        }
+        assert.equal(lint({ kind: 'alert', source: `${source} .m { opacity: 1; }`, theme: vibe, parts }).contrast[0].status, 'pass');
+    });
+
     await check('the script lints a real overlay file and exits 1 when it fails', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ov-overlay-'));
         const script = path.join(__dirname, '..', 'scripts', 'overlay-lint.js');

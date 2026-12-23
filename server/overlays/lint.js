@@ -39,6 +39,21 @@ const KINDS = Object.keys(BUDGET.settleMs);
 const MOVES = /^(transform|opacity|translate|scale|rotate|offset(-[a-z]+)?)$/;
 const DUR = new Map(kit.MOTION.durations.map((d) => [d.css, d.ms]));
 const EASE = new Set(kit.MOTION.easings.map((e) => e.css));
+const OFF = /\[\s*data-ov-motion\s*=\s*(["']?)off\1\s*(?:\s[is])?\]/i;
+const VAR = /^var\(\s*(--[\w-]+)\s*(?:,([\s\S]*))?\)$/;
+const LONG = ['animation-name', 'animation-duration', 'animation-delay', 'animation-iteration-count'];
+
+/** A selector without its :not(…) parts, brackets balanced. */
+function withoutNot(sel) {
+    let out = '', i = 0;
+    while (i < sel.length) {
+        if (sel.slice(i, i + 5).toLowerCase() === ':not(') {
+            let depth = 1; i += 5;
+            for (; i < sel.length && depth; i++) depth += sel[i] === '(' ? 1 : sel[i] === ')' ? -1 : 0;
+        } else out += sel[i++];
+    }
+    return out;
+}
 
 /** Split on a separator outside brackets. */
 function split(s, sep) {
@@ -65,22 +80,28 @@ function parse(source) {
             if (open < 0) break;
             let depth = 1, j = open + 1;
             for (; j < text.length && depth; j++) depth += text[j] === '{' ? 1 : text[j] === '}' ? -1 : 0;
-            const prelude = text.slice(i, open).replace(/^[\s;}]+/, '').trim(), body = text.slice(open + 1, j - 1);
+            // A statement before the block (@charset, @import, @layer a, b;) ends at its semicolon; it is not the selector.
+            const prelude = text.slice(i, open).replace(/^[\s;}]+/, '').split(';').pop().trim(), body = text.slice(open + 1, j - 1);
             i = j;
             const kf = /^@(?:-webkit-)?keyframes\s+([\w-]+)/i.exec(prelude);
             if (kf) {
                 out.keyframes[kf[1]] = [...new Set([...body.matchAll(/([a-z-]+)\s*:([^;}]*)/gi)].flatMap(([, p, v]) =>
                     (p.toLowerCase() === 'transform' && /rotate/i.test(v) ? ['transform', 'rotate'] : [p.toLowerCase()])))];
-            } else if (/^@media/i.test(prelude)) {
+            } else if (/^@(media|supports|layer|container|scope|document)\b/i.test(prelude)) {
+                // Only a query that holds when the viewer asks for less motion stills what it wraps; a no-preference
+                // (or "not") query is the motion-safe way to play it, so its rules run by default and are linted.
                 const r = /prefers-reduced-motion/i.test(prelude);
                 if (r) out.reduced = true;
-                walk(body, still || r);
+                walk(body, still || (r && !/no-preference|\bnot\b/i.test(prelude)));
             } else if (!prelude.startsWith('@')) {
                 const decls = split(body, ';').map((d) => d.split(/:(.*)/s)).filter((d) => d.length > 1)
                     .map(([p, v]) => [p.trim().toLowerCase(), v.replace(/!important/i, '').trim()]);
-                const off = /\[data-ov-motion/i.test(prelude);
-                if (off) out.reduced = true;
-                out.rules.push({ selectors: split(prelude, ','), decls, still: still || off });
+                // A selector under the network's Off switch is stilled; one guarded by :not(Off) plays by default.
+                const sels = split(prelude, ','), off = sels.filter((s) => OFF.test(withoutNot(s)));
+                if (off.length || sels.some((s) => OFF.test(s))) out.reduced = true;
+                const on = sels.filter((s) => !off.includes(s));
+                if (off.length) out.rules.push({ selectors: off, decls, still: true });
+                if (on.length) out.rules.push({ selectors: on, decls, still });
             }
         }
     };
@@ -111,25 +132,47 @@ function colour(value, vars, depth = 0) {
     return c ? { c } : { why: 'unreadable' };
 }
 
-const WHY = { missing: 'not in the overlay or the theme', unreadable: 'a colour this cannot read', gradient: 'a gradient, read it by eye' };
+const WHY = { missing: 'not in the overlay or the theme', unreadable: 'a colour this cannot read', gradient: 'a gradient, read it by eye',
+    faded: 'drawn see-through (opacity), read it by eye' };
 const round1 = (x) => Math.floor(x * 10) / 10;
 const lumOf = (lin) => 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
 const ratio = (a, b) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
-/** One animation item of a shorthand, its timing resolved through the kit's tokens. */
-function timing(item, keyframes) {
-    const a = { name: null, times: [], loop: false, iterations: 1, token: true };
-    for (const t of split(item, ' ')) {
-        const ref = /^var\(\s*(--[\w-]+)\s*(?:,([\s\S]*))?\)$/.exec(t);
-        const raw = ref ? (ref[2] || '').trim() : t;
-        if (ref && DUR.has(ref[1])) a.times.push(DUR.get(ref[1]));
-        else if (ref && EASE.has(ref[1])) continue;
-        else if (/^[\d.]+m?s$/.test(raw)) { a.times.push(parseFloat(raw) * (/ms$/.test(raw) ? 1 : 1000)); if (a.times.length === 1) a.token = false; }
+/** One animation item of a shorthand (or one value of a longhand), its timing resolved through the kit's tokens, then
+ *  through the overlay's own variables, then the fallback. */
+function timing(item, keyframes, vars = new Map()) {
+    const a = { name: null, times: [], loop: false, iterations: 1, token: true, none: false };
+    const take = (t, depth) => {
+        const ref = VAR.exec(t);
+        if (ref && DUR.has(ref[1])) return void a.times.push(DUR.get(ref[1]));
+        if (ref && EASE.has(ref[1])) return undefined;
+        if (ref) {
+            const v = vars.has(ref[1]) ? vars.get(ref[1]) : (ref[2] || '').trim();
+            if (depth < 8) for (const s of split(v, ' ')) take(s, depth + 1);
+            return undefined;
+        }
+        const raw = t;
+        if (/^[\d.]+m?s$/.test(raw)) { a.times.push(parseFloat(raw) * (/ms$/.test(raw) ? 1 : 1000)); if (a.times.length === 1) a.token = false; }
         else if (/^(cubic-bezier|steps)\(|^(ease|ease-in|ease-out|ease-in-out|linear)$/.test(raw)) a.token = false;
         else if (raw === 'infinite') a.loop = true;
+        else if (raw === 'none') a.none = true;
         else if (/^\d+(\.\d+)?$/.test(raw)) a.iterations = +raw;
         else if (keyframes[raw]) a.name = raw;
-    }
+        return undefined;
+    };
+    for (const t of split(item, ' ')) take(t, 0);
+    return a;
+}
+
+/** The longhands a rule sets, value i (a list repeats), laid over an animation. */
+function merge(base, long, i) {
+    const pick = (p) => (long[p] ? long[p][i % long[p].length] : null);
+    const a = { ...base };
+    const n = pick('animation-name'), d = pick('animation-duration'), l = pick('animation-delay'), c = pick('animation-iteration-count');
+    if (n) { a.name = n.name; a.none = n.none; }
+    if (d) { a.durationMs = d.times[0] || 0; a.token = d.token; }
+    if (l) a.delayMs = l.times[0] || 0;
+    if (c) { a.loop = c.loop; a.iterations = c.loop ? 1 : c.iterations; }
     return a;
 }
 
@@ -151,6 +194,15 @@ function lint({ kind, source, theme, parts, scene } = {}) {
         const need = part.large ? 3 : 4.5, base = { label: String(part.label || part.text), need };
         const text = String(part.text || '').split('|').map((s) => prop(s, ['color'])).find((x) => x != null);
         const fg = colour(text, vars);
+        // Opacity on the part or on anything it sits in fades the text into what is under it; its colour alone cannot
+        // say how far, so it is not read as if it were drawn solid.
+        const faded = String(part.text || '').split('|').concat(part.on || []).some((sel) => {
+            const o = prop(sel, ['opacity']);
+            if (o == null) return false;
+            const m = /^([\d.]+)(%?)$/.exec(String(o).trim());
+            return !m || +m[1] / (m[2] ? 100 : 1) < 1;
+        });
+        if (faded) return { ...base, ratio: null, on: null, status: 'unassessed', why: WHY.faded };
         if (!fg.c) return { ...base, ratio: null, on: null, status: 'unassessed', why: WHY[fg.why] };
         if (fg.c.a === 0) return { ...base, ratio: null, on: null, status: 'unassessed', why: WHY.gradient };
         const stack = [fg.c];
@@ -173,43 +225,65 @@ function lint({ kind, source, theme, parts, scene } = {}) {
 
     const animations = [], findings = [];
     const say = (id, severity, selector, words) => findings.push({ id, severity, selector, say: words });
+    const judge = (a, selector) => {
+        const props = a.name ? css.keyframes[a.name] : [];
+        const { durationMs, delayMs } = a;
+        played.push({ ...a, selector });
+        animations.push({ selector, name: a.name, durationMs, delayMs, loop: a.loop, token: a.token, props });
+        const repaints = props.filter((x) => !MOVES.test(x));
+        // Under a third of a second a cycle, a loop or more than three repeats flashes more than three times a second.
+        const flashes = durationMs < BUDGET.flashMs && (a.loop || a.iterations > 3) && props.some((x) => /opacity|color|background|filter/.test(x));
+        if (flashes) say('flash', 'fail', selector, 'It could flash more than three times a second.');
+        if (a.loop) {
+            if (!flashes && durationMs < BUDGET.loopMinMs) say('busy-loop', 'fail', selector, `A loop under ${BUDGET.loopMinMs / 1000} s keeps pulling the eye off the stream.`);
+            if (props.includes('rotate')) say('spin', 'fail', selector, 'Nothing spins.');
+            if (repaints.length) say('repaint', 'fail', selector, `A loop that moves ${repaints.join(', ')} repaints every frame while idle.`);
+        } else {
+            const settle = delayMs + durationMs * a.iterations;
+            if (settle > BUDGET.settleMs[k]) say('slow', 'fail', selector, `It settles after ${Math.round(settle)} ms; a ${k} settles within ${BUDGET.settleMs[k]} ms.`);
+            if (repaints.length) say('repaint', 'advice', selector, `It moves ${repaints.join(', ')}; transform and opacity stay off the main thread.`);
+        }
+    };
+    const item = (t) => ({ name: t.name, none: t.none, durationMs: t.times[0] || 0, delayMs: t.times[1] || 0, loop: t.loop, iterations: t.loop ? 1 : t.iterations, token: t.token });
+    const idle = (a) => a.none || (!a.name && !a.durationMs);
+    const BLANK = { name: null, none: false, durationMs: 0, delayMs: 0, loop: false, iterations: 1, token: true };
+    const mods = [], played = [];
     for (const r of css.rules) {
         if (r.still) continue;
+        const selector = r.selectors.join(', ');
+        let list = null; const long = {};
         for (const [p, v] of r.decls) {
-            if (p !== 'animation' && p !== 'transition') continue;
-            for (const item of split(v, ',')) {
-                const a = timing(item, css.keyframes);
-                const selector = r.selectors.join(', ');
-                if (!a.token && a.times.length) say('token', 'advice', selector, 'Its timing bypasses the motion tokens (--ov-dur-*, --ov-ease-*).');
-                if (p === 'transition') continue;
-                const props = a.name ? css.keyframes[a.name] : [];
-                const [durationMs = 0, delayMs = 0] = a.times;
-                animations.push({ selector, name: a.name, durationMs, delayMs, loop: a.loop, token: a.token, props });
-                const repaints = props.filter((x) => !MOVES.test(x));
-                if (a.loop) {
-                    if (durationMs < BUDGET.flashMs && props.some((x) => /opacity|color|background|filter/.test(x))) say('flash', 'fail', selector, 'It could flash more than three times a second.');
-                    else if (durationMs < BUDGET.loopMinMs) say('busy-loop', 'fail', selector, `A loop under ${BUDGET.loopMinMs / 1000} s keeps pulling the eye off the stream.`);
-                    if (props.includes('rotate')) say('spin', 'fail', selector, 'Nothing spins.');
-                    if (repaints.length) say('repaint', 'fail', selector, `A loop that moves ${repaints.join(', ')} repaints every frame while idle.`);
-                } else {
-                    const settle = delayMs + durationMs * a.iterations;
-                    if (settle > BUDGET.settleMs[k]) say('slow', 'fail', selector, `It settles after ${Math.round(settle)} ms; a ${k} settles within ${BUDGET.settleMs[k]} ms.`);
-                    if (repaints.length) say('repaint', 'advice', selector, `It moves ${repaints.join(', ')}; transform and opacity stay off the main thread.`);
-                }
+            if (p === 'animation' || p === 'transition') {
+                const items = split(v, ',').map((x) => timing(x, css.keyframes, vars));
+                for (const a of items) if (!a.token && a.times.length) say('token', 'advice', selector, 'Its timing bypasses the motion tokens (--ov-dur-*, --ov-ease-*).');
+                // The shorthand resets the longhands set before it.
+                if (p === 'animation') { list = items.map(item); for (const l of LONG) delete long[l]; }
+            } else if (LONG.includes(p)) {
+                long[p] = split(v, ',').map((x) => timing(x, css.keyframes, vars));
+                if (p === 'animation-duration' && long[p].some((a) => !a.token && a.times.length)) say('token', 'advice', selector, 'Its timing bypasses the motion tokens (--ov-dur-*, --ov-ease-*).');
             }
         }
+        // As many animations as names; the other lists repeat. Longhands alone with a name and a duration are a whole
+        // animation; any other longhand changes the animation another rule gives the element.
+        if (list || (long['animation-name'] && long['animation-duration'])) {
+            const count = long['animation-name'] ? long['animation-name'].length : list.length;
+            for (let i = 0; i < count; i++) {
+                const a = merge(list ? list[i % list.length] : BLANK, long, i);
+                if (!idle(a)) judge(a, selector);
+            }
+        } else if (Object.keys(long).length) mods.push({ selector, long });
     }
-    // A staggered part (animation-delay on its own) settles after its delay plus the one-shot it delays: the one whose
-    // selector it shares the most of (".sc > :nth-child(2)" delays ".sc > *").
+    // A staggered part (animation-delay on its own, or another longhand) changes the one-shot whose selector it shares
+    // the most of (".sc > :nth-child(2)" delays ".sc > *"), and is judged as that one-shot changed.
     const shared = (a, b) => { let n = 0; while (n < a.length && a[n] === b[n]) n++; return n; };
-    for (const r of css.rules) {
-        const delay = r.still ? null : r.decls.find(([p]) => p === 'animation-delay');
-        if (!delay || r.decls.some(([p]) => p === 'animation')) continue;
-        const sel = r.selectors.join(', ');
-        const own = r.decls.find(([p]) => p === 'animation-duration');
-        const near = animations.filter((a) => !a.loop).reduce((best, a) => (!best || shared(a.selector, sel) > shared(best.selector, sel) ? a : best), null);
-        const settle = (timing(delay[1], {}).times[0] || 0) + (own ? timing(own[1], {}).times[0] || 0 : near ? near.durationMs : 0);
-        if (settle > BUDGET.settleMs[k]) say('slow', 'fail', sel, `It settles after ${Math.round(settle)} ms; a ${k} settles within ${BUDGET.settleMs[k]} ms.`);
+    const base = played.filter((a) => !a.loop);
+    for (const { selector, long } of mods) {
+        const near = base.reduce((best, a) => (!best || shared(a.selector, selector) > shared(best.selector, selector) ? a : best), null);
+        const count = Math.max(...Object.values(long).map((l) => l.length));
+        for (let i = 0; i < count; i++) {
+            const a = merge(near || BLANK, long, i);
+            if (!idle(a)) judge(a, selector);
+        }
     }
     if (animations.length && !css.reduced) say('reduced-motion', 'fail', null, 'It moves but has no reduced-motion rule and no [data-ov-motion] Off rule.');
 
