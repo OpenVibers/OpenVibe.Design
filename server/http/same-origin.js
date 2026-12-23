@@ -8,7 +8,13 @@
  * through to the route's own 401.
  */
 const { http } = require('openvibe-contracts');
-const { ACCESS_COOKIE } = require('../auth/sso');
+const { COOKIES } = require('openvibe-sdk/sso');
+const { ACCESS_COOKIE, REFRESH_COOKIE } = require('../auth/sso');
+
+// Every cookie a session is read from: the SDK's own (ov_token, and ov_refresh, which signs the person in again when
+// the access token is gone) and this site's old ones (design_at, design_rt). Checking only design_at let a session in
+// ov_token, the cookie every sign-in and refresh now writes, make a write from any origin.
+const SESSION_COOKIES = [COOKIES.access, COOKIES.refresh, ACCESS_COOKIE, REFRESH_COOKIE].filter(Boolean);
 
 function ownOrigin(config) {
     try { return new URL(config.baseUrl).origin; } catch { return null; }
@@ -19,8 +25,11 @@ function bearer(req) {
     return /^Bearer\s+\S/i.test(h) ? h.replace(/^Bearer\s+/i, '').trim() : null;
 }
 
+/** A session cookie came with the request, or the person it signed in came from one (no Bearer was sent). */
 function cookieAuthenticated(req) {
-    return Boolean(req.cookies && req.cookies[ACCESS_COOKIE]);
+    const c = req.cookies || {};
+    if (SESSION_COOKIES.some((name) => Boolean(c[name]))) return true;
+    return Boolean(req.viewer && req.viewer.kind === 'user' && !bearer(req));
 }
 
 /** `Sec-Fetch-Site: same-origin`, else an Origin equal to this site's; both absent is not same-origin. */

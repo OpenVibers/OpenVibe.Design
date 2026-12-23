@@ -3,11 +3,11 @@
  * A Stage game picture within the owner's budget (server/stage-art.js makePicture, POST /api/v1/stage-art/picture,
  * server/arena/ai.js picture): AI's image.picture task in make mode, behind design.stage_art.
  *   - off by default: the Stage editor gets the gate's plain reason and AI is never asked;
- *   - signed out is refused, and a cookie write from another site is refused;
+ *   - signed out is refused, and a cookie write from another site is refused, the SDK's ov_token session included;
  *   - on: a free dry-run quote for the approved model, that price reserved, the picture made with that model and the
  *     quote as its ceiling, and the reservation settled at the lower final price (the rest goes back);
  *   - no reported cost keeps the whole price counted; a refusal from before any model gives it all back; AI not answering,
- *     a 5xx, a broken poll or a run that failed after the model keeps it;
+ *     a 5xx, a broken poll, a run that failed after the model or a paid make with no usable picture keeps it;
  *   - a quote for another model, with no price, or over the budget is refused before anything is reserved or made.
  *   node test/stage-art-picture.test.js
  */
@@ -49,6 +49,8 @@ function startAi() {
             if (st.make === 'running') return json(202, { run: { id, status: 'running', output: null, usage: { cost_usd: null } } });
             if (String(st.make).startsWith('failed:')) return json(201, { run: { id, status: 'failed', output: null, error: { code: st.make.slice(7), detail: 'failed' }, usage: { cost_usd: null } } });
             if (st.make === 'drop') return res.socket.destroy();
+            // A run that succeeded and was paid for, but whose answer carries no picture Design can use.
+            if (st.make === 'empty') return json(201, { run: { id, status: 'succeeded', output: { mode: 'make', dry_run: false, media: [{ id: 'not-a-media-row' }] }, usage: { cost_usd: st.cost } } });
             const estimate = { model: st.quote.model, source: 'openvibe', images: 1, per_image_usd: st.quote.price, price_usd: st.quote.price };
             const media = [{ media_id: 'med_01J8Z3Q4R5S6T7V8W9X0Y1Z2A3', url: 'https://openvibe.media/o/med_01J8Z3Q4R5S6T7V8W9X0Y1Z2A3', width: 1024, height: 1024, alt: input.prompt, credit: 'Made with AI (gpt-image-1)', ai: true }];
             return json(201, { run: { id, status: 'succeeded', output: { mode: 'make', dry_run: false, estimate, media }, usage: st.cost === null ? {} : { cost_usd: st.cost } } });
@@ -93,6 +95,23 @@ function startAi() {
     });
 
     assert.strictEqual((await set({ enabled: true, model: MODEL, daily_budget_nano_usd: NANO / 10 })).status, 200);
+
+    await check('a session in the SDK\'s own cookie (ov_token) is a cookie write too: another origin, a sibling site or no Origin is refused', async () => {
+        await fresh();
+        const cookie = `ov_token=${t.network.userToken(maker)}`;
+        for (const [origin, site] of [['https://evil.example', 'cross-site'], ['https://games.openvibe.design', 'same-site'], [null, null]]) {
+            const headers = { cookie, ...(site ? { 'sec-fetch-site': site } : {}) };
+            const r = await t.get('/api/v1/stage-art/picture', { method: 'POST', json: { prompt: 'a red balloon' }, headers, ...(origin ? { origin } : {}) });
+            assert.strictEqual(r.status, 403, `${origin}: ${r.text}`);
+            assert.strictEqual(r.json().code, 'design.cross_site');
+        }
+        assert.strictEqual(ai.st.calls.length, 0, 'AI was never asked');
+        assert.deepStrictEqual(await rows(), []);
+        assert.strictEqual(await spent(), 0);
+        // The same session from openvibe.design itself still makes the picture.
+        const own = await t.get('/api/v1/stage-art/picture', { method: 'POST', json: { prompt: 'a red balloon' }, headers: { cookie }, origin: ORIGIN });
+        assert.strictEqual(own.status, 201, own.text);
+    });
 
     await check('quote, reserve, make with the approved model, and give back what the lower final price did not use', async () => {
         await fresh();
@@ -157,6 +176,22 @@ function startAi() {
             assert.strictEqual(await spent(), 0, code);
         }
         ai.st.make = 'ok';
+    });
+
+    await check('a paid make that brings back no usable picture keeps its price counted and never says nothing was spent', async () => {
+        await fresh();
+        ai.st.make = 'empty';
+        const r = await ask();
+        assert.strictEqual(r.json().code, 'stage_art.make_unsure', r.text);
+        assert.ok(!/Nothing was spent/.test(r.text), r.text);
+        assert.deepStrictEqual(await rows(), [{ state: 'settled', reserved: String(4 * NANO / 100), charged: String(3 * NANO / 100) }]);
+        assert.strictEqual(await spent(), 3 * NANO / 100);
+        // Measured at 0 by AI, nothing was spent, and the editor may say so.
+        await fresh();
+        ai.st.cost = 0;
+        assert.strictEqual((await ask()).json().code, 'stage_art.make_failed');
+        assert.strictEqual(await spent(), 0);
+        ai.st.cost = 0.03; ai.st.make = 'ok';
     });
 
     await check('AI not answering keeps the price counted, since the picture may have been made', async () => {

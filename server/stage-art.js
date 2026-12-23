@@ -271,7 +271,8 @@ async function makePicture({ stageArt, ai, log = console }, { prompt, person }) 
     }
     const charged = nanoOf(made && made.cost_usd);
     await stageArt.settle(held, charged === null ? held.nano_usd : charged);
-    if (!made.media.length) return no('make_failed');
+    // Settled above, so its price counts: the editor hears "Nothing was spent" only when AI measured it at 0.
+    if (!made.media.length) return no(charged === 0 ? 'make_failed' : 'make_unsure');
     return { ok: true, media: made.media };
 }
 
