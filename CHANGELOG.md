@@ -3,6 +3,12 @@
 
 ## Unreleased — a plain Stop
 
+- **Create says what it allows, from the numbers the server checks** (plan 150): /create now ends with three steps
+  to start, a limits table and three short questions with their FAQPage data, all drawn by openvibe-shared's
+  showcase (`steps`, `limits`, `faq`, `faqJsonLd`) and readable without JavaScript. The limits live in one place
+  (`server/create/limits.js`): `designs.create()` enforces them, `GET /api/create/options` now answers them with the
+  designs a day (guest 2, signed in 10), and the page and its sign-in note read them, where the note and the server
+  each wrote their own numbers before.
 - **The brand is one versioned family** (plan 149): `GET /brand/family.json` lists every file /brand offers (the
   mark's SVGs, the kit's pictures, the motion, the brand face and the app icon) with its revision, its size and an
   address that carries the revision, plus one version for the whole family and the openvibe-shared release it came

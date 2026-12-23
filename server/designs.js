@@ -8,6 +8,7 @@ const { kindOf, instructionFor, categoryFor } = require('./create/kinds');
 const { makeThumbnail } = require('./create/thumbnail');
 const { publicStart, startPrompt } = require('./create/start');
 const elements = require('./create/element');
+const { LIMITS } = require('./create/limits');
 
 const random = () => crypto.randomBytes(24).toString('base64url');
 const hash = (key) => crypto.createHash('sha256').update(key).digest();
@@ -165,11 +166,11 @@ function createDesigns({ s, ai, bench = null, catalog, config = {}, log = consol
         owner = null, ip = '', who = 'claude' }) {
         prompt = String(prompt || '').trim();
         const kindEntry = kindOf(kind);
-        if (!prompt || prompt.length > 4000 || !kindEntry)
-            throw fail(422, 'design.invalid_input', 'Provide a prompt up to 4000 characters and a valid kind.');
+        if (!prompt || prompt.length > LIMITS.prompt || !kindEntry)
+            throw fail(422, 'design.invalid_input', `Provide a prompt up to ${LIMITS.prompt} characters and a valid kind.`);
         const cutoff = new Date(now() - 86400000).toISOString();
         const count = Number(await db.value(`SELECT COUNT(*) FROM designs WHERE ${owner ? 'owner' : 'guest_ip'}=$1 AND created_at >= $2::timestamptz`, [owner || ip, cutoff]));
-        if (count >= (owner ? 10 : 2)) throw fail(429, 'design.daily_limit', 'Daily design limit reached.');
+        if (count >= (owner ? LIMITS.designs_per_day.account : LIMITS.designs_per_day.guest)) throw fail(429, 'design.daily_limit', 'Daily design limit reached.');
 
         // The look: the resolved theme variables when the caller read them from the theme centre or the
         // person's own themes, else the public theme (today's behaviour).
