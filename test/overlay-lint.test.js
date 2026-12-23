@@ -1,0 +1,118 @@
+'use strict';
+/**
+ * The overlay lint (plan 288): a theme-derived stream overlay (an OBS scene, a stinger, an alert) is read from its own
+ * CSS in the theme's exported colours. Its text is checked over the synthetic scene (stand-in stream frames) when the
+ * overlay is see-through, and its motion against the budget: slow loops only, no flash, no spin, transform and
+ * opacity only, a one-shot that settles in time, and a reduced-motion or Off rule.
+ */
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { check, done } = require('./helpers/boot');
+const { lint, colour, SCENE } = require('../server/overlays/lint');
+const { findTheme } = require('../server/tokens/exports');
+
+const vibe = findTheme([], 'vibe').theme;
+const paper = findTheme([], 'paper').theme;
+
+// A synthetic alert: see-through page, a card of the theme over the stream, the kit's motion, an Off rule.
+const alert = (card = 88, extra = '') => `<!DOCTYPE html><html><head><style>
+body { background: transparent !important; color: var(--text-primary, #000); }
+.al { background: color-mix(in srgb, var(--bg-card, #fff) ${card}%, transparent); animation: alIn var(--ov-dur-4, .7s) var(--ov-ease-spring, ease) both; }
+.al-msg { color: var(--text-primary, #000); }
+@keyframes alIn { from { opacity: 0; transform: translateY(-2vw) scale(.92); } }
+${extra}
+@media (prefers-reduced-motion: reduce) { .al { animation: none; } }
+</style></head><body><div class="al"><p class="al-msg">Ada followed</p></div></body></html>`;
+const PARTS = [{ label: 'The message', text: '.al-msg', on: ['.al', 'body'] }];
+
+(async () => {
+    await check('a see-through alert is read over every frame of the synthetic scene, in the theme\'s own colours', async () => {
+        const r = lint({ kind: 'alert', source: alert(), theme: vibe, parts: PARTS });
+        assert.equal(r.verdict, 'pass', JSON.stringify(r));
+        assert.equal(r.ok, true);
+        assert.deepEqual(r.scene, SCENE.map((f) => f.id));
+        const [msg] = r.contrast;
+        assert.ok(SCENE.some((f) => f.id === msg.on), 'the weakest frame is named');
+        // The fallback (#000 on #fff) would read 21:1 on a white frame too; the theme's own light text is what is read.
+        assert.ok(msg.ratio >= 4.5 && msg.ratio < 21, `${msg.ratio}`);
+        const light = lint({ kind: 'alert', source: alert(), theme: paper, parts: PARTS }).contrast[0];
+        assert.notEqual(light.ratio, msg.ratio, 'a light theme is read in its own colours');
+    });
+
+    await check('a card too thin for the stream fails on the frame that breaks it', async () => {
+        const r = lint({ kind: 'alert', source: alert(15), theme: vibe, parts: PARTS });
+        assert.equal(r.verdict, 'fail');
+        assert.equal(r.contrast[0].status, 'fail');
+        assert.equal(r.contrast[0].on, 'white', 'light text over a white frame is the weakest');
+        // A solid page needs no stand-in frame: it is read on the overlay itself.
+        const solid = alert(88).replace('background: transparent !important', 'background: var(--bg-primary)');
+        assert.equal(lint({ kind: 'scene', source: solid, theme: vibe, parts: PARTS }).contrast[0].on, 'overlay');
+    });
+
+    await check('motion: flashes, busy loops, spins and repainting loops fail; a slow transform drift passes', async () => {
+        const extra = `
+.flash { animation: blink 200ms linear infinite; } @keyframes blink { 50% { opacity: 0; } }
+.busy { animation: bob 1s ease-in-out infinite; } @keyframes bob { to { transform: translateY(4px); } }
+.spin { animation: turn 8s linear infinite; } @keyframes turn { to { transform: rotate(360deg); } }
+.slide { animation: walk 9s linear infinite; } @keyframes walk { to { left: 40px; } }
+.drift { animation: float 28s var(--ov-ease-in-out) infinite alternate; } @keyframes float { to { transform: translate(14vmax, 10vmax); } }`;
+        const r = lint({ kind: 'alert', source: alert(88, extra), theme: vibe, parts: PARTS });
+        const fails = (sel) => r.motion.findings.filter((f) => f.selector === sel && f.severity === 'fail').map((f) => f.id);
+        assert.deepEqual(fails('.flash'), ['flash']);
+        assert.deepEqual(fails('.busy'), ['busy-loop']);
+        assert.deepEqual(fails('.spin'), ['spin']);
+        assert.deepEqual(fails('.slide'), ['repaint']);
+        assert.deepEqual(fails('.drift'), [], 'a slow drift of transform is fine');
+        assert.ok(r.motion.findings.some((f) => f.selector === '.flash' && f.id === 'token' && f.severity === 'advice'), 'a hard-coded time is advice');
+        assert.equal(r.verdict, 'fail');
+    });
+
+    await check('a stinger settles within its budget, a staggered part counts its delay, and moving needs a reduced rule', async () => {
+        const stinger = `.wipe { animation: wipe 2.6s var(--ov-ease-out) both; } @keyframes wipe { from { transform: translateX(-100%); } }
+.title { animation: rise var(--ov-dur-4) both; } .title:nth-child(3) { animation-delay: 1.9s; } @keyframes rise { from { opacity: 0; } }`;
+        const r = lint({ kind: 'stinger', source: stinger, theme: vibe, parts: [] });
+        const ids = r.motion.findings.filter((f) => f.severity === 'fail').map((f) => `${f.id}:${f.selector}`);
+        assert.ok(ids.includes('slow:.wipe'), ids.join());
+        const third = r.motion.findings.find((f) => f.selector === '.title:nth-child(3)');
+        assert.ok(third && third.say.includes('2420 ms'), `the third title settles at 1.9 s + its own 520 ms: ${ids.join()}`);
+        assert.ok(ids.includes('reduced-motion:null'), 'no reduced-motion rule');
+        assert.equal(r.motion.reduced, false);
+        const calm = lint({ kind: 'stinger', source: `${stinger} html[data-ov-motion=off] .wipe { animation: none; }`, theme: vibe, parts: [] });
+        assert.equal(calm.motion.reduced, true, 'the network\'s Off switch counts');
+        assert.equal(calm.motion.animations.find((a) => a.name === 'rise').durationMs, 520, 'the kit\'s --ov-dur-4');
+    });
+
+    await check('a part that cannot be read is unassessed, never a pass', async () => {
+        const extra = '.sc-h { background: linear-gradient(120deg, #fff, #4f7cff); background-clip: text; color: transparent; }';
+        const parts = [{ label: 'Gone', text: '.no-such', on: ['body'] }, { label: 'Gradient text', text: '.sc-h', on: ['body'], large: true }];
+        const r = lint({ kind: 'scene', source: alert(88, extra), theme: vibe, parts });
+        assert.deepEqual(r.contrast.map((c) => c.status), ['unassessed', 'unassessed']);
+        assert.equal(r.contrast[1].need, 3, 'large text needs 3:1');
+        assert.equal(r.verdict, 'partial');
+        assert.equal(r.ok, false);
+        const mixed = colour('color-mix(in srgb, #ff0000 50%, transparent)', new Map()).c;
+        assert.deepEqual([mixed.r, mixed.a], [255, 0.5], 'color-mix with transparent keeps the colour and halves it');
+    });
+
+    await check('the script lints a real overlay file and exits 1 when it fails', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ov-overlay-'));
+        const script = path.join(__dirname, '..', 'scripts', 'overlay-lint.js');
+        const run = (source, kind) => {
+            const file = path.join(dir, `${kind}.html`);
+            fs.writeFileSync(file, source);
+            fs.writeFileSync(path.join(dir, 'parts.json'), JSON.stringify(PARTS));
+            try { return { code: 0, out: execFileSync(process.execPath, [script, 'vibe', kind, file, path.join(dir, 'parts.json')], { encoding: 'utf8' }) }; } catch (e) { return { code: e.status, out: e.stdout }; }
+        };
+        const good = run(alert(), 'alert');
+        assert.equal(good.code, 0);
+        assert.equal(JSON.parse(good.out).verdict, 'pass');
+        const bad = run(alert(15), 'alert');
+        assert.equal(bad.code, 1);
+        assert.equal(JSON.parse(bad.out).contrast[0].on, 'white');
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+    done();
+})();

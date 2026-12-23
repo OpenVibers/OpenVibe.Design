@@ -3,6 +3,13 @@
 
 ## Unreleased — a plain Stop
 
+- **A stream overlay is checked before it goes on air** (plan 288): `server/overlays/lint.js` reads an OBS scene,
+  stinger or alert from its own CSS in a theme's exported colours. Text on a see-through overlay is laid over a
+  synthetic scene (black, white, grey, a green field, a bright sky) and must read 4.5:1 on the weakest frame (3:1 when
+  large). A missing, unreadable or gradient colour is unassessed, never a pass. Motion is held to a budget: loops of 4 s
+  or more, no flash, no spin, transform and opacity only, a one-shot that settles in time (a staggered part counts its
+  delay), and a reduced-motion or Off rule. `node scripts/overlay-lint.js <theme> <kind> <file>` prints the report.
+  Run on Live's real pages, Paper's alert name reads 4.2:1 over a black frame. Nothing is switched on.
 - **Your look: the Icons choice shows what you chose and what it really does** (plan 148). The three choices now
   follow your account's choice when it arrives after the page has loaded (they kept showing this device's old one, over
   a page already drawn the account's way). Each sample screen now sets the choice the way a real page does instead of
