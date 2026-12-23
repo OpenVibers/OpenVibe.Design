@@ -486,9 +486,49 @@ const hidden = (n) => n.attrs.has('hidden')
     || /(^|;)\s*(display\s*:\s*none|visibility\s*:\s*hidden)/i.test(String(n.attrs.get('style') || ''))
     || (n.ns !== 'html' && (/^\s*none\s*$/i.test(String(n.attrs.get('display') || '')) || /^\s*hidden\s*$/i.test(String(n.attrs.get('visibility') || ''))));
 const filled = (n, ...names) => names.some((a) => String(n.attrs.get(a) || '').trim() !== '');
-// SVG that paints: a shape with its geometry, text, a picture or a use with what it points to. A <title>, <desc>,
+// SVG that paints: a shape with its geometry (a basic shape of some size), text, a picture or a use with what it points to. A <title>, <desc>,
 // <defs> or <symbol> alone paints nothing.
 const SVG_UNPAINTED = new Set(['title', 'desc', 'metadata', 'defs', 'symbol', 'clippath', 'mask', 'pattern', 'marker', 'lineargradient', 'radialgradient', 'filter', 'style', 'script']);
+// A basic shape's geometry defaults to 0, and a shape of no size paints nothing. The inline style's geometry property
+// wins over the attribute; an invalid one is dropped. A length is its number (any unit or percent); calc(), var() and
+// the like are taken as sized; "auto" is absent; a negative one in the style is dropped. Returns null when absent, 0 when it is no size.
+const LEN = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?([a-z]+|%)?$/i;
+function lengthOf(v) {
+    v = String(v).replace(/!\s*important\s*$/i, '').trim();
+    if (v === '' || /^auto$/i.test(v)) return null;
+    if (/^[a-z-]+\(/i.test(v)) return Infinity;
+    return LEN.test(v) ? Number(/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(v)[0]) : undefined;
+}
+function geometry(n, prop, css = true) {
+    if (css) {
+        const decl = String(n.attrs.get('style') || '').split(';').map((d) => /^\s*([a-z-]+)\s*:(.*)$/i.exec(d))
+            .filter((m) => m && m[1].toLowerCase() === prop).map((m) => lengthOf(m[2])).filter((v) => v !== undefined && !(v < 0));
+        if (decl.length) return decl[decl.length - 1];
+    }
+    if (!n.attrs.has(prop)) return null;
+    const v = lengthOf(n.attrs.get(prop));
+    return v === undefined ? null : v;
+}
+const positive = (v) => v !== null && v > 0;
+function sized(n) {
+    switch (n.name) {
+    case 'rect': return positive(geometry(n, 'width')) && positive(geometry(n, 'height'));
+    case 'circle': return positive(geometry(n, 'r'));
+    case 'ellipse': {
+        // SVG 2: an absent or auto rx or ry takes the other's value.
+        const rx = geometry(n, 'rx'); const ry = geometry(n, 'ry');
+        return positive(rx ?? ry) && positive(ry ?? rx);
+    }
+    case 'line': {
+        // x1..y2 are attributes only; a zero-length line paints a dot only with a round or square cap.
+        const at = (a) => geometry(n, a, false) ?? 0;
+        if (at('x1') !== at('x2') || at('y1') !== at('y2')) return true;
+        const cap = /(^|;)\s*stroke-linecap\s*:\s*([a-z]+)/i.exec(String(n.attrs.get('style') || ''));
+        return /^(round|square)$/i.test(cap ? cap[2] : String(n.attrs.get('stroke-linecap') || '').trim());
+    }
+    default: return true;
+    }
+}
 // Element.textContent: every descendant's text, a template's content aside.
 const textContent = (n) => n.text + n.children.filter((c) => c.name !== 'template').map(textContent).join('');
 
@@ -533,7 +573,7 @@ function blankGlyphs(html) {
             if (hidden(n) || SVG_UNPAINTED.has(n.name)) return false;
             if (n.name === 'path') return filled(n, 'd');
             if (n.name === 'polygon' || n.name === 'polyline') return filled(n, 'points');
-            if (['circle', 'ellipse', 'rect', 'line'].includes(n.name)) return true;
+            if (['circle', 'ellipse', 'rect', 'line'].includes(n.name)) return sized(n);
             if (n.name === 'text') return textContent(n).trim() !== '';
             if (n.name === 'image' || n.name === 'use') return filled(n, 'href', 'xlink:href');
             if (n.name === 'foreignobject') return shows(n);

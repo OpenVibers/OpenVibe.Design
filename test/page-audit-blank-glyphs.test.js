@@ -166,6 +166,18 @@ for (const unpainted of ['<i data-ov-icon="nope"><svg viewBox="0 0 24 24"><title
     '<span data-ov-icon="nope"><svg viewBox="0 0 24 24"/></span><b>Plans</b>']) {
     assert.equal(countOf(page(SHARED, unpainted)), 1, `paints nothing: ${unpainted}`);
 }
+// A basic shape's geometry defaults to 0: bare, zero, one-sided or zero-length shapes paint nothing, nor does a
+// size the inline style takes back to 0.
+for (const shape of ['<rect/>', '<rect width="9"/>', '<rect height="9"/>', '<rect width="0" height="9"/>', '<rect width="9" height="-1"/>', '<rect width="auto" height="9"/>',
+    '<rect width="9" height="9" style="height: 0"/>', '<circle/>', '<circle cx="12" cy="12"/>', '<circle r="0"/>', '<circle r="4" style="r:0px"/>',
+    '<ellipse/>', '<ellipse rx="4" ry="0"/>', '<ellipse rx="0"/>', '<line/>', '<line x1="3" y1="3" x2="3" y2="3" stroke="currentColor"/>', '<line x1="4" x2="4"/>']) {
+    assert.equal(countOf(page(SHARED, `<i data-ov-icon="nope"><svg viewBox="0 0 24 24">${shape}</svg></i>`)), 1, `a shape of no size: ${shape}`);
+}
+for (const shape of ['<rect width="9" height="9"/>', '<rect width="50%" height="1em"/>', '<rect style="width: 9px; height: 9px"/>', '<rect width="0" height="9" style="width:calc(1px + 1%)"/>',
+    '<rect width="9" height="9" style="height:-2px"/>', '<circle r="4"/>', '<circle style="r: 4px"/>', '<ellipse rx="4" ry="2"/>', '<ellipse rx="4"/>', '<ellipse style="ry:3"/>',
+    '<line x2="24"/>', '<line x1="1" y1="1" x2="1" y2="9"/>', '<line x1="3" y1="3" x2="3" y2="3" stroke-linecap="round"/>', '<line style="stroke-linecap: square"/>']) {
+    assert.equal(blankOf(page(SHARED, `<i data-ov-icon="nope"><svg viewBox="0 0 24 24">${shape}</svg></i>`)), null, `a sized shape paints: ${shape}`);
+}
 for (const painted of ['<i data-ov-icon="nope"><svg viewBox="0 0 24 24"><title>Plans</title><path d="M0 0h24"/></svg></i>', '<i data-ov-icon="nope"><svg><g><circle cx="12" cy="12" r="4"/></g></svg></i>',
     '<i data-ov-icon="nope"><svg><use href="#plans"/></svg></i>', '<i data-ov-icon="nope"><svg><text x="0" y="12">Plans</text></svg></i>', '<i data-ov-icon="nope"><img alt="Plans"></i>']) {
     assert.equal(blankOf(page(SHARED, painted)), null, `paints: ${painted}`);
@@ -174,7 +186,8 @@ for (const closed of ['<ul><li><i data-ov-icon="nope"><li>Plans</li></ul>', '<p>
     '<dl><dt><span data-ov-icon="nope"><dd>Plans</dd></dl>', '<table><tr><td><span data-ov-icon="nope"><td>Plans</td></tr></table>', '<p><span data-ov-icon="nope"><div>Plans</div>']) {
     assert.equal(countOf(page(SHARED, closed)), 1, `closed before its sibling: ${closed}`);
 }
-assert.equal(countOf(page(SHARED, '<span data-ov-icon="nope"><svg><rect/></svg><svg></span>')), 0, 'a painted child stays inside');
+assert.equal(countOf(page(SHARED, '<span data-ov-icon="nope"><svg><rect width="9" height="9"/></svg><svg></span>')), 0, 'a painted child stays inside');
+assert.equal(countOf(page(SHARED, '<span data-ov-icon="nope"><svg><rect/></svg><svg></span>')), 1, 'a bare rect inside paints nothing');
 for (const valid of ['<span data-ov-icon="nope"><div></span>Plans</div></span>', '<span data-ov-icon="gear"><i data-ov-icon="nope"></i></span>',
     '<svg class="svg-inline--fa fa-gear" viewBox="0 0 512 512" aria-hidden="true"><path d="M0 0h512v512z"/></svg>', '<i data-ov-icon="nope"><b>New</b></i> <p>Next</p>']) {
     assert.equal(blankOf(page(SHARED, valid)), null, `rendered: ${valid}`);
