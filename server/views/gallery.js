@@ -43,7 +43,22 @@ function gameLook(l, botUrl) {
     return `<span class="el-g-look el-g-look--game"><span class="el-g-mixer-ic" aria-hidden="true">${kit.icon('game')}</span><iframe src="${esc(`${bot}/stage/gallery/${encodeURIComponent(l.id)}?card=1`)}" loading="lazy" tabindex="-1" aria-hidden="true" title=""></iframe></span>`;
 }
 
+/**
+ * An agent's card: Actor's public blueprint, its glyph on the stage, opening that exact version on Actor (its page, Try
+ * it, Install and Remix stay on it). Design has no page of its own for one; the author is named only when it is OpenVibe.
+ */
+function agentCard(a) {
+    const by = [a.official ? 'OpenVibe' : 'A maker', `version ${a.version}`, plural(a.installs, 'install')].join(' · ');
+    return `<li class="el-g-card"><a href="${esc(a.href)}">
+<span class="el-g-look el-g-look--mixer"><span class="el-g-mixer-ic" aria-hidden="true">${kit.icon(a.glyph || 'robot') || kit.icon('robot')}</span></span>
+<span class="el-g-text"><span class="el-g-kind">Agent${a.remix ? ' · Remix' : ''}${a.official ? ` ${kit.badge('Official', 'accent')}` : ''}</span>
+<span class="el-g-title">${esc(a.name)}</span>
+<span class="el-g-summary">${esc(a.who || a.summary || '')}</span>
+<small class="el-g-by">${esc(by)}</small></span></a></li>`;
+}
+
 function card(l, botUrl) {
+    if (l.kind === 'agent') return agentCard(l);
     if (l.kind === 'game') {
         return `<li class="el-g-card"><a href="/gallery/${encodeURIComponent(l.slug)}">
 ${gameLook(l, botUrl)}
@@ -70,7 +85,7 @@ ${cardLook(l)}
 <small class="el-g-by">${esc(l.author && l.author.name || 'A maker')} · ${plural(l.installs, 'install')} · ${esc(ratingText(l.rating))}</small></span></a></li>`;
 }
 
-const KINDS = [['', 'All', 'grid'], ['element', 'Elements', 'spark'], ['pack', 'Packs', 'folder'], ['game', 'Stage games', 'game'], ['mixer', 'Robot mixers', 'robot']];
+const KINDS = [['', 'All', 'grid'], ['element', 'Elements', 'spark'], ['pack', 'Packs', 'folder'], ['game', 'Stage games', 'game'], ['mixer', 'Robot mixers', 'robot'], ['agent', 'Agents', 'smile']];
 const SORTS = [['new', 'Newest'], ['installs', 'Most installed'], ['rating', 'Best rated']];
 
 /** The kind filters (icon, name and count: rule 134) and the order, as links: crawlable, no script. */
@@ -84,14 +99,17 @@ function filters({ q, kind, sort, counts }) {
         return `/gallery${qs ? `?${qs}` : ''}`;
     };
     const n = (k) => (k ? counts[k] : counts.all);
-    const chips = KINDS.map(([k, label, ic]) => `<a class="el-g-chip" href="${esc(href(k, sort))}"${k === kind ? ' aria-current="page"' : ''}><span class="el-g-chip-ic">${kit.icon(ic)}</span><span>${label}</span><span class="el-g-n">${Number(n(k)) || 0}</span></a>`).join('');
+    const chips = KINDS.filter(([k]) => k !== 'agent' || counts.agent !== undefined).map(([k, label, ic]) => `<a class="el-g-chip" href="${esc(href(k, sort))}"${k === kind ? ' aria-current="page"' : ''}><span class="el-g-chip-ic">${kit.icon(ic)}</span><span>${label}</span><span class="el-g-n">${Number(n(k)) || 0}</span></a>`).join('');
     const order = SORTS.map(([s, label]) => `<a href="${esc(href(kind, s))}"${s === sort ? ' aria-current="true"' : ''}>${label}</a>`).join('');
     return `<div class="el-g-filters"><nav class="el-g-chips" aria-label="Kind">${chips}</nav><nav class="el-g-sort" aria-label="Order">${order}</nav></div>`;
 }
 
-function galleryPage({ listings = [], count = 0, counts = null, q = '', kind = '', sort = 'new', notice = null, botUrl = null } = {}) {
+function galleryPage({ listings = [], count = 0, counts = null, q = '', kind = '', sort = 'new', notice = null, botUrl = null, agentsUnread = false } = {}) {
     const n = counts || { all: count, element: kind === 'element' ? count : 0, pack: kind === 'pack' ? count : 0, mixer: kind === 'mixer' ? count : 0, game: kind === 'game' ? count : 0 };
-    const empty = q
+    const empty = kind === 'agent' && agentsUnread
+        ? kit.empty({ icon: 'cloud-off', title: 'Agents could not be read', text: 'Try again in a minute.' })
+        : kind === 'agent' && !q ? kit.empty({ icon: 'smile', title: 'No agents here yet', text: 'Make one on Actor and share it in public.' })
+        : q
         ? kit.empty({ icon: 'search', title: `Nothing matches “${q}”`, text: 'Try another word, or make the control you were looking for.', action: { href: '/create', label: 'Make one' } })
         : kit.empty({ icon: 'spark', title: 'Nothing here yet', text: 'Make a control with AI and publish it from its preview.', action: { href: '/create', label: 'Make one' } });
     const body = `<section class="el-page el-gallery">
