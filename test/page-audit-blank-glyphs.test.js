@@ -178,6 +178,24 @@ for (const shape of ['<rect width="9" height="9"/>', '<rect width="50%" height="
     '<line x2="24"/>', '<line x1="1" y1="1" x2="1" y2="9"/>', '<line x1="3" y1="3" x2="3" y2="3" stroke-linecap="round"/>', '<line style="stroke-linecap: square"/>']) {
     assert.equal(blankOf(page(SHARED, `<i data-ov-icon="nope"><svg viewBox="0 0 24 24">${shape}</svg></i>`)), null, `a sized shape paints: ${shape}`);
 }
+// A zero-length line's cap is read as CSS cascades it (headless Chrome's getComputedStyle agrees with each case): the
+// style's last valid declaration, an !important one first, over the attribute; an invalid one is dropped; "initial" is
+// butt; with none, or "inherit", the parent's. Its endpoints are attributes only: Blink has no x1..y2 property
+// (CSS.supports('x2', '1px') is false) and style="x2:…" leaves the line where its attributes put it.
+for (const shape of ['<line style="stroke-linecap:round;stroke-linecap:butt"/>', '<line stroke-linecap="round" style="stroke-linecap: butt"/>',
+    '<line stroke-linecap="round" style="stroke-linecap:initial"/>', '<g stroke-linecap="round"><line style="stroke-linecap:butt"/></g>',
+    '<g style="stroke-linecap:round"><line stroke-linecap="butt"/></g>', '<line style="stroke-linecap:round !important;stroke-linecap:butt !important"/>', '<line style="x2:24"/>']) {
+    assert.equal(countOf(page(SHARED, `<i data-ov-icon="nope"><svg viewBox="0 0 24 24">${shape}</svg></i>`)), 1, `a dot without a cap: ${shape}`);
+}
+for (const shape of ['<line style="stroke-linecap:butt;stroke-linecap:round"/>', '<line style="stroke-linecap:round;stroke-linecap:bogus"/>',
+    '<line style="stroke-linecap:round !important;stroke-linecap:butt"/>', '<line style="stroke-linecap: ROUND"/>', '<g stroke-linecap="square"><line/></g>',
+    '<g style="stroke-linecap:round"><g><line stroke-linecap="inherit"/></g></g>', '<g stroke-linecap="round"><line stroke-linecap="bogus"/></g>',
+    '<line x2="24" style="x2:0"/>']) {
+    assert.equal(blankOf(page(SHARED, `<i data-ov-icon="nope"><svg viewBox="0 0 24 24">${shape}</svg></i>`)), null, `a dot with a cap, or a line: ${shape}`);
+}
+for (const root of ['<svg viewBox="0 0 24 24" stroke-linecap="round">', '<svg viewBox="0 0 24 24" style="stroke-linecap: square">']) {
+    assert.equal(blankOf(page(SHARED, `<i data-ov-icon="nope">${root}<line x1="3" y1="3" x2="3" y2="3"/></svg></i>`)), null, `the svg's cap is inherited: ${root}`);
+}
 for (const painted of ['<i data-ov-icon="nope"><svg viewBox="0 0 24 24"><title>Plans</title><path d="M0 0h24"/></svg></i>', '<i data-ov-icon="nope"><svg><g><circle cx="12" cy="12" r="4"/></g></svg></i>',
     '<i data-ov-icon="nope"><svg><use href="#plans"/></svg></i>', '<i data-ov-icon="nope"><svg><text x="0" y="12">Plans</text></svg></i>', '<i data-ov-icon="nope"><img alt="Plans"></i>']) {
     assert.equal(blankOf(page(SHARED, painted)), null, `paints: ${painted}`);

@@ -535,6 +535,40 @@ function geometry(n, prop, css = true) {
     return v === undefined ? null : v;
 }
 const positive = (v) => v !== null && v > 0;
+// The computed stroke-linecap, as CSS cascades it: the inline style's last valid declaration (an !important one before
+// any other) wins over the presentation attribute; an invalid value is dropped; with neither, or "inherit", "unset",
+// "revert", the parent's (it is an inherited property); "initial" and the root are butt.
+const CAPS = /^(butt|round|square)$/; const CAP_INHERIT = /^(inherit|unset|revert|revert-layer)$/;
+const capMemo = new WeakMap();
+function ownCap(n) {
+    let own = null; let important = false;
+    for (const d of String(n.attrs.get('style') || '').split(';')) {
+        const m = /^\s*stroke-linecap\s*:(.*)$/i.exec(d);
+        if (!m) continue;
+        const imp = /!\s*important\s*$/i.test(m[1]);
+        const v = m[1].replace(/!\s*important\s*$/i, '').trim().toLowerCase();
+        if (!(CAPS.test(v) || CAP_INHERIT.test(v) || v === 'initial') || (important && !imp)) continue;
+        own = v; important = imp;
+    }
+    if (own === null && n.ns === 'svg' && n.attrs.has('stroke-linecap')) {
+        const v = String(n.attrs.get('stroke-linecap')).trim().toLowerCase();
+        if (CAPS.test(v) || v === 'inherit') own = v;
+    }
+    return own;
+}
+// Walked up without recursion (a page may nest deeply) and kept per element.
+function linecap(n) {
+    const chain = [];
+    for (let e = n; e && !capMemo.has(e); e = e.parent) chain.push(e);
+    const top = chain.length ? chain[chain.length - 1].parent : n;
+    let cap = top ? capMemo.get(top) : 'butt';
+    for (let k = chain.length - 1; k >= 0; k--) {
+        const own = ownCap(chain[k]);
+        if (own === 'initial') cap = 'butt'; else if (own !== null && !CAP_INHERIT.test(own)) cap = own;
+        capMemo.set(chain[k], cap);
+    }
+    return cap;
+}
 function sized(n) {
     switch (n.name) {
     case 'rect': return positive(geometry(n, 'width')) && positive(geometry(n, 'height'));
@@ -545,11 +579,12 @@ function sized(n) {
         return positive(rx ?? ry) && positive(ry ?? rx);
     }
     case 'line': {
-        // x1..y2 are attributes only; a zero-length line paints a dot only with a round or square cap.
+        // x1..y2 are attributes only (no browser has them as CSS properties: Blink's CSS.supports('x2', '1px') is
+        // false and style="x2:24" leaves the line where its attributes put it); a zero-length line paints a dot only
+        // with a round or square cap.
         const at = (a) => geometry(n, a, false) ?? 0;
         if (at('x1') !== at('x2') || at('y1') !== at('y2')) return true;
-        const cap = /(^|;)\s*stroke-linecap\s*:\s*([a-z]+)/i.exec(String(n.attrs.get('style') || ''));
-        return /^(round|square)$/i.test(cap ? cap[2] : String(n.attrs.get('stroke-linecap') || '').trim());
+        return linecap(n) !== 'butt';
     }
     default: return true;
     }
