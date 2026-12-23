@@ -352,13 +352,13 @@ const art = appIcon.svg({ site, maskable: false }); // Example art from openvibe
 <script src="/shared/ov-composer.js"></script>
 <script>
   // onSubmit receives { text, files, uploads, reply } and the composer stops the native form post.
-  // Return false (or throw) to keep the words in the box.
-  async function sendComment({ text }) {
-    const res = await fetch('/comments', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text }),
-    });
+  // Send the files with the words: the composer's + offers photos, so a text-only body would drop them.
+  // Return false (or throw) to keep the words and the photos in the box.
+  async function sendComment({ text, files }) {
+    const body = new FormData();
+    body.append('text', text);
+    for (const file of files) body.append('files', file);
+    const res = await fetch('/comments', { method: 'POST', body });
     return res.ok;
   }
   // The first composer inherits its ancestor's skin; the second names it directly.

@@ -78,6 +78,25 @@ const { boot, check, done } = require('./helpers/boot');
             const page = await t.get('/components/composer');
             assert.doesNotMatch(page.text, /onSend/, 'no callback the composer ignores');
         });
+
+        await check('the composer recipe sends the photos it offers, and the forum demo form is inert until its handler runs', async () => {
+            const { NOTES } = require('../server/views/component-notes');
+            const send = NOTES.composer.build.match(/async function sendComment\(([^)]*)\) \{[\s\S]*?\n  \}\n/);
+            assert.ok(send, 'the recipe has the send function');
+            assert.match(send[1], /\bfiles\b/, 'it takes the files the composer hands over');
+            assert.match(send[0], /FormData/);
+            assert.match(send[0], /append\('files', file\)/, 'every file goes with the words');
+            assert.doesNotMatch(send[0], /JSON\.stringify\(\{ text \}\)/, 'not words only');
+
+            const page = await t.get('/components/comment-thread');
+            assert.equal(page.status, 200);
+            const demo = page.text.slice(page.text.indexOf('cr-demo--comment-thread'));
+            const forms = demo.match(/<form\b[^>]*>/g) || [];
+            assert.ok(forms.length >= 1, 'the demo draws a composer form');
+            for (const tag of forms) assert.match(tag, /\sinert[\s>]/, 'no script, no post: ' + tag);
+            const script = await t.get('/js/component-registry.js');
+            assert.ok(script.text.indexOf("addEventListener('submit'") < script.text.indexOf("removeAttribute('inert')"), 'inert lifts only after the cancelling handler is installed');
+        });
     } finally { await t.close(); }
     done();
 })().catch(err => { console.error(err); process.exitCode = 1; });

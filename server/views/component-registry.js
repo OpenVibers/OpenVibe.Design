@@ -40,11 +40,14 @@ const demo = {
             { id: 3, message: 'Where can I get the same camera head?', anon_name: 'Demo reader', created_at: '2026-12-05T13:00:00Z' },
         ];
         const newest = sort === 'new';
-        return '<p class="ds-fine">Sample posts. Nothing you write here is sent.</p>' + thread.renderThread({
+        // The renderer's form posts to '#', which is this page. Until public/js/component-registry.js has installed
+        // its cancelling handler the form is inert, so a visitor without script cannot send a word anywhere.
+        const inertForms = (html) => html.replace(/<form(?=[\s>])/g, '<form inert');
+        return '<p class="ds-fine">Sample posts. Nothing you write here is sent.</p>' + inertForms(thread.renderThread({
             answer: { thread: { comment_count: 3 }, comments: newest ? comments.reverse() : comments },
             base: '/components/comment-thread', post: '#', signedIn: true, layout: 'forum', forumLink: false,
             attachmentsAllowed: false, sort: newest ? 'new' : 'top', replyId,
-        });
+        }));
     },
     'thread-composer': () => thread.composer({ action: '#', method: 'get', placeholder: 'Ask anything', tools: kit.sheetButton({ sheet: 'cr-options', label: 'Options', icon: 'more', iconOnly: false }), attach: { name: 'files' }, id: 'cr-composer' }) + kit.sheet({ id: 'cr-options', title: 'Options', body: kit.seg({ name: 'cr-model', label: 'Model', options: [['auto', 'Auto'], ['fast', 'Fast']], value: 'auto' }) }),
     chat: () => `<div class="cr-chat"><div class="cr-chat-views" role="group" aria-label="How messages look"><button type="button" class="ovk-btn ovk-btn--quiet" data-cr-chat-view="room" aria-pressed="true">Room lines</button><button type="button" class="ovk-btn ovk-btn--quiet" data-cr-chat-view="bubbles" aria-pressed="false">Bubbles</button></div><ol class="ovm-messages" id="cr-chat-list" aria-label="Demo conversation"></ol><div id="cr-chat-box"></div><p class="ds-fine">Hover a message (on a phone, tap it): reply, edit, translate and copy are one cluster at its corner. Edit puts the words in the box; Enter saves, Esc puts back what was there. The demo keeps its messages on this page.</p></div>`,

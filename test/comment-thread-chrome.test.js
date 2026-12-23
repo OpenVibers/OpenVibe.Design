@@ -80,6 +80,7 @@ async function waitFor(page, check, label) {
                     form.requestSubmit();
                     return prevented;
                 })()`), true, tag + ' demo does not send or save anything');
+                assert.equal(await p.evaluate('document.querySelector(".cr-demo--comment-thread form[inert]")'), null, tag + ' with script the demo form is live');
 
                 const newest = await p.evaluate('document.querySelectorAll("#comments [data-ovc-order]")[1].href');
                 await p.goto(newest, { quietMs: 150, maxMs: 6500 });
@@ -121,13 +122,17 @@ async function waitFor(page, check, label) {
                     const w = document.querySelector("#copied-composer").contentWindow;
                     w.__posts = [];
                     w.__native = [];
-                    w.fetch = async (url, init) => { w.__posts.push([String(url), init.method, JSON.parse(init.body).text]); return { ok: true }; };
+                    w.fetch = async (url, init) => {
+                        w.__posts.push([String(url), init.method, init.body.get('text'), init.body.getAll('files').map(f => f.name + ':' + f.size)]);
+                        return { ok: true };
+                    };
                     for (const id of ["forum-composer", "video-composer"]) {
                         const form = w.document.querySelector("#" + id + " form");
                         form.addEventListener("submit", (event) => { w.__native.push([id, event.defaultPrevented]); event.preventDefault(); });
                         const box = form.querySelector("textarea");
                         box.value = "Hello from " + id;
                         box.dispatchEvent(new w.Event("input", { bubbles: true }));
+                        form.__ovc.add([new w.File(["abc"], id + ".gif", { type: "image/gif" })]);
                         form.requestSubmit();
                     }
                 })()`);
@@ -136,13 +141,23 @@ async function waitFor(page, check, label) {
                     const w = document.querySelector("#copied-composer").contentWindow;
                     return { posts: w.__posts, native: w.__native, url: w.location.href };
                 })()`), {
-                    posts: [['/comments', 'POST', 'Hello from forum-composer'], ['/comments', 'POST', 'Hello from video-composer']],
+                    posts: [['/comments', 'POST', 'Hello from forum-composer', ['forum-composer.gif:3']], ['/comments', 'POST', 'Hello from video-composer', ['video-composer.gif:3']]],
                     native: [['forum-composer', true], ['video-composer', true]],
                     url: 'about:srcdoc',
                 }, tag + ' onSubmit ran once per send and the composer prevented the native submit');
                 assert.deepEqual(p.state.errors.filter(e => e.source === 'exception'), [], tag + ' no browser exceptions');
             } finally { await p.close(); }
         }
+        // Without script the demo form cannot be used, so nothing is posted to this page.
+        const bare = await chrome.openPage(browser, ctx, { width: 390, js: false });
+        try {
+            await bare.goto(t.base + '/components/comment-thread', { quietMs: 150, maxMs: 6500 });
+            assert.equal(bare.state.doc.status, 200, 'no-script demo page');
+            assert.deepEqual(await bare.evaluate(`(() => {
+                const forms = [...document.querySelectorAll('.cr-demo--comment-thread form')];
+                return { count: forms.length > 0, inert: forms.every(f => f.inert), focusable: forms.some(f => { f.querySelector('textarea').focus(); return document.activeElement === f.querySelector('textarea'); }) };
+            })()`), { count: true, inert: true, focusable: false }, 'without script the demo form is inert');
+        } finally { await bare.close(); }
         console.log('comment-thread-chrome: registry, forum layout, quoting, local-only composer, ordering and all copied composer recipes at 390/1280 in light/dark');
     } finally {
         await browser?.close();

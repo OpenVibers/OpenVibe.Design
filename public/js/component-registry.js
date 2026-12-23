@@ -7,6 +7,8 @@
         const form = event.target;
         if (form.closest('.cr-demo--comment-thread') || form.matches('form[action="#"]')) event.preventDefault();
     }, true);
+    // The server renders the demo's forms inert: with no script they cannot post. The handler above is now on.
+    root.querySelectorAll('.cr-demo--comment-thread form[inert]').forEach((form) => form.removeAttribute('inert'));
 
     // Mount the existing composer under the selected post. ov-thread.js supplies the quoted text and its format.
     const forum = root.querySelector('.cr-demo--comment-thread [data-ovc-thread]');
