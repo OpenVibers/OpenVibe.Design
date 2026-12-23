@@ -95,10 +95,31 @@ function createPageRoutes(ctx) {
         // look at"): ?wild=1 still shows them.
         page(res, 200, require('../views/marks-explore').explorePage({ tally, wild: req.query.wild === '1' }), req.viewer);
     });
+    // The whole brand as one versioned family: every file with its revision, size and an address that carries it.
+    r.get('/brand/family.json', (req, res) => {
+        res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=300').set('Access-Control-Allow-Origin', '*');
+        res.json(require('../brand-family').family({ base: layoutBase() }));
+    });
+    // The whole family in one ZIP named after its version: that name means these bytes, so it is kept for good. An old
+    // version is gone (404 names the current one); /brand/openvibe-brand.zip always leads to the current one.
+    r.get('/brand/openvibe-brand.zip', (req, res) => {
+        res.set('Cache-Control', 'public, max-age=300').redirect(302, `/brand/${require('../brand-family').family().zip.name}`);
+    });
+    r.get(/^\/brand\/openvibe-brand-([0-9a-f]{10})\.zip$/, (req, res) => {
+        const out = require('../brand-family').zip({ base: layoutBase() });
+        res.set('Access-Control-Allow-Origin', '*');
+        if (req.params[0] !== out.version) {
+            return res.status(404).set('Cache-Control', 'public, max-age=300').type('application/problem+json')
+                .json({ type: 'about:blank', title: 'Not the current brand version', status: 404, code: 'brand_version_gone', current: out.name, detail: `The brand is now version ${out.version}: /brand/${out.name}` });
+        }
+        res.set('Cache-Control', 'public, max-age=31536000, immutable').type('application/zip').attachment(out.name).send(out.bytes);
+    });
     r.get('/brand/:file', (req, res) => {
         const svg = brandView.file(req.params.file);
         if (!svg) return page(res, 404, views.notFound(), req.viewer);
-        res.set('Cache-Control', 'public, max-age=86400').set('Access-Control-Allow-Origin', '*').type('image/svg+xml').send(svg);
+        // ?v=<its revision> names these exact bytes, so it may be kept for good; any other address is a day's copy.
+        const pinned = req.query.v && req.query.v === require('../brand-family').svgRev(req.params.file);
+        res.set('Cache-Control', pinned ? 'public, max-age=31536000, immutable' : 'public, max-age=86400').set('Access-Control-Allow-Origin', '*').type('image/svg+xml').send(svg);
     });
     // ── How OpenVibe moves: the mark's motion and the shared effects kit (plan L45) ──
     r.get('/motion', (req, res) => page(res, 200, motionView.motionPage({ base: layoutBase() }), req.viewer));

@@ -28,7 +28,7 @@ const { FILES, STATES } = require('../server/views/brand');
             assert.ok(html.includes('/shared/ov-mark.js&quot; async&gt;&lt;/script&gt;'), 'the script snippet');
             assert.ok(html.includes('require(&#39;openvibe-shared/mark&#39;)'), 'the Node snippet');
             assert.ok(html.includes('/shared/ov-brand.woff2'), 'the font snippet');
-            for (const f of FILES) assert.ok(html.includes(`href="/brand/${f.name}" download="${f.name}"`), `the ${f.label} file`);
+            for (const f of FILES) assert.match(html, new RegExp(`href="/brand/${f.name.replace(/\./g, '\\.')}\\?v=[0-9a-f]{10}" download="${f.name.replace(/\./g, '\\.')}"`), `the ${f.label} file, at its revision`);
             assert.ok(html.includes(mark.COLORS.o) && html.includes(mark.COLORS.v), 'its two colours');
             assert.ok(html.includes('/css/brand.css') && html.includes('/js/brand.js'), 'its style and demos');
         });
