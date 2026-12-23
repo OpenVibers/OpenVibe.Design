@@ -16,6 +16,8 @@
  *                                       the regular also ov-glyphs.<ext>), the sprite, the CSS, the code points, and
  *                                       ov-glyphs-svg.zip with every glyph
  *   GET  /icons/font-awesome-alternative  how to switch, and what keeps working
+ *   GET  /icons/marks                   each live site's ring mark, glyph and solid twin (plan 292); as data at
+ *                                       GET /api/v1/glyphs/marks
  *   GET  /icons/migrate, POST /icons/migrate   paste a page or code: every Font Awesome, Lucide, Material or MUI icon in
  *                                       it with its OpenVibe twin (L50 step 4); POST /api/v1/glyphs/migrate as data
  *   GET  /icons/kit, POST /icons/kit    pick glyphs, get a font with only those (WOFF2, TTF, CSS, code points) as a ZIP
@@ -44,6 +46,10 @@ const { createReferenceSearch, rightsOf } = require('../glyphs/references');
 const { suggest } = require('../glyphs/suggest');
 const { createGlyphPrice } = require('../glyphs/price');
 const formats = require('../glyphs/formats');
+const { siteMarks } = require('../glyphs/site-marks');
+const { siteMarksPage } = require('../views/site-marks');
+const SHARED_VERSION = require('openvibe-shared/package.json').version;
+const CONTRACTS_VERSION = require('openvibe-contracts/package.json').version;
 const fs = require('fs');
 const path = require('path');
 
@@ -182,6 +188,10 @@ function createIconRoutes(ctx) {
     });
 
     r.get('/icons/font-awesome-alternative', (req, res) => send(res, 200, faAlternativePage({ base: baseUrl() }), { viewer: req.viewer }));
+
+    // The site mark receipt (plan 292): each live site's ring mark, glyph and solid twin in the packages this build pins.
+    r.get('/icons/marks', (req, res) => send(res, 200, siteMarksPage({ receipt: siteMarks(), shared: SHARED_VERSION }), { viewer: req.viewer }));
+    r.get('/api/v1/glyphs/marks', (req, res) => res.set(OPEN).set('Cache-Control', 'public, max-age=3600').json({ shared: SHARED_VERSION, contracts: CONTRACTS_VERSION, ...siteMarks() }));
 
     // Switching from another set (L50 step 4). The text is only read, never stored, fetched from or run.
     const bigForm = express.urlencoded({ extended: false, limit: '450kb' });

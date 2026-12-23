@@ -3,6 +3,10 @@
 
 ## Unreleased — a plain Stop
 
+- **/brand's Files row, checked in a browser** (plan 149): at 1280 px the file cards in one row are now one height
+  (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
+  the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,
+  44 px targets, "Download all" is the ZIP family.json names, and every card downloads.
 - **Icon references say what their licence allows** (plan 291). Each reference the glyph drafter finds is labelled
   from its licence: credit the author, no credit needed, no commercial use, keeps its own licence, no changes allowed,
   or rights unknown. Only a reference whose licence lets a changed copy become MIT is named to the model; the others
