@@ -3,6 +3,10 @@
 
 ## Unreleased — a plain Stop
 
+- **/brand's Files row, checked in a browser** (plan 149): at 1280 px the file cards in one row are now one height
+  (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
+  the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,
+  44 px targets, "Download all" is the ZIP family.json names, and every card downloads.
 - **The brand is one versioned family** (plan 149): `GET /brand/family.json` lists every file /brand offers (the
   mark's SVGs, the kit's pictures, the motion, the brand face and the app icon) with its revision, its size and an
   address that carries the revision, plus one version for the whole family and the openvibe-shared release it came
