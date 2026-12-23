@@ -12,6 +12,12 @@
  *
  * Every revision is the first 10 hex of the SHA-256 of the bytes served (Design's own assets) or the revision
  * openvibe-shared already puts in its URL (the font and the app icon), so it changes exactly when the file does.
+ *
+ * The family version is the revision of everything the ZIP packs except its own name and the site's address: every
+ * file's bytes, name, kind, label and address, and what family.json says about the mark and the type. So one ZIP name
+ * always means the same bytes. `shared` (the openvibe-shared release this server runs) is not part of the brand: it
+ * is in the served family.json and on the page, but not in the version and not in the ZIP, so a Shared release that
+ * leaves every brand file as it was keeps the version, and the ZIP under it, byte for byte.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -68,20 +74,36 @@ function entries() {
 
 const zipName = (version) => `openvibe-brand-${version}.zip`;
 
-function family({ base = '' } = {}) {
-    const at = String(base).replace(/\/+$/, '');
-    const files = entries().map(({ read, ...f }) => f);
-    // One version for the family: it changes when any file's bytes, name or address change, and only then.
-    const version = rev(files.map((f) => `${f.name} ${f.rev} ${f.url}`).join('\n'));
+/** What the ZIP's family.json says, less the version, its name and the site's address: the source of the version. */
+function described() {
     return {
         family: 'openvibe-brand',
-        version,
-        shared: SHARED_VERSION,
         mark: { source: 'openvibe-shared/mark', name: 'Pair', colors: { ...mark.COLORS }, forms: Object.keys(mark.FORMS || {}), heavyAtOrBelowPx: 22 },
         type: { names: { family: 'Nunito', weights: [800, 900], file: 'ov-brand.woff2' }, text: { family: 'Inter', fallback: 'system-ui' } },
+        files: entries().map(({ read, ...f }) => f),
+    };
+}
+
+/** The family at this base; `packed` is the copy the ZIP holds (without the server's openvibe-shared release). */
+function build({ base = '' } = {}) {
+    const at = String(base).replace(/\/+$/, '');
+    const { family: id, mark: markInfo, type, files } = described();
+    // One version for the family: it changes when anything the ZIP packs changes (a file's bytes, name, kind, label
+    // or address, or what is said about the mark and the type), and only then.
+    const version = rev(JSON.stringify({ family: id, mark: markInfo, type, files }));
+    const packed = {
+        family: id,
+        version,
+        mark: markInfo,
+        type,
         zip: { name: zipName(version), url: `${at}/brand/${zipName(version)}` },
         files: files.map((f) => ({ ...f, url: at + f.url })),
     };
+    return { packed, served: { family: id, version, shared: SHARED_VERSION, ...packed } };
+}
+
+function family({ base = '' } = {}) {
+    return build({ base }).served;
 }
 
 // Media is already packed, so it is stored as it is (level 0); text is deflated.
@@ -90,11 +112,12 @@ let zipped = null;
 
 /** The whole family as one ZIP, named after its version: a folder per kind, family.json and a README at the top. */
 function zip({ base = '' } = {}) {
-    const fam = family({ base });
+    // Everything packed comes from `fam` (the version's own source) and the files, never from the Shared release.
+    const fam = build({ base }).packed;
     const key = `${fam.version} ${base}`;
     if (zipped && zipped.key === key) return zipped.out;
     const dir = fam.zip.name.replace(/\.zip$/, '');
-    const readme = `The OpenVibe brand, version ${fam.version} (openvibe-shared ${fam.shared})
+    const readme = `The OpenVibe brand, version ${fam.version}
 
 mark/    the mark as SVG
 kit/     profile pictures, logos and banners

@@ -10,7 +10,9 @@
   its revision and shows the family version.
 - **The whole brand in one ZIP** (plan 149): /brand offers `openvibe-brand-<version>.zip` next to family.json, with
   every family file in a folder per kind (mark, kit, motion, font, icon), family.json and a README. The name is the
-  family version, so it is kept for good; an old version answers 404 with the current name, and
+  family version, which covers everything the ZIP packs (each file's bytes, name, kind, label and address, and what
+  family.json says about the mark and the type); the server's openvibe-shared release is left out of the ZIP, so a
+  Shared release that changes no brand file keeps the name and its bytes. The name is kept for good; an old version answers 404 with the current name, and
   `/brand/openvibe-brand.zip` always leads to the current one.
 - **Your look: the Icons choice shows what you chose and what it really does** (plan 148). The three choices now
   follow your account's choice when it arrives after the page has loaded (they kept showing this device's old one, over

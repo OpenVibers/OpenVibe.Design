@@ -52,9 +52,11 @@ function unzip(buf) {
             assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable', 'the name means these bytes');
             assert.equal(res.headers.get('access-control-allow-origin'), '*');
             const files = unzip(res.buffer);
-            assert.deepEqual(JSON.parse(files[`${dir}/family.json`].toString()), fam, 'the same list the site serves');
+            const { shared, ...packed } = fam;
+            assert.deepEqual(JSON.parse(files[`${dir}/family.json`].toString()), packed, 'the list the site serves, less the server\'s Shared release');
             const readme = files[`${dir}/README.txt`].toString();
-            assert.ok(readme.includes(fam.version) && readme.includes(fam.shared), 'the README names the version');
+            assert.ok(readme.includes(fam.version), 'the README names the version');
+            assert.ok(!readme.includes(shared), 'and not the Shared release, which is not part of it');
             assert.equal(Object.keys(files).length, fam.files.length + 2, 'nothing else in it');
             for (const f of fam.files) {
                 const got = files[`${dir}/${f.kind}/${f.name}`];
@@ -76,6 +78,34 @@ function unzip(buf) {
             const latest = await t.get('/brand/openvibe-brand.zip');
             assert.equal(latest.status, 302);
             assert.equal(latest.headers.get('location'), `/brand/${name}`);
+        });
+
+        // One ZIP name, one set of bytes: whatever changes what the ZIP packs changes its name, and what does not
+        // change its name leaves its bytes alone. A fresh load of the module stands for a restart after a deploy.
+        const FAMILY = require.resolve('../server/brand-family');
+        const fresh = () => { delete require.cache[FAMILY]; return require(FAMILY).zip({ base: BASE }); };
+        const holdsContract = (label, change, undo) => {
+            const before = fresh();
+            change();
+            let after;
+            try { after = fresh(); } finally { undo(); delete require.cache[FAMILY]; }
+            if (after.version === before.version) assert.ok(after.bytes.equals(before.bytes), `${label}: the same name ${before.name} now holds other bytes`);
+            return { before, after };
+        };
+
+        await check('same-assets-new-shared-release: a Shared release that leaves every file keeps the version and its bytes', async () => {
+            const pkg = require('openvibe-shared/package.json');
+            const was = pkg.version;
+            const { before, after } = holdsContract('a new Shared release', () => { pkg.version = `${was}-next.1`; }, () => { pkg.version = was; });
+            assert.equal(after.version, before.version, 'no brand file changed, so neither does the version');
+            assert.equal((await t.get('/brand/family.json')).json().shared, was, 'the served list still names the release');
+        });
+
+        await check('a changed label is a new version, never new bytes under the old name', async () => {
+            const { KIT } = require('../server/views/brand');
+            const was = KIT[0][1];
+            const label = holdsContract('a new kit label', () => { KIT[0][1] = `${was}, renamed`; }, () => { KIT[0][1] = was; });
+            assert.notEqual(label.after.version, label.before.version, 'what family.json says is part of the version');
         });
     } finally {
         await t.close();

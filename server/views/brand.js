@@ -187,7 +187,7 @@ mark.svg({ form: 'heavy' });        // 22 px and under`;
     <div><h3>The names&rsquo; face</h3>${kit.snippet({ code: useFont, id: 'br-use-font', label: 'Copy the CSS' })}</div>
   </div>
   <h3 class="br-files-h">Files</h3>
-  <p class="br-family">Brand version <code>${esc(famVersion)}</code>, from openvibe-shared ${esc(famShared)}. Every file below, the pictures and the motion, with its version and size: <a href="/brand/family.json">family.json</a>. The version changes only when a file does.</p>
+  <p class="br-family">Brand version <code>${esc(famVersion)}</code>, from openvibe-shared ${esc(famShared)}. Every file below, the pictures and the motion, with its version and size: <a href="/brand/family.json">family.json</a>. The version changes only when the brand does: a file, or what the list says about it.</p>
   <div class="br-family-acts">${kit.button({ href: `/brand/${famZip.name}`, label: `Download all · ZIP, ${humanSize(famZip.bytes.length)}`, icon: 'download', attrs: { 'data-br-zip': famZip.name } })}${kit.button({ href: '/brand/family.json', label: 'family.json', kind: 'quiet', icon: 'code' })}</div>
   <ul class="br-files">${FILES.map((f) => `<li><a href="${esc(svgHref(f.name))}" download="${esc(f.name)}"><span class="br-file-art${f.tone === 'white' ? ' is-white' : ''}">${art({ form: f.form, tone: f.tone, wide: f.wide })}</span><span><b>${esc(f.label)}</b><small>${esc(f.note)} · SVG</small></span></a></li>`).join('')}
     <li><a href="${esc(appIcons.url('network', 512))}" download="openvibe-app-icon-512.png"><span class="br-file-art"><img src="${esc(appIcons.url('network', 192))}" width="40" height="40" alt=""></span><span><b>App icon</b><small>512 px · PNG</small></span></a></li>
