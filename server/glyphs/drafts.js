@@ -167,9 +167,9 @@ function createGlyphDrafts({ db, ai, clock = { now: () => Date.now() }, guests =
             }
             const geo = report ? { scores: report.scores, offset: report.offset, flags: report.flags, snapped, method: way, notes } : { method: way, notes };
             const row = { id: id(), subject: who, name: n, sentence: what, svg: fitted.svg, solid_svg: sol.ok ? sol.svg : null,
-                styles: requestedStyles, references, provider: answer.provider, model: answer.model, status: 'draft', created_at: iso(), geometry: geo };
+                styles: requestedStyles, references, references_lookup: lookup || { status: 'not_asked' }, provider: answer.provider, model: answer.model, status: 'draft', created_at: iso(), geometry: geo };
             await db.exec('INSERT INTO glyph_drafts (id, subject, name, sentence, svg, solid_svg, provider, model, status, created_at, styles_json, references_json, geometry_json, references_lookup) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
-                [row.id, row.subject, row.name, row.sentence, row.svg, row.solid_svg, row.provider, row.model, row.status, row.created_at, JSON.stringify(row.styles), JSON.stringify(row.references), JSON.stringify(geo), JSON.stringify(lookup || { status: 'not_asked' })]);
+                [row.id, row.subject, row.name, row.sentence, row.svg, row.solid_svg, row.provider, row.model, row.status, row.created_at, JSON.stringify(row.styles), JSON.stringify(row.references), JSON.stringify(geo), JSON.stringify(row.references_lookup)]);
             kept.push(row);
         }
         if (!list.length) refused.push('the model answered no candidates');

@@ -96,6 +96,30 @@ const ref = (name, license) => ({ name, set: 'set', title: `Set: ${name}`, autho
         assert.equal(by['tub-old'].references_lookup, null);
         assert.equal(by['tub-old'].references[0].rights.informs, false);
         assert.equal(by['tub-found'].references.find((r) => r.license === 'MIT').rights.credit, 'required');
-    } finally { server.close(); await tdb.close(); }
+    } finally { server.close(); }
+
+    // A new draft's own answer (POST /api/v1/glyphs/draft) says the same as the list: each reference's rights, and how
+    // the lookup went, so a caller can tell a failed search from an empty one without asking the list again.
+    let answer = { status: 'found', source: 'exchange', fallback: false, withheld: 0, references: [
+        { name: 'nc-tub', setName: 'NC', license: 'CC-BY-NC-4.0', preview: 'https://cdn.test/nc.svg', source: 'exchange' }] };
+    const search = async () => answer;
+    const signedIn = express();
+    signedIn.use((req, _res, next) => { req.viewer = { kind: 'user', subject: 'usr_2' }; next(); });
+    signedIn.use(createIconRoutes({ config: {}, s: { db }, ai, glyphDrafts: createGlyphDrafts({ db, ai, referenceSearch: search }), glyphPrice: {}, referenceSearch: search, log: { warn() {}, log() {} } }));
+    const api = await new Promise((resolve) => { const s = http.createServer(signedIn); s.listen(0, '127.0.0.1', () => resolve(s)); });
+    try {
+        const post = async (name) => {
+            const res = await fetch(`http://127.0.0.1:${api.address().port}/api/v1/glyphs/draft`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, sentence: 'a tub', method: 'write' }) });
+            assert.equal(res.status, 201);
+            return (await res.json()).kept[0];
+        };
+        const nc = await post('tub-api-nc');
+        assert.deepEqual([nc.references[0].rights.commercial, nc.references[0].rights.informs], ['not allowed', false], 'a new draft names its references\' rights');
+        assert.equal(nc.references_lookup.status, 'found');
+        answer = { status: 'unavailable', source: null, fallback: true, withheld: 0, references: [] };
+        const failed = await post('tub-api-down');
+        assert.deepEqual(failed.references, []);
+        assert.deepEqual(failed.references_lookup, { status: 'unavailable', source: null, fallback: true, withheld: 0 }, 'a failed search is said in the answer, not shown as none');
+    } finally { api.close(); await tdb.close(); }
     console.log('glyph reference rights: licences labelled, only MIT-compatible ones inform a glyph, failed/empty/withheld lookups kept apart');
 })().catch((err) => { console.error(err); process.exit(1); });
