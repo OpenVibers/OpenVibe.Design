@@ -264,8 +264,10 @@ ${versionDetail(v)}</span></li>`).join('');
 <div class="dv-vcontrols">
 <form method="post" action="/d/${encodeURIComponent(design.id)}/undo">${keyInput}<button type="submit"${pick && pick.canUndo ? '' : ' disabled'}>Undo</button></form>
 <form method="post" action="/d/${encodeURIComponent(design.id)}/redo">${keyInput}<button type="submit"${pick && pick.canRedo ? '' : ' disabled'}>Redo</button></form>
+${pick ? `<a class="dv-download" href="/api/v1/designs/${encodeURIComponent(design.id)}/export.html${editKey ? `?key=${encodeURIComponent(editKey)}` : ''}" download>Download HTML</a>` : ''}
 </div>
 ${versions.length ? `<ol class="dv-vlist" id="dv-vlist">${versionRows}</ol>` : '<p class="dv-fine">Pick a frame; its HTML becomes version 1. Every accepted edit adds a version and nothing is deleted.</p>'}
+${pick ? '<p class="dv-fine">Download HTML saves the version marked now as one file, in this look.</p>' : ''}
 </details>`;
     const chatPanel = design.kind === 'element' ? '' : `<form class="dv-chat" id="dv-chat-form" method="post" action="/d/${encodeURIComponent(design.id)}/edit">
 ${keyInput}
