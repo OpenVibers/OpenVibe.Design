@@ -196,6 +196,70 @@ for (const shape of ['<line style="stroke-linecap:butt;stroke-linecap:round"/>',
 for (const root of ['<svg viewBox="0 0 24 24" stroke-linecap="round">', '<svg viewBox="0 0 24 24" style="stroke-linecap: square">']) {
     assert.equal(blankOf(page(SHARED, `<i data-ov-icon="nope">${root}<line x1="3" y1="3" x2="3" y2="3"/></svg></i>`)), null, `the svg's cap is inherited: ${root}`);
 }
+// The review of ba6cff08: the dot did not read the page's CSS. A zero-length line's cap, and a shape's size (its twin),
+// come from the cascade over the style attribute, the page's <style> sheets and the presentation attribute, as Blink
+// computes them (headless Chrome's getComputedStyle and getBBox agree with every case here): a sheet's rule over the
+// attribute, the style attribute over a rule, !important first, specificity and order, print media and a sheet of
+// another type left out, comments as nothing, var() followed, "initial" the initial value. Where the audit cannot
+// settle the rule (@supports, @layer, nesting, a size query, :not()) the shape counts as drawn.
+const DOT_BLANK = [
+    ['<style>line{stroke-linecap:butt}</style>', '<line stroke-linecap="round"/>'],
+    ['<style>#d{stroke-linecap:butt} line{stroke-linecap:round}</style>', '<line id="d"/>'],
+    ['<style media="print">line{stroke-linecap:round}</style>', '<line/>'],
+    ['<style>@media print{line{stroke-linecap:round}}</style>', '<line/>'],
+    ['<style type="text/plain">line{stroke-linecap:round}</style>', '<line/>'],
+    ['<style>.y line{stroke-linecap:round}</style>', '<g class="x"><line/></g>'],
+    ['<style>svg>line{stroke-linecap:round}</style>', '<g><line/></g>'],
+    ['', '<g stroke-linecap="round"><line stroke-linecap="initial"/></g>'],
+    ['', '<line stroke-linecap="round" style="stroke-linecap:var(--nope)"/>'],
+    ['<style>line{stroke-linecap:round!important}</style>', '<line style="stroke-linecap:butt!important"/>'],
+    ['', '<line style="stroke-linecap:round;stroke-lineca\\70:butt"/>'],
+    ['<style>line{stroke-linecap:initial}</style>', '<g stroke-linecap="round"><line/></g>'],
+    ['<style>circle{r:0}</style>', '<circle cx="5" cy="5" r="4"/>'],
+    ['<style>circle{r:0!important}</style>', '<circle cx="5" cy="5" style="r:4px"/>'],
+    ['<style>rect{width:0}</style>', '<rect width="9" height="9"/>'],
+];
+for (const [head, shape] of DOT_BLANK) {
+    assert.equal(countOf(page(SHARED + head, `<i data-ov-icon="nope"><svg viewBox="0 0 24 24">${shape}</svg></i>`)), 1, `draws nothing: ${head}${shape}`);
+}
+const DOT_DRAWN = [
+    ['<style>line{stroke-linecap:round}</style>', '<line/>'],
+    ['<style>.ic{stroke-linecap:round}</style>', '<g class="ic"><line/></g>'],
+    ['<style>svg{stroke-linecap:round}</style>', '<line/>'],
+    ['', '<line style="/* c */ stroke-linecap:round"/>'],
+    ['', '<line style="stroke-linecap:/*x*/round"/>'],
+    ['', '<line stroke-linecap="round" style="/*;stroke-linecap:butt*/"/>'],
+    ['', '<g style="--c:round"><line style="stroke-linecap:var(--c)"/></g>'],
+    ['<style>:root{--c:round}</style>', '<line style="stroke-linecap:var(--c)"/>'],
+    ['', '<line style="stroke-linecap:var(--c, round)"/>'],
+    ['<style>:root{--c:round}</style>', '<line stroke-linecap="var(--c)"/>'],
+    ['<style>line{stroke-linecap:butt}</style>', '<line style="stroke-linecap:round"/>'],
+    ['<style>line{stroke-linecap:round!important}</style>', '<line style="stroke-linecap:butt"/>'],
+    ['<style>line{stroke-linecap:butt} line{stroke-linecap:round}</style>', '<line/>'],
+    ['<style>@media screen{line{stroke-linecap:round}}</style>', '<line/>'],
+    ['', '<style>line{stroke-linecap:round}</style><line/>'],
+    ['<style>[data-dot]{stroke-linecap:round}</style>', '<line data-dot=""/>'],
+    ['<style>/* line{stroke-linecap:butt} */line{stroke-linecap:round}</style>', '<line/>'],
+    ['<style>.a\\:b line{stroke-linecap:round}</style>', '<g class="a:b"><line/></g>'],
+    ['<style>LINE{stroke-linecap:round}</style>', '<line/>'],
+    ['<style type="TEXT/CSS">line{stroke-linecap:round}</style>', '<line/>'],
+    ['<style>@supports (display:grid){line{stroke-linecap:round}}</style>', '<line/>'],
+    ['<style>@layer a{line{stroke-linecap:round}}</style>', '<line stroke-linecap="butt"/>'],
+    ['<style>svg{& line{stroke-linecap:round}}</style>', '<line/>'],
+    ['<style>@media (min-width:1px){line{stroke-linecap:round}}</style>', '<line/>'],
+    ['<style>line:not(.x){stroke-linecap:round}</style>', '<line/>'],
+    ['<style>rect{width:9px;height:9px}</style>', '<rect/>'],
+    ['', '<rect style="/*c*/width:9px;height:9px"/>'],
+    ['<style>:root{--w:9px}</style>', '<rect style="width:var(--w);height:var(--w)"/>'],
+    ['<style>circle{r:0}</style>', '<circle cx="5" cy="5" r="4" style="r:4px"/>'],
+    ['<style>g{r:4px}</style>', '<g><circle cx="5" cy="5" style="r:inherit"/></g>'],
+    ['<style>ellipse{rx:4px}</style>', '<ellipse cx="5" cy="5"/>'],
+];
+for (const [head, shape] of DOT_DRAWN) {
+    assert.equal(blankOf(page(SHARED + head, `<i data-ov-icon="nope"><svg viewBox="0 0 24 24">${shape}</svg></i>`)), null, `draws: ${head}${shape}`);
+}
+// The same reading decides which <style> imports Font Awesome: a sheet of another type imports nothing.
+assert.equal(countOf(page(`${SHARED}<style type="text/plain">@import url("/css/fontawesome/all.css");</style>`, FA_ZZ)), 1);
 for (const painted of ['<i data-ov-icon="nope"><svg viewBox="0 0 24 24"><title>Plans</title><path d="M0 0h24"/></svg></i>', '<i data-ov-icon="nope"><svg><g><circle cx="12" cy="12" r="4"/></g></svg></i>',
     '<i data-ov-icon="nope"><svg><use href="#plans"/></svg></i>', '<i data-ov-icon="nope"><svg><text x="0" y="12">Plans</text></svg></i>', '<i data-ov-icon="nope"><img alt="Plans"></i>']) {
     assert.equal(blankOf(page(SHARED, painted)), null, `paints: ${painted}`);
@@ -251,6 +315,17 @@ assert.deepEqual([...faCss.matchAll(/\n\.fa-([a-z0-9-]+)::before/g)].map((m) => 
     assert.equal(timed('terms and headings', fill('<dt><h1>')), null);
     assert.equal(timed('stray cells', fill('</td><g><tr>')), null);
     assert.equal(timed('comments then links', '<!---->'.repeat(21000) + '<link>'.repeat(60000)), null);
+    // The page's CSS against its shapes: every rule tried on every dot, a token sheet followed through var(), universal
+    // rules, many width rules for many rects. Past the cascade's budget a shape counts as drawn.
+    const half = (unit) => unit.repeat(Math.floor((MAX_BYTES / 2 - 200) / unit.length));
+    const DOT = '<i data-ov-icon="nope"><svg><line/></svg></i>';
+    assert.equal(timed('cap rules and dots', `<style>${half('line{stroke-linecap:round}')}</style>${half(DOT)}`), null);
+    timed('butt rules and dots', `<style>${half('line{stroke-linecap:butt}')}</style>${half(DOT)}`);
+    timed('universal rules', `<style>${half('*{stroke-linecap:butt}')}</style>${half(DOT)}`);
+    timed('descendant rules, deep', `<style>${half('a b c d e f g h line{stroke-linecap:butt}')}</style>${'<span>'.repeat(3000)}${half(DOT)}`);
+    assert.equal(timed('a token followed through var()', `<style>:root{${half('--c:round;')}}</style>${half('<i data-ov-icon="nope"><svg><line style="stroke-linecap:var(--c)"/></svg></i>')}`), null);
+    timed('width rules and rects', `<style>${half('.w{width:1px}')}</style>${half('<i data-ov-icon="nope"><svg><rect class="w"/></svg></i>')}`);
+    timed('nested at-rules', `<style>${half('@media screen{')}</style>${half(DOT)}`);
     // Past the limit, as in Chrome, an element holds nothing: what it would hold goes in beside it. So text there is no
     // icon's fallback, an end tag closes the element it names there, and a drawn icon there is still drawn.
     const deep = '<div>'.repeat(600);
