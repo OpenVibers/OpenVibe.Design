@@ -44,6 +44,8 @@ const rezip = (n, swap) => {
             assert.deepEqual(body.formats.map((f) => f.id), ['css', 'component', 'favicon-png']);
             for (const f of body.formats) assert.equal(f.carries, body.list.codePoints, f.id);
             assert.ok(body.list.codePoints === glyphs.NAMES.length && body.list.codePoints > 200);
+            const llms = await t.get('/llms-full.txt');
+            assert.ok(llms.text.includes('favicon set against the same code points at GET /api/v1/glyphs/parity/web'), 'the discovery file names the check');
         });
 
         await check('callers at the same time share one build of what this site serves', async () => {
