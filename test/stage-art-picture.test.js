@@ -6,7 +6,8 @@
  *   - signed out is refused, and a cookie write from another site is refused;
  *   - on: a free dry-run quote for the approved model, that price reserved, the picture made with that model and the
  *     quote as its ceiling, and the reservation settled at the lower final price (the rest goes back);
- *   - no reported cost keeps the whole price counted; an AI refusal gives it all back; AI not answering in time keeps it;
+ *   - no reported cost keeps the whole price counted; a refusal from before any model gives it all back; AI not answering,
+ *     a 5xx, a broken poll or a run that failed after the model keeps it;
  *   - a quote for another model, with no price, or over the budget is refused before anything is reserved or made.
  *   node test/stage-art-picture.test.js
  */
@@ -29,6 +30,8 @@ function startAi() {
         req.on('end', () => {
             const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
             const url = new URL(req.url, 'http://x');
+            // A run AI answered 202 (still running) for: the poll answers what `st.poll` says.
+            if (req.method === 'GET' && url.pathname.startsWith('/api/v1/runs/')) return json(st.poll || 500, { code: 'internal', detail: 'AI broke while the run was going' });
             if (req.method !== 'POST' || url.pathname !== '/api/v1/runs') return json(404, { code: 'not_found' });
             const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
             st.calls.push(body);
@@ -36,10 +39,15 @@ function startAi() {
             const id = `run_${st.calls.length}`;
             if (input.dry_run) {
                 if (st.quote.refuse) return json(st.quote.refuse.status, { code: st.quote.refuse.code, detail: 'refused' });
+                // AI's step refusals (daily cap, no price, no model) are a run that failed: 201 with run.error.
+                if (st.quote.failRun) return json(201, { run: { id, status: 'failed', output: null, error: { code: st.quote.failRun, detail: 'refused' }, usage: { cost_usd: null } } });
                 const estimate = { model: st.quote.model, source: 'openvibe', images: 1, per_image_usd: st.quote.price, price_usd: st.quote.price };
                 return json(201, { run: { id, status: 'succeeded', output: { mode: 'make', dry_run: true, estimate, media: [] }, usage: { cost_usd: 0 } } });
             }
-            if (st.make === 'refuse') return json(502, { code: 'provider.unavailable', detail: 'the image model is down' });
+            if (st.make === 'refuse') return json(402, { code: 'ai.allowance_spent', detail: 'refused before the run' });
+            if (st.make === 'http502') return json(502, { code: 'provider.unavailable', detail: 'the image model is down' });
+            if (st.make === 'running') return json(202, { run: { id, status: 'running', output: null, usage: { cost_usd: null } } });
+            if (String(st.make).startsWith('failed:')) return json(201, { run: { id, status: 'failed', output: null, error: { code: st.make.slice(7), detail: 'failed' }, usage: { cost_usd: null } } });
             if (st.make === 'drop') return res.socket.destroy();
             const estimate = { model: st.quote.model, source: 'openvibe', images: 1, per_image_usd: st.quote.price, price_usd: st.quote.price };
             const media = [{ media_id: 'med_01J8Z3Q4R5S6T7V8W9X0Y1Z2A3', url: 'https://openvibe.media/o/med_01J8Z3Q4R5S6T7V8W9X0Y1Z2A3', width: 1024, height: 1024, alt: input.prompt, credit: 'Made with AI (gpt-image-1)', ai: true }];
@@ -52,7 +60,7 @@ function startAi() {
 (async () => {
     const ai = await startAi();
     const { boot } = require('./helpers/boot');
-    const t = await boot({ env: { OV_AI_INTERNAL_URL: ai.url } });
+    const t = await boot({ env: { OV_AI_INTERNAL_URL: ai.url, DESIGN_AI_POLL_MS: '100' } });
     const now = Math.floor(Date.now() / 1000);
     const bearer = serviceAuth.signServiceToken({ iss: t.network.url, sub: 'svc:network', actor_type: 'service', aud: ['openvibe.design'], cap: ['design.config.manage'], iat: now, exp: now + 300, jti: 'tok_stage_pic' }, t.network.privatePem);
     const set = (values) => t.get(`/internal/config/${NS}`, { method: 'POST', json: { values, merge: true, reason: 'stage art picture test' }, headers: { authorization: `Bearer ${bearer}`, 'x-ov-subject': OWNER, 'x-ov-fresh': '1' } });
@@ -124,6 +132,33 @@ function startAi() {
         assert.strictEqual(await spent(), 0);
     });
 
+    await check('an answer that may follow a made picture keeps the price counted: AI 5xx, a failed run after the model, a broken poll', async () => {
+        // AI's run fails after the provider was paid (media.upload_refused: "the image was made but no picture reached
+        // Media", output.invalid, a provider timeout); a 5xx may come from a proxy while the run goes on; a poll that
+        // breaks leaves a run that exists. None proves nothing was spent.
+        for (const [make, poll] of [['http502'], ['failed:media.upload_refused'], ['failed:output.invalid'], ['failed:run.interrupted'], ['running', 500], ['running', 404]]) {
+            await fresh();
+            ai.st.make = make; ai.st.poll = poll;
+            const r = await ask();
+            assert.strictEqual(r.json().code, 'stage_art.make_unsure', `${make}: ${r.text}`);
+            assert.deepStrictEqual((await rows()).map((x) => x.state), ['settled'], make);
+            assert.strictEqual(await spent(), 4 * NANO / 100, make);
+        }
+        ai.st.make = 'ok'; ai.st.poll = undefined;
+    });
+
+    await check('a make run AI refused before any model was asked gives the price back and says why', async () => {
+        for (const [code, out] of [['image.daily_cap', 'daily_cap'], ['choice.cost_ceiling', 'make_failed'], ['image.price_required', 'price_required']]) {
+            await fresh();
+            ai.st.make = `failed:${code}`;
+            const r = await ask();
+            assert.strictEqual(r.json().code, `stage_art.${out}`, `${code}: ${r.text}`);
+            assert.deepStrictEqual((await rows()).map((x) => x.state), ['released'], code);
+            assert.strictEqual(await spent(), 0, code);
+        }
+        ai.st.make = 'ok';
+    });
+
     await check('AI not answering keeps the price counted, since the picture may have been made', async () => {
         await fresh();
         ai.st.make = 'drop';
@@ -136,7 +171,10 @@ function startAi() {
     await check('a quote for another model, with no price, or over the budget: nothing reserved, nothing made', async () => {
         for (const [quote, code] of [[{ model: 'openai/gpt-image-2', price: 0.01 }, 'stale_model'], [{ model: MODEL, price: null }, 'price_required'],
             [{ model: MODEL, price: 0.2 }, 'over_budget'], [{ refuse: { status: 402, code: 'image.price_required' } }, 'price_required'],
-            [{ refuse: { status: 429, code: 'image.daily_cap' } }, 'daily_cap']]) {
+            [{ refuse: { status: 429, code: 'image.daily_cap' } }, 'daily_cap'],
+            // As AI really answers them: the dry run is a run, and its step refusal is that run failing.
+            [{ failRun: 'image.daily_cap' }, 'daily_cap'], [{ failRun: 'image.price_required' }, 'price_required'],
+            [{ failRun: 'image.make_unconfigured' }, 'ai_off']]) {
             await fresh();
             ai.st.quote = quote;
             const r = await ask();

@@ -309,7 +309,10 @@ function createArenaAi({ config, fetchImpl = globalThis.fetch, log = console }) 
             || (r.status == null && r.output != null && !r.error);
         if (!done) {
             const e = r.error || {};
-            throw new ArenaAiError(502, 'ai.run_failed', `The AI run ${r.id || '?'} ${r.status || 'did not finish'}${e.code ? ` (${e.code}: ${e.detail || ''})` : ''}.`);
+            const failed = new ArenaAiError(502, 'ai.run_failed', `The AI run ${r.id || '?'} ${r.status || 'did not finish'}${e.code ? ` (${e.code}: ${e.detail || ''})` : ''}.`);
+            // The code the run itself failed with (AI answers a step's refusal as a failed run, not as an HTTP error).
+            failed.runError = e.code ? String(e.code).slice(0, 80) : null;
+            throw failed;
         }
         return { run: r, ms: msOf(r, Date.now() - startedAt) };
     }
@@ -469,6 +472,7 @@ function createArenaAi({ config, fetchImpl = globalThis.fetch, log = console }) 
      * owner approved as the run's own choice. `dryRun` is AI's free quote: no provider is called and nothing is
      * charged. A real make carries `maxCostUsd` (the quote) as the run's cost ceiling. → { estimate, media, cost_usd,
      * run_id }; cost_usd is what AI reports the run cost, or null when it reports nothing (never taken as 0).
+     * An error after AI took the run (a poll that broke, the run failing or not finishing) carries `started: true`.
      */
     async function picture({ prompt, model, person, dryRun = false, maxCostUsd = null, target = null }) {
         const startedAt = Date.now();
@@ -481,7 +485,13 @@ function createArenaAi({ config, fetchImpl = globalThis.fetch, log = console }) 
             ...(maxCostUsd != null ? { max_cost_usd: maxCostUsd } : {}),
             ...(who ? { on_behalf_of: who } : {}), ...(target ? { target } : {}),
         });
-        const { run } = await waitFor(created && created.run ? created.run : created, startedAt);
+        let run;
+        try {
+            ({ run } = await waitFor(created && created.run ? created.run : created, startedAt));
+        } catch (err) {
+            if (err && typeof err === 'object') err.started = true;
+            throw err;
+        }
         const out = run.output && typeof run.output === 'object' ? run.output : {};
         const raw = run.usage && run.usage.cost_usd != null ? run.usage.cost_usd : run.cost_usd;
         const cost = typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : null;

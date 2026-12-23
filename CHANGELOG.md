@@ -31,8 +31,10 @@
 - **Stage art can make a picture, still off by default** (plan 368): `POST /api/v1/stage-art/picture { prompt }` is the
   signed-in Stage editor's one way to a model. Behind the owner's gate it asks OpenVibe.AI's `image.picture` task for a
   free dry-run quote with the approved model, reserves that price from today's budget, makes the picture with that
-  model and the quote as its cost ceiling, and settles at the final price AI reports (the rest goes back). A refusal
-  from AI gives the whole price back; no reported cost, or AI not answering in time, keeps it counted. A quote for
+  model and the quote as its cost ceiling, and settles at the final price AI reports (the rest goes back). Only a
+  refusal from before any model was asked gives the whole price back (a 4xx from AI, or a run that failed with one of
+  `image.picture`'s own refusals, such as its daily cap); no reported cost, AI not answering in time, a 5xx, a poll that
+  breaks or a run that failed after the model (`media.upload_refused`) keeps it counted. A quote for
   another model, with no price or over the budget is refused before anything is reserved. Each refusal is problem+json
   `stage_art.<code>` with the plain `reason` the editor shows, never the model or money
   (`test/stage-art-picture.test.js`).

@@ -69,7 +69,7 @@ const REASONS = {
     daily_cap: 'You have made all the pictures allowed today. Try again tomorrow.',
     quote_failed: 'The picture could not be priced just now. Nothing was spent.',
     make_failed: 'The picture could not be made. Nothing was spent.',
-    make_unsure: 'The picture did not come back in time. Its price stays counted in case it was made.',
+    make_unsure: 'The picture did not come back. Its price stays counted in case it was made.',
 };
 
 const no = (code) => ({ available: false, ok: false, code, reason: REASONS[code] });
@@ -208,16 +208,33 @@ function createStageArt({ db, env = process.env, log = console, now = () => Date
 
 const STATUS = { sign_in: 401, prompt_required: 422, daily_cap: 429, no_ai: 503, ai_off: 503, unavailable: 503, quote_failed: 503, make_failed: 502, make_unsure: 504 };
 const AI_CODES = { 'image.make_unconfigured': 'ai_off', 'image.price_required': 'price_required', 'image.daily_cap': 'daily_cap' };
-// AI may still have run the picture: it was not reached in time, or answered something that is not a run.
-const UNSURE = new Set(['ai.unreachable', 'ai.timeout', 'ai.bad_answer']);
+// What AI's image.picture make refuses with before it asks any model (OpenVibe.AI server/workflows/pictures.js make()):
+// a run that failed with one of these spent nothing. A run that failed with anything else may have paid the model
+// (media.upload_refused is "the image was made but no picture reached Media"), so it is not proof of no charge.
+const BEFORE_MODEL = new Set(['input.invalid', 'image.sign_in', 'image.make_unconfigured', 'image.machine_unavailable', 'image.key_unsupported',
+    'ai.needs_key', 'choice.unavailable', 'image.price_required', 'choice.cost_ceiling', 'image.daily_cap', 'route.unavailable']);
+// The run's own failure code when AI took it and it failed, else the HTTP answer's code.
+const aiCode = (err) => (err && (err.runError || err.code)) || null;
+/**
+ * Whether a make that threw certainly made nothing, so its price may go back: Design never sent it (no AI set up, no
+ * token), AI refused the request itself (a 4xx before any run), or the run failed with a refusal from before the model.
+ * Anything else (not reached, timed out, a 5xx, a broken answer, a poll that failed, a run that failed later) may have
+ * made and paid for the picture, so its price stays counted.
+ */
+function nothingMade(err) {
+    if (!err || typeof err !== 'object') return false;
+    if (err.started) return err.code === 'ai.run_failed' && BEFORE_MODEL.has(err.runError);
+    if (err.code === 'ai.not_configured' || err.code === 'ai.token_failed') return true;
+    return Number.isInteger(err.status) && err.status >= 400 && err.status < 500;
+}
 const nanoOf = (usd) => (typeof usd === 'number' && Number.isFinite(usd) && usd >= 0 && usd * 1e9 <= Number.MAX_SAFE_INTEGER ? Math.round(usd * 1e9) : null);
 
 /**
  * One Stage game picture, made within the owner's gate and budget (`stageArt`) through AI's image.picture task (`ai`):
  * AI's free dry run quotes the approved model first, that price is reserved, the picture is made with that model and
  * the quote as its cost ceiling, and the reservation is settled at what AI reports it cost (the rest goes back). A
- * refusal from AI gives the whole price back; when AI may still have made it (not reached in time), or reports no
- * cost, the whole price stays counted. → { ok: true, media } or { ok: false, code, reason }.
+ * refusal from AI before any model was asked gives the whole price back; when AI may still have made it (not reached
+ * in time, a 5xx, a broken poll, a run that failed after the model) or reports no cost, the whole price stays counted. → { ok: true, media } or { ok: false, code, reason }.
  */
 async function makePicture({ stageArt, ai, log = console }, { prompt, person }) {
     if (!person) return no('sign_in');
@@ -228,8 +245,8 @@ async function makePicture({ stageArt, ai, log = console }, { prompt, person }) 
     if (!ai || !ai.enabled || typeof ai.picture !== 'function') return no('no_ai');
     const target = { service: 'design', type: 'stage_art', id: st.day };
     const refused = (err, fallback) => {
-        const code = AI_CODES[err && err.code] || fallback;
-        log.warn('[OpenVibe.Design] Stage art', fallback === 'quote_failed' ? 'quote' : 'make', 'failed:', (err && err.code) || (err && err.message) || err);
+        const code = AI_CODES[aiCode(err)] || fallback;
+        log.warn('[OpenVibe.Design] Stage art', fallback === 'quote_failed' ? 'quote' : 'make', 'failed:', aiCode(err) || (err && err.message) || err);
         return no(code);
     };
     let quote;
@@ -244,7 +261,11 @@ async function makePicture({ stageArt, ai, log = console }, { prompt, person }) 
     try {
         made = await ai.picture({ prompt: text, model: held.model, person, maxCostUsd: est.price_usd, target });
     } catch (err) {
-        if (UNSURE.has(err && err.code)) { await stageArt.settle(held, held.nano_usd); return refused(err, 'make_unsure'); }
+        if (!nothingMade(err)) {
+            await stageArt.settle(held, held.nano_usd);
+            log.warn('[OpenVibe.Design] Stage art make unsure, its price stays counted:', aiCode(err) || (err && err.message) || err);
+            return no('make_unsure');
+        }
         await stageArt.release(held);
         return refused(err, 'make_failed');
     }
