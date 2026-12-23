@@ -34,7 +34,7 @@ const HOUSE_LONG = 0.79 * 24;
 
 // The harness way's task (2026-11-16): a Codes coding agent draws in OpenVibe.Shared, where the set lives.
 const HARNESS_REPO = 'https://github.com/OpenVibers/OpenVibe.Shared';
-const { searchReferences } = require('./references');
+const { searchReferences, rightsOf } = require('./references');
 
 const PER_DAY = 12;
 const CANDIDATES = 4;
@@ -135,7 +135,7 @@ function createGlyphDrafts({ db, ai, clock = { now: () => Date.now() }, guests =
     }
 
     /** Judge (when a vision model is named) and keep what passed the gate, best first. */
-    async function settle({ n, what, who, sourceLine = null, requestedStyles, references = [], person = {}, list, answer, notes = [], way, judge = null }) {
+    async function settle({ n, what, who, sourceLine = null, requestedStyles, references = [], lookup = null, person = {}, list, answer, notes = [], way, judge = null }) {
         const gate = gateFor({ n, sourceLine });
         const solidOf = (c) => (c && typeof c === 'object' && typeof c.solid === 'string' ? c.solid : '');
         const { passed: prepared, why: refusedWhy } = gate(list);
@@ -168,8 +168,8 @@ function createGlyphDrafts({ db, ai, clock = { now: () => Date.now() }, guests =
             const geo = report ? { scores: report.scores, offset: report.offset, flags: report.flags, snapped, method: way, notes } : { method: way, notes };
             const row = { id: id(), subject: who, name: n, sentence: what, svg: fitted.svg, solid_svg: sol.ok ? sol.svg : null,
                 styles: requestedStyles, references, provider: answer.provider, model: answer.model, status: 'draft', created_at: iso(), geometry: geo };
-            await db.exec('INSERT INTO glyph_drafts (id, subject, name, sentence, svg, solid_svg, provider, model, status, created_at, styles_json, references_json, geometry_json) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
-                [row.id, row.subject, row.name, row.sentence, row.svg, row.solid_svg, row.provider, row.model, row.status, row.created_at, JSON.stringify(row.styles), JSON.stringify(row.references), JSON.stringify(geo)]);
+            await db.exec('INSERT INTO glyph_drafts (id, subject, name, sentence, svg, solid_svg, provider, model, status, created_at, styles_json, references_json, geometry_json, references_lookup) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
+                [row.id, row.subject, row.name, row.sentence, row.svg, row.solid_svg, row.provider, row.model, row.status, row.created_at, JSON.stringify(row.styles), JSON.stringify(row.references), JSON.stringify(geo), JSON.stringify(lookup || { status: 'not_asked' })]);
             kept.push(row);
         }
         if (!list.length) refused.push('the model answered no candidates');
@@ -253,9 +253,19 @@ Your final answer is JSON only, nothing else: {"candidates": [{"line": "<path d=
             await admitGuest(guest);
         }
         if (way === 'harness') return { kept: [], refused: [], method: way, pending: await startHarness({ subject, token, n, what, harness }) };
-        let references = [];
-        if (!sourceLine && way !== 'shape') { try { references = await referenceSearch(`${n.replace(/-/g, ' ')} ${what}`, { limit: 5 }); } catch { references = []; } }
-        const referenceWords = references.map((r) => `${r.name.replace(/-/g, ' ')} (${r.setName}; ${r.license})`).join(', ');
+        // How the reference lookup went is kept with the draft (plan 291): a search that failed is 'unavailable', never
+        // "none found", and results that named no licence are counted as withheld. Only a reference whose licence lets
+        // a changed copy be MIT (rightsOf) is named to the model; the others stay on the review list as look-only.
+        let references = [], lookup = { status: 'not_asked' };
+        if (!sourceLine && way !== 'shape') {
+            try {
+                const got = await referenceSearch(`${n.replace(/-/g, ' ')} ${what}`, { limit: 5 });
+                references = Array.isArray(got) ? got : (got && Array.isArray(got.references) ? got.references : []);
+                const status = Array.isArray(got) ? (references.length ? 'found' : 'empty') : String((got && got.status) || 'unavailable');
+                lookup = { status, source: (got && got.source) || null, fallback: Boolean(got && got.fallback), withheld: Number((got && got.withheld) || 0) };
+            } catch { references = []; lookup = { status: 'unavailable', source: null, fallback: false, withheld: 0 }; }
+        }
+        const referenceWords = references.filter((r) => rightsOf(r.license).informs).map((r) => `${r.name.replace(/-/g, ' ')} (${r.setName}; ${r.license})`).join(', ');
         const lineOf = (c) => (typeof c === 'string' ? c : (c && typeof c.line === 'string' ? c.line : ''));
         const solidOf = (c) => (c && typeof c === 'object' && typeof c.solid === 'string' ? c.solid : '');
         const person = subject && !service ? { person: subject } : {};
@@ -333,7 +343,7 @@ Your final answer is JSON only, nothing else: {"candidates": [{"line": "<path d=
             }
         }
 
-        return settle({ n, what, who, sourceLine, requestedStyles, references, person, list, answer, notes, way, judge });
+        return settle({ n, what, who, sourceLine, requestedStyles, references, lookup, person, list, answer, notes, way, judge });
     }
 
     async function list({ status = null, subject = null, limit = 60 } = {}) {
@@ -341,7 +351,7 @@ Your final answer is JSON only, nothing else: {"candidates": [{"line": "<path d=
         if (status) { args.push(status); where.push(`status = $${args.length}`); }
         if (subject) { args.push(subject); where.push(`subject = $${args.length}`); }
         args.push(Math.min(Math.max(Number(limit) || 60, 1), 500));
-        return db.many(`SELECT id, name, sentence, svg, solid_svg, styles_json, references_json, geometry_json, provider, model, status, created_at, reviewed_at FROM glyph_drafts${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC LIMIT $${args.length}`, args);
+        return db.many(`SELECT id, name, sentence, svg, solid_svg, styles_json, references_json, references_lookup, geometry_json, provider, model, status, created_at, reviewed_at FROM glyph_drafts${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC LIMIT $${args.length}`, args);
     }
 
     async function review({ id: draftId, action, reviewer }) {

@@ -97,7 +97,7 @@ const iconifyAnswer = {
             },
             fetchImpl,
         });
-        const refs = await search('hot tub', { limit: 3 });
+        const refs = (await search('hot tub', { limit: 3 })).references;
         const token = calls.find((c) => new URL(c.url).pathname === '/oauth/token');
         assert.equal(token.url, 'https://network.test/oauth/token');
         const form = new URLSearchParams(String(token.opts.body));
