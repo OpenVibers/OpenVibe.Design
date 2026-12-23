@@ -103,8 +103,11 @@ const { boot, check, done } = require('./helpers/boot');
         for (const id of ['auto', 'line', 'solid']) assert.match(r.text, new RegExp(`<label class="lk-style"><input type="radio" name="icons" value="${id}"( checked)?>`), id);
         assert.strictEqual((r.text.match(/name="icons"/g) || []).length, 3, 'one control for the icon style');
         assert.match(r.text, /<span class="lk-st-screen" style="--ovg-pref:18\.4px">/, 'Auto shows Auto whatever the person chose');
-        assert.match(r.text, /class="ovg-fill ovg-line" data-ov-icon="bell"/, 'Line forces lines');
-        assert.match(r.text, /class="ovg-fill ovg-solid" data-ov-icon="bell"/, 'Solid forces solids');
+        // Line and Solid set the person's choice on their screen, as <html data-ov-icons> does, and force no icon: the
+        // tab you are on stays filled under Line, as on the real app bar (test/look-icons-chrome.test.js paints it).
+        assert.match(r.text, /<span class="lk-st-screen" style="--ovg-pref:0px">/, 'Line is the choice Line');
+        assert.match(r.text, /<span class="lk-st-screen" style="--ovg-pref:99999px">/, 'Solid is the choice Solid');
+        assert.doesNotMatch(r.text, /class="ovg-fill ovg-(line|solid)"/, 'no screen forces a style on its icons');
         assert.match(r.text, /\/js\/look\.js\?v=[0-9a-f]{10}/);
         assert.match(r.text, /<script type="application\/json" id="lk-themes">\[\{"id":"vibe"/);
         assert.match(r.text, /Sign in so it follows you/);
