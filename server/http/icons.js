@@ -23,6 +23,8 @@
  *                                       guest caps (L50 step 5), behind Cloudflare Turnstile when it is configured
  *   POST /icons/drafts/:id/review       an admin approves or rejects one (same-origin form)
  *   GET  /api/v1/glyphs                 the registry as data; ?names=a,b,fa-c (up to 120) for just those, with solids
+ *   GET  /api/v1/glyphs/parity/exports  the npm packages, Android file, favicon SVG and sprite checked against the code
+ *                                       points (server/glyphs/export-parity.js); open, cached for a day
  *   GET  /api/v1/glyphs/drafts          approved drafts, for openvibe-shared to take in (an admin may ask for others)
  */
 const express = require('express');
@@ -223,6 +225,11 @@ function createIconRoutes(ctx) {
         const p = Object.prototype.hasOwnProperty.call(ex.PACK, file) && ex.PACK[file];
         if (!p) return next();
         res.type(p.type).attachment(file).sendFile(p.path, (err) => { if (err && !res.headersSent) next(); });
+    });
+
+    // Every export beside the fonts against the one code-point list: what each lacks, adds or draws differently.
+    r.get('/api/v1/glyphs/parity/exports', (_req, res) => {
+        res.set(OPEN).set('Cache-Control', 'public, max-age=86400').json(require('../glyphs/export-parity').current());
     });
 
     // The glyphs as npm packages (server/glyphs/npm.js): npm i https://openvibe.design/icons/npm/openvibe-icons-react.tgz
