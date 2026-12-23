@@ -17,10 +17,11 @@
  * cannot both pass), only for the owner's current settings, model and day, and never for a price it is not told:
  * a missing or malformed price is refused, a measured 0 is a price. settle(reservation, nano_usd) records what the
  * picture cost and release(reservation) gives back one that was never made, each exactly once per reservation.
- * Nothing here calls a model.
+ * makePicture() is the only path to a model: AI's free quote, the reservation, the make, then settle or release.
  */
 const crypto = require('crypto');
 const { createConfigStore } = require('openvibe-shared/config');
+const { http } = require('openvibe-contracts');
 
 const NAMESPACE = 'design.stage_art';
 const GROUP = 'Stage art';
@@ -61,6 +62,14 @@ const REASONS = {
     stale_day: 'The picture was priced for another day.',
     stale_settings: 'The Stage art settings changed while the picture was being set aside.',
     unknown_reservation: 'There is no such Stage art reservation.',
+    sign_in: 'Sign in to make Stage art.',
+    prompt_required: 'Say what the picture should show.',
+    no_ai: 'Stage art needs OpenVibe.AI, which is not set up here.',
+    ai_off: 'OpenVibe.AI has no image model set up for pictures.',
+    daily_cap: 'You have made all the pictures allowed today. Try again tomorrow.',
+    quote_failed: 'The picture could not be priced just now. Nothing was spent.',
+    make_failed: 'The picture could not be made. Nothing was spent.',
+    make_unsure: 'The picture did not come back in time. Its price stays counted in case it was made.',
 };
 
 const no = (code) => ({ available: false, ok: false, code, reason: REASONS[code] });
@@ -197,6 +206,73 @@ function createStageArt({ db, env = process.env, log = console, now = () => Date
     return { namespace: NAMESPACE, schema: SCHEMA, ready, get store() { return store; }, status, reserve, settle, release };
 }
 
+const STATUS = { sign_in: 401, prompt_required: 422, daily_cap: 429, no_ai: 503, ai_off: 503, unavailable: 503, quote_failed: 503, make_failed: 502, make_unsure: 504 };
+const AI_CODES = { 'image.make_unconfigured': 'ai_off', 'image.price_required': 'price_required', 'image.daily_cap': 'daily_cap' };
+// AI may still have run the picture: it was not reached in time, or answered something that is not a run.
+const UNSURE = new Set(['ai.unreachable', 'ai.timeout', 'ai.bad_answer']);
+const nanoOf = (usd) => (typeof usd === 'number' && Number.isFinite(usd) && usd >= 0 && usd * 1e9 <= Number.MAX_SAFE_INTEGER ? Math.round(usd * 1e9) : null);
+
+/**
+ * One Stage game picture, made within the owner's gate and budget (`stageArt`) through AI's image.picture task (`ai`):
+ * AI's free dry run quotes the approved model first, that price is reserved, the picture is made with that model and
+ * the quote as its cost ceiling, and the reservation is settled at what AI reports it cost (the rest goes back). A
+ * refusal from AI gives the whole price back; when AI may still have made it (not reached in time), or reports no
+ * cost, the whole price stays counted. → { ok: true, media } or { ok: false, code, reason }.
+ */
+async function makePicture({ stageArt, ai, log = console }, { prompt, person }) {
+    if (!person) return no('sign_in');
+    const text = typeof prompt === 'string' ? prompt.trim().slice(0, 1000) : '';
+    if (!text) return no('prompt_required');
+    const st = stageArt ? await stageArt.status() : no('off');
+    if (!st.available) return st;
+    if (!ai || !ai.enabled || typeof ai.picture !== 'function') return no('no_ai');
+    const target = { service: 'design', type: 'stage_art', id: st.day };
+    const refused = (err, fallback) => {
+        const code = AI_CODES[err && err.code] || fallback;
+        log.warn('[OpenVibe.Design] Stage art', fallback === 'quote_failed' ? 'quote' : 'make', 'failed:', (err && err.code) || (err && err.message) || err);
+        return no(code);
+    };
+    let quote;
+    try { quote = await ai.picture({ prompt: text, model: st.model, person, dryRun: true, target }); } catch (err) { return refused(err, 'quote_failed'); }
+    const est = quote && quote.estimate;
+    if (!est || est.model !== st.model) return no('stale_model');
+    const nano = nanoOf(est.price_usd);
+    if (nano === null || est.images !== 1) return no('price_required');
+    const held = await stageArt.reserve({ model: st.model, day: st.day, nano_usd: nano });
+    if (!held.ok) return held;
+    let made;
+    try {
+        made = await ai.picture({ prompt: text, model: held.model, person, maxCostUsd: est.price_usd, target });
+    } catch (err) {
+        if (UNSURE.has(err && err.code)) { await stageArt.settle(held, held.nano_usd); return refused(err, 'make_unsure'); }
+        await stageArt.release(held);
+        return refused(err, 'make_failed');
+    }
+    const charged = nanoOf(made && made.cost_usd);
+    await stageArt.settle(held, charged === null ? held.nano_usd : charged);
+    if (!made.media.length) return no('make_failed');
+    return { ok: true, media: made.media };
+}
+
+/**
+ * POST /api/v1/stage-art/picture { prompt }: the signed-in person's Stage editor asks for one picture. A refusal is
+ * problem+json `stage_art.<code>` with the plain reason (`reason`) the editor shows; no model or money in either.
+ */
+function stagePictureRoute(ctx) {
+    return async (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        const v = req.viewer;
+        const person = v && v.kind === 'user' && v.subject ? v.subject : null;
+        let out;
+        try { out = await makePicture(ctx, { prompt: req.body && req.body.prompt, person }); } catch (err) {
+            ctx.log.warn('[OpenVibe.Design] Stage art picture failed:', (err && err.message) || err);
+            out = no('unavailable');
+        }
+        if (out.ok) return res.status(201).json({ ok: true, media: out.media });
+        return http.sendProblem(res, STATUS[out.code] || 409, `stage_art.${out.code}`, { detail: out.reason, ctx: req.ov, extra: { reason: out.reason } });
+    };
+}
+
 /** GET /api/v1/stage-art: whether Stage art can be made now, for the Stage editor. No model, budget or spend in it. */
 function stageArtRoute(ctx) {
     return async (_req, res) => {
@@ -206,4 +282,4 @@ function stageArtRoute(ctx) {
     };
 }
 
-module.exports = { NAMESPACE, SCHEMA, REASONS, createStageArt, stageArtRoute };
+module.exports = { NAMESPACE, SCHEMA, REASONS, createStageArt, stageArtRoute, makePicture, stagePictureRoute };

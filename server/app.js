@@ -7,6 +7,7 @@
  *   /, /studio, /t/:slug, /arena/*, /developers   the pages (http/pages.js)
  *   /api/v1/arena/*                               the Arena API (http/arena-api.js)
  *   /api/v1/stage-art                             whether generated Stage art can be made now (stage-art.js)
+ *   /api/v1/stage-art/picture                     POST: one Stage game picture within the owner's budget (stage-art.js)
  *   /tokens/<theme>.<ext>                         a theme as the file every tool can read (http/tokens.js)
  *   /api/themes/*, /api/me/theme*                 the theme API proxy to OpenVibe.Network (http/api.js)
  *   /auth/*                                       Network SSO with PKCE (auth/sso.js)
@@ -32,7 +33,8 @@ const configLib = require('./config');
 const { openStore } = require('./db');
 const { createKeyStore } = require('./auth/keys');
 const settingsLib = require('./settings');
-const { createStageArt, stageArtRoute } = require('./stage-art');
+const { createStageArt, stageArtRoute, stagePictureRoute } = require('./stage-art');
+const { requireSameOrigin } = require('./http/same-origin');
 const { verifyServiceToken } = require('openvibe-sdk/auth');
 const { createSso } = require('./auth/sso');
 const { createThemeCatalog } = require('./themes');
@@ -356,6 +358,7 @@ async function createApp(opts = {}) {
     app.use('/api/v1/arena', createArenaApi(ctx));
     app.use('/api/v1/brand', require('./http/brand-api').createBrandApi(ctx));
     app.get('/api/v1/stage-art', stageArtRoute(ctx));
+    app.post('/api/v1/stage-art/picture', requireSameOrigin(config, { detail: 'Stage art must be asked for from openvibe.design itself.' }), stagePictureRoute(ctx));
     app.get('/api/v1/prompts', (req, res) => { res.set('Cache-Control', 'public, max-age=300'); res.json({ prompts: require('./views/prompts').list() }); });
     // The decision register (openvibe.design/rules) as data: open to any origin, for code and AI assistants.
     app.get('/api/v1/watch', async (req, res) => {

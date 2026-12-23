@@ -17,6 +17,14 @@
   `/icons/<name>/favicon.zip` and the maker's page): a name that is not one of the four is refused with a plain
   message. A file with no rounding given is byte for byte the file it was. The maker's page has a "Corners" control
   beside the ground, and the preview follows it.
+- **Stage art can make a picture, still off by default** (plan 368): `POST /api/v1/stage-art/picture { prompt }` is the
+  signed-in Stage editor's one way to a model. Behind the owner's gate it asks OpenVibe.AI's `image.picture` task for a
+  free dry-run quote with the approved model, reserves that price from today's budget, makes the picture with that
+  model and the quote as its cost ceiling, and settles at the final price AI reports (the rest goes back). A refusal
+  from AI gives the whole price back; no reported cost, or AI not answering in time, keeps it counted. A quote for
+  another model, with no price or over the budget is refused before anything is reserved. Each refusal is problem+json
+  `stage_art.<code>` with the plain `reason` the editor shows, never the model or money
+  (`test/stage-art-picture.test.js`).
 - **Generated Stage art has an owner gate, off by default** (plan 368): `design.stage_art` holds the switch (a fresh
   sign-in to change), the one approved image model and a daily budget in nano-USD. Each missing piece keeps it off,
   and `GET /api/v1/stage-art` says why in one line, with no model or money in it. The budget is enforced: a picture
