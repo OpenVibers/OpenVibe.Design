@@ -22,6 +22,7 @@
  *   options({ ai, codes, log, token })  → { methods, models: { draw, image, vision }, harnesses }   for the page and the API;
  *                                with the person's token, their own keys and machines join draw and image (AI's choices)
  *   shapesFor(name, sentence)    → exact drawings when the words name a regular shape, else []
+ *   available(options)          → the same options, each way marked available or not by what it can run on
  *   METHODS, METHOD_IDS
  */
 const shapes = require('./shapes');
@@ -101,11 +102,22 @@ async function options({ ai = null, codes = null, log = console, now = () => Dat
     return available({ ...pub, models: { ...pub.models, draw: mine.draw.concat(pub.models.draw), image: mine.image.concat(pub.models.image) } });
 }
 
-/** A way that has nothing to run on says so (available: false) and the page leaves it out: a picture needs an image
- *  model (OpenVibe's or the person's own key), a coding agent needs Codes' agents. */
+/** A way that has nothing to run on says so (available: false) and the page leaves it out: Draw and Draw, measure,
+ *  fix need a drawing model, a picture needs an image model (OpenVibe's or the person's own key), a coding agent
+ *  needs Codes' agents. With no drawing model, Auto says it only makes the exact shapes. */
+const AUTO_SHAPES_ONLY = 'An exact shape when the name is one (a gear, a star, a heart). No model can draw other icons here right now.';
 function available(o) {
-    const can = { image: o.models.image.length > 0, harness: o.harnesses.length > 0 };
-    return { ...o, methods: o.methods.map((m) => ({ ...m, available: m.needs && m.needs in can ? can[m.needs] : true })) };
+    const models = (o && o.models) || {};
+    const list = (x) => (Array.isArray(x) ? x : []);
+    const can = { draw: list(models.draw).length > 0, image: list(models.image).length > 0, harness: list(o && o.harnesses).length > 0 };
+    return {
+        ...o,
+        methods: list(o && o.methods).map((m) => ({
+            ...m,
+            ...(m.id === 'auto' && !can.draw ? { what: AUTO_SHAPES_ONLY } : {}),
+            available: m.needs && m.needs in can ? can[m.needs] : true,
+        })),
+    };
 }
 
 /** What anyone can draw with: Exchange's resold models by kind and Codes' agents (cached five minutes). */
@@ -135,4 +147,4 @@ async function publicOptions({ ai, codes, log, now }) {
 }
 options.reset = () => { cache = { at: 0, value: null }; };
 
-module.exports = { METHODS, METHOD_IDS, shapesFor, options, entryOf, choiceEntry };
+module.exports = { METHODS, METHOD_IDS, shapesFor, options, available, entryOf, choiceEntry };

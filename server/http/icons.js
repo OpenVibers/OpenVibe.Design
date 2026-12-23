@@ -57,7 +57,7 @@ function createIconRoutes(ctx) {
     const drafts = ctx.glyphDrafts || createGlyphDrafts({ db: s.db, ai, guests: guestCaps, referenceSearch, codes: config.codes || null });
     // The ways to draw (methods.js) and what each runs on: Exchange's models by kind and Codes' coding agents.
     const iconMethods = require('../glyphs/methods');
-    const methodOptions = (token = null) => iconMethods.options({ ai, codes: config.codes || null, log, token }).catch(() => ({ methods: iconMethods.METHODS, models: { draw: [], image: [], vision: [] }, harnesses: [] }));
+    const methodOptions = (token = null) => iconMethods.options({ ai, codes: config.codes || null, log, token }).catch(() => iconMethods.available({ methods: iconMethods.METHODS, models: { draw: [], image: [], vision: [] }, harnesses: [] }));
     const tokenOf = (req) => req.token || (req.viewer && req.viewer.token) || null;
     /** A request's way and picks, by id: each pick is looked up in the lists, never taken as given. */
     async function picksOf(body = {}, token = null) {

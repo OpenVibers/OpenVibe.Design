@@ -3,6 +3,11 @@
 
 ## Unreleased — a plain Stop
 
+- **Icons: no drawing model, no Draw** (plan 147): when there is no model to draw with (none on Exchange and none of
+  the person's own keys or machines), Draw and Draw, measure, fix are marked `available: false` in
+  `GET /api/v1/glyphs/methods` and left off the /icons page, the same as a picture with no image model and a coding
+  agent with no Codes. Auto then says it makes only the exact shapes. If the lists cannot be read at all, the page now
+  marks the ways the same way instead of offering all of them.
 - **The corner of a ground is a choice now** (plan AB.29): one corner scale for the marks, the app icons and the PNG
   maker, in one module (`server/glyphs/rounding.js`) — none, soft (a 12 % corner), round (the corner the app icons
   use) or squircle (a superellipse). `ground` still picks the shape (none, circle, square, squircle); `rounding`

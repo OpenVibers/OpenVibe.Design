@@ -7,7 +7,8 @@
 //   • Picture, then trace: an image model's picture is traced into the solid drawing and a model draws its line twin;
 //   • a vision model may judge the order;
 //   • a coding agent draws it in a Codes task as the person, finished when the page asks;
-//   • the options are Exchange's models by kind and Codes' agents.
+//   • the options are Exchange's models by kind and Codes' agents;
+//   • with no drawing model at all, Draw and Draw, measure, fix are not offered.
 //   node test/glyph-methods.test.js
 const assert = require('assert');
 const { Resvg } = require('@resvg/resvg-js');
@@ -155,6 +156,32 @@ const answer = (candidates) => ({ provider: 'stub', model: 'stub-model', text: J
         await createGlyphDrafts({ db: fakeDb(), ai: drawAi, referenceSearch: async () => [] }).draft({ subject: 'usr_1', name: 'star', method: 'write', model: mine.models.draw[0] });
         assert.deepStrictEqual([calls[0].choice, calls[0].prefer], [{ model: 'anthropic/claude-opus-5-5', source: 'keys' }, undefined], 'their key, as a per-run choice');
     }
+    // No drawing model at all: Draw and Draw, measure, fix are not offered, the same as a picture with no image model
+    // and a coding agent with no Codes; Auto says it only makes exact shapes. A person's own key brings them back.
+    {
+        methods.options.reset();
+        const ai = {
+            async exchangeCatalog() { return { models: [] }; },
+            async choices({ task }) { return { options: { keys: task === 'design.icon' ? [{ model: 'anthropic/claude-opus-5-5', source: 'keys' }] : [], machines: [] } }; },
+        };
+        const none = await methods.options({ ai });
+        assert.deepStrictEqual(none.methods.filter((m) => !m.available).map((m) => m.id), ['refine', 'write', 'trace', 'harness'], 'nothing to draw with: only Auto and the exact shape');
+        const auto = none.methods.find((m) => m.id === 'auto');
+        assert.doesNotMatch(auto.what, /draw, measure/, 'Auto does not promise a drawing it cannot make');
+        assert.match(auto.what, /exact shape/);
+        const { waysHtml } = require('../server/views/icons');
+        const page = waysHtml(none, true);
+        for (const id of ['refine', 'write', 'trace', 'harness']) assert.ok(!page.includes(`value="${id}"`), `${id} is not on the page`);
+        assert.ok(page.includes('value="auto"') && page.includes('value="shape"'), 'Auto and the exact shape stay');
+        const mine = await methods.options({ ai, token: 'tok_person' });
+        assert.deepStrictEqual(['refine', 'write'].map((id) => mine.methods.find((m) => m.id === id).available), [true, true], 'their own key draws');
+        assert.match(mine.methods.find((m) => m.id === 'auto').what, /draw, measure and fix/);
+        // The page's fallback when the lists cannot be read at all marks the same ways.
+        const fallback = methods.available({ methods: methods.METHODS, models: { draw: [], image: [], vision: [] }, harnesses: [] });
+        assert.deepStrictEqual(fallback.methods.filter((m) => m.available).map((m) => m.id), ['auto', 'shape']);
+        assert.strictEqual(methods.METHODS.find((m) => m.id === 'auto').what, methods.METHODS[0].what, 'the list itself is not changed');
+        assert.match(methods.METHODS[0].what, /draw, measure and fix/);
+    }
     void geometry;
-    console.log('glyph-methods: Auto exact with no model; refine refuses a lopsided gear and keeps the exact; picture traced to the solid; judged by a vision model; a coding agent in Codes; Exchange models by kind and Codes agents');
+    console.log('glyph-methods: Auto exact with no model; refine refuses a lopsided gear and keeps the exact; picture traced to the solid; judged by a vision model; a coding agent in Codes; Exchange models by kind and Codes agents; with no drawing model the drawing ways are not offered');
 })().catch((e) => { console.error(e); process.exit(1); });
