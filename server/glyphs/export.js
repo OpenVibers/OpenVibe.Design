@@ -149,9 +149,9 @@ function zipOf(entries) {
     const DOS_TIME = 0, DOS_DATE = ((2026 - 1980) << 9) | (10 << 5) | 31;   // a fixed date: the same glyphs give the same bytes
     const locals = [], central = [];
     let offset = 0;
-    for (const { name, data } of entries) {
+    for (const { name, data, level = 9 } of entries) {   // level 0 stores already-packed media without trying again
         const raw = Buffer.from(data);
-        const packed = zlib.deflateRawSync(raw, { level: 9 });
+        const packed = zlib.deflateRawSync(raw, { level });
         const nameBuf = Buffer.from(name, 'utf8');
         const crc = crc32(raw);
         const local = Buffer.alloc(30);

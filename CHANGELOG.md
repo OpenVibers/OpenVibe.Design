@@ -8,6 +8,10 @@
   address that carries the revision, plus one version for the whole family and the openvibe-shared release it came
   from. Those addresses are kept for good, so no cache serves an old mark under them. /brand links each download at
   its revision and shows the family version.
+- **The whole brand in one ZIP** (plan 149): /brand offers `openvibe-brand-<version>.zip` next to family.json, with
+  every family file in a folder per kind (mark, kit, motion, font, icon), family.json and a README. The name is the
+  family version, so it is kept for good; an old version answers 404 with the current name, and
+  `/brand/openvibe-brand.zip` always leads to the current one.
 - **The corner of a ground is a choice now** (plan AB.29): one corner scale for the marks, the app icons and the PNG
   maker, in one module (`server/glyphs/rounding.js`) — none, soft (a 12 % corner), round (the corner the app icons
   use) or squircle (a superellipse). `ground` still picks the shape (none, circle, square, squircle); `rounding`
