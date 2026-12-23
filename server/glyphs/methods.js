@@ -22,6 +22,8 @@
  *   options({ ai, codes, log, token })  → { methods, models: { draw, image, vision }, harnesses }   for the page and the API;
  *                                with the person's token, their own keys and machines join draw and image (AI's choices)
  *   shapesFor(name, sentence)    → exact drawings when the words name a regular shape, else []
+ *   refusal(options, way)        → null when the way can run on these lists, else the plain reason it cannot (the
+ *                                server refuses a draft by the same lists the page offers from; drafts.js)
  *   METHODS, METHOD_IDS
  */
 const shapes = require('./shapes');
@@ -31,7 +33,7 @@ const METHODS = [
     { id: 'shape', name: 'Exact shape', what: 'Computed point by point. Gears, stars, polygons and hearts; no model, never lopsided.' },
     { id: 'refine', name: 'Draw, measure, fix', what: 'A model draws; every drawing is measured and what is off goes back to it, up to three rounds.', needs: 'draw', signedIn: true },
     { id: 'write', name: 'Draw', what: 'A model writes the drawing in one go.', needs: 'draw' },
-    { id: 'trace', name: 'Picture, then trace', what: 'An image model paints it; the picture is traced into the solid drawing, and a model draws the line twin.', needs: 'image', signedIn: true },
+    { id: 'trace', name: 'Picture, then trace', what: 'An image model paints it; the picture is traced into the solid drawing, and a model draws the line twin.', needs: 'image', signedIn: true, alsoNeeds: 'draw' },
     { id: 'harness', name: 'Coding agent', what: 'A coding agent draws it in Codes, with the whole set and the geometry check at hand. It takes a few minutes.', needs: 'harness', signedIn: true },
 ];
 const METHOD_IDS = METHODS.map((m) => m.id);
@@ -101,20 +103,47 @@ async function options({ ai = null, codes = null, log = console, now = () => Dat
     return available({ ...pub, models: { ...pub.models, draw: mine.draw.concat(pub.models.draw), image: mine.image.concat(pub.models.image) } });
 }
 
-/** A way that has nothing to run on says so (available: false) and the page leaves it out: a picture needs an image
- *  model (OpenVibe's or the person's own key), a coding agent needs Codes' agents. */
+/** What each way runs on, from the lists: a drawing model (Exchange's or the person's own key or machine), an image
+ *  model, Codes' agents. */
+function canOf(o) {
+    const n = (x) => (Array.isArray(x) ? x.length : 0);
+    const models = (o && o.models) || {};
+    return { draw: n(models.draw) > 0, image: n(models.image) > 0, harness: n(o && o.harnesses) > 0 };
+}
+const missingFor = (m, can) => [m.needs, m.alsoNeeds].find((k) => k && k in can && !can[k]) || null;
+
+/** A way that has nothing to run on says so (available: false) and the page leaves it out: Draw and Draw, measure, fix
+ *  need a drawing model, a picture needs an image model and a drawing model for its line twin, a coding agent needs
+ *  Codes' agents. */
 function available(o) {
-    const can = { image: o.models.image.length > 0, harness: o.harnesses.length > 0 };
-    return { ...o, methods: o.methods.map((m) => ({ ...m, available: m.needs && m.needs in can ? can[m.needs] : true })) };
+    const can = canOf(o);
+    return { ...o, methods: ((o && o.methods) || METHODS).map((m) => ({ ...m, available: !missingFor(m, can) })) };
+}
+
+// The plain reason a way cannot run, by what it is missing.
+const NONE = {
+    draw: 'No model can draw icons here right now, so only exact shapes can be made: gears, stars, hearts and polygons.',
+    image: 'No picture model is set up here right now. Pick another way to draw it.',
+    harness: 'No coding agent is set up here right now. Pick another way to draw it.',
+};
+/** null when the way (after Auto has chosen: shape, write, refine, trace or harness) can run on these lists, else why
+ *  not. The lists are options()'s, the same the page and GET /api/v1/glyphs/methods are made from. */
+function refusal(o, way) {
+    const m = METHODS.find((x) => x.id === way);
+    const missing = m ? missingFor(m, canOf(o)) : null;
+    return missing ? NONE[missing] : null;
 }
 
 /** What anyone can draw with: Exchange's resold models by kind and Codes' agents (cached five minutes). */
 async function publicOptions({ ai, codes, log, now }) {
     if (cache.value && now() - cache.at < TTL_MS) return cache.value;
+    // A list that could not be read counts as empty for this answer but is not kept: the next request reads again,
+    // so one failed read does not refuse drawing for five minutes.
+    let failed = false;
     const read = async (kind) => {
         if (!ai || typeof ai.exchangeCatalog !== 'function') return [];
         try { const c = await ai.exchangeCatalog({ kind }); return Array.isArray(c && c.models) ? c.models : []; }
-        catch (err) { log.warn(`[OpenVibe.Design] icon models (${kind}) unavailable:`, (err && err.message) || err); return []; }
+        catch (err) { failed = true; log.warn(`[OpenVibe.Design] icon models (${kind}) unavailable:`, (err && err.message) || err); return []; }
     };
     const [chat, image] = await Promise.all([read('chat'), read('image')]);
     const draw = chat.map(entryOf).filter(Boolean).slice(0, 200);
@@ -124,15 +153,16 @@ async function publicOptions({ ai, codes, log, now }) {
     if (codes && codes.url) {
         try {
             const res = await (codes.fetch || globalThis.fetch)(`${String(codes.url).replace(/\/+$/, '')}/api/v1/harnesses`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+            if (!res.ok) failed = true;
             const body = res.ok ? await res.json() : null;
             harnesses = (body && Array.isArray(body.harnesses) ? body.harnesses : []).filter((h) => h && /^[a-z][a-z0-9-]{1,40}$/.test(String(h.id || '')) && !h.off)
                 .map((h) => ({ id: h.id, name: String(h.name || h.id).slice(0, 60), provider: h.provider || null })).slice(0, 60);
-        } catch (err) { log.warn('[OpenVibe.Design] Codes harnesses unavailable:', (err && err.message) || err); }
+        } catch (err) { failed = true; log.warn('[OpenVibe.Design] Codes harnesses unavailable:', (err && err.message) || err); }
     }
     const value = { methods: METHODS, models: { draw, image: images, vision }, harnesses };
-    cache = { at: now(), value };
+    if (!failed) cache = { at: now(), value };
     return value;
 }
 options.reset = () => { cache = { at: 0, value: null }; };
 
-module.exports = { METHODS, METHOD_IDS, shapesFor, options, entryOf, choiceEntry };
+module.exports = { METHODS, METHOD_IDS, shapesFor, options, available, refusal, entryOf, choiceEntry };

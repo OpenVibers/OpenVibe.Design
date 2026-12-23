@@ -3,6 +3,14 @@
 
 ## Unreleased — a plain Stop
 
+- **Icons: a way with nothing to run on is refused on the server too** (plan 147): `POST /api/v1/glyphs/draft` and
+  the /icons form check the chosen way against the same lists `GET /api/v1/glyphs/methods` and the page come from.
+  With no drawing model, Draw, Draw, measure, fix and Auto's fallback to a model answer 409
+  `design.glyph_way_unavailable` ("No model can draw icons here right now, so only exact shapes can be made …"),
+  before a guest's attempt or a person's day is counted and before any model is asked; an exact shape still works.
+  A picture now needs a drawing model for its line twin as well as an image model, and the methods list marks Draw
+  and Draw, measure, fix `available: false` when no drawing model is listed. A list that could not be read is no
+  longer kept for five minutes.
 - **The brand is one versioned family** (plan 149): `GET /brand/family.json` lists every file /brand offers (the
   mark's SVGs, the kit's pictures, the motion, the brand face and the app icon) with its revision, its size and an
   address that carries the revision, plus one version for the whole family and the openvibe-shared release it came

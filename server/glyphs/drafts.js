@@ -222,10 +222,12 @@ Your final answer is JSON only, nothing else: {"candidates": [{"line": "<path d=
     /**
      * Draw a glyph. method: auto | shape | write | refine | trace | harness (methods.js); model, image, judge: an Exchange
      * catalogue entry ({ prefer }) for the drawing, the picture and the judge; harness: a Codes coding agent's id (with
-     * the person's token, the task runs as them). → { kept, refused, method } or, for a harness, { pending }.
+     * the person's token, the task runs as them). ways: the lists the page offered from (methods.options); with them, a
+     * way that has nothing to run on, Auto's choice included, is refused (409) before any cap is counted or model asked.
+     * → { kept, refused, method } or, for a harness, { pending }.
      */
     async function draft({ subject, name, sentence = '', guest = null, service = false, styles = null, sourceSvg = '', choice = null,
-        method = 'auto', model = null, image: imageModel = null, judge = null, harness = null, token = null }) {
+        method = 'auto', model = null, image: imageModel = null, judge = null, harness = null, token = null, ways = null }) {
         if (!subject && !guest) throw Object.assign(new Error('sign in to draw an icon'), { status: 401 });
         if (guest && !/^[0-9a-f]{16,64}$/.test(String(guest.id || ''))) throw Object.assign(new Error('this browser cannot draw without signing in'), { status: 400 });
         const who = subject || `guest:${guest.id}`;
@@ -246,6 +248,8 @@ Your final answer is JSON only, nothing else: {"candidates": [{"line": "<path d=
         if (guest) { model = null; imageModel = null; judge = null; }
         if (way === 'harness' && (!subject || service)) throw Object.assign(new Error('sign in to have a coding agent draw it'), { status: 401 });
         if (way !== 'shape' && way !== 'harness' && (!ai || !ai.enabled)) throw Object.assign(new Error('drawing needs OpenVibe.AI, which is not configured here'), { status: 503 });
+        const cannot = ways ? methodsOf.refusal(ways, way) : null;
+        if (cannot) throw Object.assign(new Error(cannot), { status: 409, code: 'design.glyph_way_unavailable' });
         if (subject) {
             const today = await db.maybe("SELECT count(*)::int AS n FROM glyph_drafts WHERE subject = $1 AND created_at > now() - interval '1 day'", [subject]);
             if ((today && today.n) >= PER_DAY) throw Object.assign(new Error(`${PER_DAY} drafts a day: more tomorrow`), { status: 429 });
