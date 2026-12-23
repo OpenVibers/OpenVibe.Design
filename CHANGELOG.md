@@ -3,6 +3,13 @@
 
 ## Unreleased — a plain Stop
 
+- **A typeface starts from an open font, keeps its licence and gets its own name** (plan 289). When the maker draws a
+  typeface (the form, `POST /api/v1/typefaces` and the MCP tool), a base font the open library does not carry (such as
+  "Helvetica") is refused before a model run is spent; it was taken and labelled OFL. The face is offered under the
+  base's own licence (OFL, UFL or Apache), in the row and in the font file's name table; with no base it stays OFL. It
+  may not be called by the base's name or another library font's name, and a name made from the description leaves
+  the base's name out (`server/typefaces/source.js`). The maker lists each base's licence and says this under the
+  choice. `test/typeface-source.test.js` checks all three paths.
 - **Your look: the Icons choice shows what you chose and what it really does** (plan 148). The three choices now
   follow your account's choice when it arrives after the page has loaded (they kept showing this device's old one, over
   a page already drawn the account's way). Each sample screen now sets the choice the way a real page does instead of

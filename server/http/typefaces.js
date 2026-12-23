@@ -28,6 +28,7 @@ const { asyncRouter } = require('./router');
 const views = require('../views/typefaces');
 const { send } = require('../render/layout');
 const { writeAllowed } = require('./same-origin');
+const { sourceFor } = require('../typefaces/source');
 
 /** The plain words a person gets when the model is not there or says no. */
 function plainError(err) {
@@ -77,17 +78,19 @@ function createTypefaceRoutes(ctx) {
             const baseId = String(req.body.base || '').trim();
             const name = String(req.body.name || '').trim().slice(0, 60);
             if (!prompt) return res.status(422).type('text/plain').send('Describe the typeface you want.');
-            const base = baseId ? await fonts.get(baseId).catch(() => null) : null;
+            // The base must be an open font, the face takes its licence and a name of its own (plan 289).
+            const source = await sourceFor({ fonts, base: baseId, name, prompt });
             const id = s.newId('typ');
             const drawn = await maker.drawTypeface({
                 owner, prompt,
-                baseFamily: base ? base.family : null,
-                baseNote: base ? 'Keep the letterforms of ' + base.family + ' (' + base.category + '), and change the style to the description above.' : null,
-                name: name || null,
+                baseFamily: source.baseFamily,
+                baseNote: source.baseNote,
+                name: source.name,
+                license: source.license,
             });
             await store.saveTypeface({
                 id, owner, name: drawn.name, prompt,
-                baseFamily: base ? base.family : null,
+                baseFamily: source.baseFamily,
                 styleNotes: prompt,
                 glyphs: drawn.glyphs,
                 metrics: drawn.metrics,
@@ -145,10 +148,12 @@ function createTypefaceRoutes(ctx) {
         try {
             const prompt = String((req.body && req.body.prompt) || '').trim();
             if (!prompt) return res.status(422).json({ error: 'Describe the typeface you want.' });
-            const drawn = await maker.drawTypeface({ owner, prompt, baseFamily: (req.body && req.body.baseFamily) || null, name: (req.body && req.body.name) || null });
+            const source = await sourceFor({ fonts, base: req.body && typeof req.body.baseFamily === 'string' ? req.body.baseFamily : null,
+                name: req.body && typeof req.body.name === 'string' ? req.body.name : null, prompt });
+            const drawn = await maker.drawTypeface({ owner, prompt, baseFamily: source.baseFamily, baseNote: source.baseNote, name: source.name, license: source.license });
             const id = s.newId('typ');
             const saved = await store.saveTypeface({
-                id, owner, name: drawn.name, prompt, baseFamily: (req.body && req.body.baseFamily) || null,
+                id, owner, name: drawn.name, prompt, baseFamily: source.baseFamily,
                 styleNotes: prompt, glyphs: drawn.glyphs, metrics: drawn.metrics,
                 provider: drawn.provider, model: drawn.model, license: drawn.license, state: 'ready',
             });
