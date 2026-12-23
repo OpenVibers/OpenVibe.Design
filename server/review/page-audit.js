@@ -16,6 +16,7 @@
  */
 
 const { blankGlyphs } = require('./blank-glyphs');
+const { standInMarks } = require('./stand-in-marks');
 
 const RULES = 'https://openvibe.design/rules';
 const MAX_EXAMPLES = 3;
@@ -133,6 +134,14 @@ function auditHtml(html, { url = null } = {}) {
     const arrows = [...page.matchAll(/<(button|a)\b[^>]*>([\s\S]{0,300}?)<\/\1>/gi)].filter((m) => /[→←↑↓↗↘»«]|->|<-/.test(textOf(m[2]))).map((m) => m[0]);
     add({ id: 'text-arrows', rule: 'glyphs-not-arrows', severity: 'low', count: arrows.length, says: `${arrows.length} arrow character${arrows.length === 1 ? '' : 's'} typed into buttons or links.`,
         fix: 'Draw the arrow with a glyph from the registry (data-ov-icon="arrow-right").', examples: arrows });
+    // A product shown by a stand-in: a mark name that falls back to the bare "V", or a plain shape glyph on a link to a
+    // product that has its own (plan 148; server/review/stand-in-marks.js).
+    checked.push('stand-in-marks');
+    const standIns = standInMarks(page);
+    add({ id: 'stand-in-marks', rule: 'two-icon-sets', severity: 'medium', count: standIns.length,
+        says: `${standIns.length} mark${standIns.length === 1 ? '' : 's'} drawn as a stand-in (the bare "V" or a plain shape) where a product's own mark belongs.`,
+        fix: 'Name a mark the set has (openvibe.design/icons lists them); a glyph name goes in data-ov-icon; a product link leads with its own glyph (glyphs.forApp).',
+        examples: standIns.map((s) => s.why) });
 
     // Words: real content, readable sizes, the page's language and title.
     checked.push('fake-content');

@@ -22,7 +22,7 @@ function progressPage() {
 <section class="uk-card"><h2>Use it</h2>${kit.snippet({ code: `<link rel="stylesheet" href="/shared/ov-upload.css">\n<script src="/shared/ov-upload.js" defer></script>\n<ov-progress id="transfer"></ov-progress>\n<script>\n  const p = OVUpload.progress(document.querySelector('#transfer'), { onRetry: retry });\n  p.update({ state: 'sending', done: 8388608, total: 33554432 });\n  p.update({ state: 'processing', message: 'Making thumbnails' });\n  p.update({ state: 'done' });\n</script>`, id: 'uk-progress-code', label: 'Copy progress code' })}
 <p>States: waiting, sending, paused, processing, done and failed. The server can name each processing step through <code>message</code>.</p>
 <p>Tokens: <code>--ov-accent</code> for focus and Retry, <code>--ov-line</code> for the track and borders, <code>--ov-surface</code> for the card. The gradient is OpenVibe blue, purple and rose. Reduced motion stops the sheen, pulse and check animation.</p></section></article>`;
-    return layout({ title: 'Progress component', description: 'Every state and token of OpenVibe upload progress.', path: '/progress', active: '/progress', body,
+    return layout({ title: 'Upload Progress Component & States', description: 'The shared ov-progress upload bar: queue, transfer, processing, pause, retry and completion, with every state, token and the code.', path: '/progress', active: '/progress', body,
         sharedStyles: styles, shared, scripts, styles: ['css/upload-kit.css'] });
 }
 
@@ -34,7 +34,7 @@ function uploaderPage() {
 <section class="uk-card"><h2>Use it</h2>${kit.snippet({ code: `<link rel="stylesheet" href="/shared/ov-upload.css">\n<script src="/shared/ov-upload.js" defer></script>\n<div id="files"></div>\n<script>\n  OVUpload.queue(document.querySelector('#files'), {\n    label: 'Choose files', multiple: true, concurrency: 3,\n    upload: (file, { onProgress, signal }) => media.upload(file, { onProgress, signal })\n  });\n</script>`, id: 'uk-picker-code', label: 'Copy uploader code' })}
 <p>Use <code>OVUpload.picker</code> for a single file. Use <code>OVUpload.queue</code> for multiple files and a total progress bar. The transport owns retry and resume; Media's multipart API supports both.</p>
 <p>Tokens: <code>--ov-accent</code> for focus, <code>--ov-line</code> for the drop card, <code>--ov-surface</code> for its background. The native input is labelled and visually hidden.</p></section></article>`;
-    return layout({ title: 'Uploader component', description: 'The shared OpenVibe file picker and queue.', path: '/uploader', active: '/uploader', body,
+    return layout({ title: 'File Upload Picker & Queue Component', description: 'The shared OpenVibe file picker and upload queue: system chooser on a phone, drop on a computer, with preview, remove and code.', path: '/uploader', active: '/uploader', body,
         sharedStyles: styles, shared, scripts, styles: ['css/upload-kit.css'] });
 }
 

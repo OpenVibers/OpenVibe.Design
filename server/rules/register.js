@@ -1083,6 +1083,20 @@ const RULES = Object.freeze([
         'Draw the current day or hour on pace and dashed, so the unfinished period reads as a projection rather than a complete result. Tooltips, tables and exports show actuals only.',
         '2026-12-19', 'Owner decision: charts never show the current day or hour as a drop. An unfinished count is not a decline.',
         [{ label: 'A number names its source', href: '/patterns/number-names-source' }]),
+    // ── Shared composer and forum actions: append after the published register ──
+    R('comments-are-a-forum-thread', 'products', 'Every comment section is also a forum thread, and says so.',
+        'Comments under a video, a clip, a picture or a paste are one OpenVibe.Community thread: the section shows a named Forum thread button, and the thread\'s own page draws the same posts in the forum layout (numbered posts with permalinks, Quote beside Reply, the author as a column on a wide screen). A quote is a quote block wherever it is shown.',
+        '2026-12-05', 'The owner: "make sure everything\'s interconnected with the forum … go on to the forum thread version … that forum type feel of the old school days". The link was an unlabeled icon.',
+        [{ label: 'Comment thread', href: '/components/comment-thread' }], ['Shared test/thread-inline.test.js', 'test/comment-thread-chrome.test.js']),
+    R('icons-when-narrow', 'phone', 'Where a row has no room for its buttons\' words, the buttons are their icons; where it has room, icon and words.',
+        'A row\'s actions never wrap under it to keep their labels: they become 44 px round icon buttons, each still named (aria-label and a tooltip), and grow their words back from a container width (a container query on the list, so the space decides, not the device). The one main action of a card keeps its words at every width.',
+        '2026-12-05', 'Go live\'s Your last streams on a phone: Replay and Delete wrapped under each row and doubled its height ("terrible design … just put the icon … the full button on desktop").',
+        [], ['Live test/studio-live-card-and-recording.test.js']),
+    R('composer-skins', 'look', 'A site changes how the composer looks with a skin, never with its own box.',
+        'The shared composer takes a site\'s look through tokens on an ancestor (--ovc-radius, --ovc-surface, --ovc-line, --ovc-ring, --ovc-shadow, --ovc-send-bg, --ovc-send-fg). Pick a skin with data-ovc-skin on an ancestor, or call OpenVibeComposer.mount(host, { skin: "classic" }) with the element that will contain the composer. Flat is for comments under a video, raised lifts the box, classic is for forums, and glass goes over pictures. With neither it uses the default soft skin. A skin changes the look, not the tools or how messages work.',
+        '2026-12-05', 'The owner on OpenVibe.Video: "make the composer look way nicer and like make it like adjustable on a per site basis … I do like this style and theme of these comment section here under videos".',
+        [{ label: 'Thread composer', href: '/components/thread-composer' }, { label: 'Try the five skins', href: '/components/composer' }],
+        ['Shared test/composer-skins-chrome.test.js', 'test/composer-skins-docs.test.js']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.

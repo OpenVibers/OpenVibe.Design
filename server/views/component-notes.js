@@ -341,24 +341,35 @@ const art = appIcon.svg({ site, maskable: false }); // Example art from openvibe
         title: 'The composer',
         summary: 'One box wherever a person writes, in five skins a site picks to suit its page: soft, flat, raised, classic and glass.',
         release: { version: '4.364.0', state: 'shipped', href: '/changes#v4.364.0' },
-        shipped: '4.364.0 gave the shared composer (ov-composer.js) skins. A site picks one with data-ovc-skin on any ancestor, or mount({ skin }), and can tune the box further with six tokens on any ancestor: --ovc-radius, --ovc-surface, --ovc-line, --ovc-ring, --ovc-shadow and --ovc-send-bg with --ovc-send-fg. Every skin keeps the theme\'s own tokens underneath, so it works in dark and light. Video and Pics use flat under their videos and pictures, and the forum uses classic.',
+        shipped: '4.364.0 gave the shared composer (ov-composer.js) skins. Pick one with data-ovc-skin on an ancestor, or call OpenVibeComposer.mount(host, { skin: "classic" }) with the element that will contain the composer. You can also tune the look with tokens on an ancestor: --ovc-radius, --ovc-surface, --ovc-line, --ovc-ring, --ovc-shadow and --ovc-send-bg with --ovc-send-fg. Every skin keeps the theme\'s own tokens underneath, so it works in dark and light. Video and Pics use flat under their videos and pictures, and the forum uses classic.',
         quote: '“Make the composer look way nicer … adjustable per site … I do like this style of the comment section under videos.” — the owner, 12-05',
-        rules: ['one-composer', 'targets-44', 'state-in-words'],
-        build: `<script src="/shared/ov-composer.js" defer></script>
-
-<!-- a skin for every composer under this element -->
-<section data-ovc-skin="classic">
-  <form method="post" action="/reply" data-ovc-compose data-ovc-preset="comment">
-    <textarea name="body" required></textarea>
-    <button type="submit">Reply</button>
-  </form>
+        rules: ['one-composer', 'composer-skins', 'targets-44', 'state-in-words'],
+        build: `<section data-ovc-skin="classic">
+  <div id="forum-composer"></div>
 </section>
+<div id="video-composer"></div>
 
-// or when mounting one
-OpenVibeComposer.mount(host, { preset: 'comment', skin: 'flat' });
+<script src="/shared/ov-composer.js"></script>
+<script>
+  // onSubmit receives { text, files, uploads, reply } and the composer stops the native form post.
+  // Send the files with the words: the composer's + offers photos, so a text-only body would drop them.
+  // Return false (or throw) to keep the words and the photos in the box.
+  async function sendComment({ text, files }) {
+    const body = new FormData();
+    body.append('text', text);
+    for (const file of files) body.append('files', file);
+    const res = await fetch('/comments', { method: 'POST', body });
+    return res.ok;
+  }
+  // The first composer inherits its ancestor's skin; the second names it directly.
+  OpenVibeComposer.mount(document.getElementById('forum-composer'), { preset: 'comment', onSubmit: sendComment });
+  OpenVibeComposer.mount(document.getElementById('video-composer'), { preset: 'comment', skin: 'flat', onSubmit: sendComment });
+</script>
 
-/* or tune it with tokens on any ancestor */
-.comments { --ovc-radius: 14px; --ovc-surface: var(--bg-tertiary); }`,
+<style>
+  /* Tokens can be set on the host or another ancestor. */
+  #video-composer { --ovc-ring: var(--accent); }
+</style>`,
     },
     tabs: {
         title: 'Tabs',

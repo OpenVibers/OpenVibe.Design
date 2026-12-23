@@ -16,6 +16,7 @@ const glyphs = require('openvibe-shared/glyphs');
 const { layout, esc } = require('../render/layout');
 const usage = require('../glyphs/fa-usage.json');
 const ex = require('../glyphs/export');
+const parity = require('../glyphs/parity');
 
 const BRANDS = new Set(['youtube', 'twitch', 'github', 'discord', 'twitter', 'x-twitter', 'facebook', 'instagram', 'tiktok', 'reddit', 'google', 'apple', 'android', 'windows', 'linux', 'steam', 'spotify', 'kickstarter', 'patreon', 'paypal', 'stripe', 'bitcoin', 'ethereum', 'telegram', 'whatsapp', 'slack', 'linkedin', 'mastodon', 'bluesky', 'vimeo', 'soundcloud', 'itch-io', 'npm', 'node-js', 'docker', 'cloudflare', 'chrome', 'firefox', 'safari', 'edge', 'opera', 'gitlab', 'bitbucket', 'figma', 'openai', 'markdown', 'kick', 'rumble', 'trello']);
 
@@ -136,6 +137,7 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
   <div class="ic-sec-head"><h2 id="ic-get">Get them all</h2><p>Free, MIT. The fonts carry every glyph at its own character (U+E001 up, never reused), so a document made with them keeps working. Each glyph&rsquo;s page makes a PNG at any size and colour.</p></div>
   <p class="ic-more"><a href="/icons/kit"><b>Make a kit</b></a>: a font with only the icons your site uses, from a few hundred bytes.</p>
   <ul class="ic-packs">${packs.map(([f, label, about]) => `<li><a href="/icons/pack/${esc(f)}" download><b>${esc(label)}</b><small>${esc(about)}</small><code>${esc(f)}</code></a></li>`).join('')}</ul>
+  ${stylesHtml(parity.report())}
 </section>`;
 
     const use = `<section class="ic-sec" id="use" aria-labelledby="ic-use">
@@ -160,11 +162,46 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
   <div class="ic-suggest-out" data-ic-suggest-out hidden></div>
 </section>`;
     return layout({
-        title: 'The OpenVibe glyphs',
+        title: 'Free Icon Library & SVG Icons',
         description: `${glyphs.NAMES.length} icons in one hand, the OpenVibe mark's: search them, copy or download their SVG, use them in place of Font Awesome, and draw new ones with OpenVibe.AI.`,
         path: '/icons', active: '/icons', styles: ['css/icons.css'], scripts: ['js/icons.js'],
         body: `<article class="ic">${hero}${suggestSec}${browse}${get}${leftHtml}${drawSec}${use}</article>`,
     });
+}
+
+/**
+ * Every style as a font (plan 147): one row a style with its three files, and what the parity check read from them:
+ * how many of the glyphs the style's files draw at their code points (the least any of its files draws, never the size
+ * of the set), which file falls short, or, when a file maps a glyph to an empty outline, that the style is incomplete and
+ * which glyphs show nothing. When glyph-codepoints.json itself is short, it is named, not the fonts.
+ */
+function stylesHtml(check) {
+    const cp = check.codepoints;
+    const title = (st) => st[0].toUpperCase() + st.slice(1);
+    const list = (names) => `${names.slice(0, 5).join(', ')}${names.length > 5 ? ', …' : ''}`;
+    const cpNote = cp.ok ? '' : `glyph-codepoints.json ${[cp.missing.length ? `gives no code point to ${cp.missing.length} glyph${cp.missing.length === 1 ? '' : 's'} (${list(cp.missing)})` : '', cp.unique ? '' : 'gives two glyphs the same code point'].filter(Boolean).join(' and ')}.`;
+    const broken = (f) => Boolean(f.error || f.missing.length || f.extra.length);
+    const incomplete = (check.styles || []).filter((s) => s.blank.length);
+    const head = check.ok
+        ? `Every style draws all ${check.glyphs} glyphs at the same code points, read from the character maps and outlines of each WOFF2, TTF and OTF.`
+        : [cpNote,
+            check.fonts.some(broken) ? 'The files named below miss a glyph, carry a stray code point or could not be read.' : '',
+            incomplete.length ? `Incomplete: ${incomplete.map((s) => `${title(s.style)} draws ${s.drawn} of ${check.glyphs}, and ${s.blank.length} of its characters map to an empty outline and show nothing`).join('; ')}.` : '',
+            !check.fonts.length ? 'No font file was read.' : ''].filter(Boolean).join(' ');
+    const rows = ex.FONT_STYLES.map((st) => {
+        const files = ex.fontsOf(st);
+        const read = check.fonts.filter((f) => f.style === st);
+        const short = read.filter(broken);
+        const least = read.length ? Math.min(...read.map((f) => f.drawn)) : 0;
+        const blank = [...new Set(read.flatMap((f) => f.blank))];
+        const off = !read.length || short.length || blank.length || least < check.glyphs;
+        const note = !read.length ? 'not checked'
+            : short.length ? short.map((f) => `${f.file}: ${f.error || [f.missing.length ? `${f.missing.length} missing` : '', f.extra.length ? `${f.extra.length} stray` : '', f.blank.length ? `${f.blank.length} blank` : ''].filter(Boolean).join(', ')}`).join('; ')
+                : blank.length ? `incomplete: ${least} of ${check.glyphs} drawn, ${blank.length} blank (${list(blank)})`
+                    : `${least} of ${check.glyphs}`;
+        return `<li><b>${esc(title(st))}</b><span class="ic-style-files">${Object.entries(files).map(([x, f]) => `<a href="/icons/pack/${esc(f)}" download>${esc(x.toUpperCase())}</a>`).join('')}</span><small${off ? ' class="is-off"' : ''}>${esc(note)}</small></li>`;
+    }).join('');
+    return `<h3 id="ic-styles">Every style as a font</h3><p class="ic-more">${esc(head)} <a href="/api/v1/glyphs/parity">The check as data</a>.</p><ul class="ic-styles">${rows}</ul>`;
 }
 
 /** The registry as data (GET /api/v1/glyphs). */
@@ -200,4 +237,4 @@ function waysHtml(ways, signedIn) {
     f.addEventListener('change', (e) => { if (e.target && e.target.name === 'method') show(); }); show(); })();</script>`;
 }
 
-module.exports = { iconsPage, glyphsJson, stillFontAwesome, waysHtml };
+module.exports = { iconsPage, glyphsJson, stillFontAwesome, waysHtml, stylesHtml };

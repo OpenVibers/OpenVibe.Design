@@ -60,7 +60,7 @@ function make({ bases = [], mine = [], signedIn = false, left = 0, perDay = 0 } 
             : '<p class="tf-signin"><a href="/auth/login">Sign in</a> to draw a typeface. The runs are charged to your own allowance.</p>')
         + owned
         + '</div>';
-    return layout({ title: 'Make a typeface', description: 'Describe a typeface and the model draws it: the outlines, a WOFF2 and an OTF, under the SIL Open Font License.',
+    return layout({ title: 'AI Typeface Generator: Describe & Download', description: 'Describe a typeface and the model draws it: the outlines, a WOFF2 and an OTF, under the SIL Open Font License.',
         path: '/fonts/make', active: '/fonts', styles: STYLES, body });
 }
 
@@ -132,7 +132,7 @@ function vectorMake({ mine = [], signedIn = false, left = 0, perDay = 0, kind = 
               + '<p class="tf-cap">' + esc(perDay) + ' model runs a day. You have ' + esc(left) + ' left today.</p></form>'
             : '<p class="tf-signin"><a href="/auth/login">Sign in</a> to draw a vector. The runs are charged to your own allowance.</p>')
         + owned + '</div>';
-    return layout({ title: 'Make a vector', description: 'Describe an icon, an illustration or a pattern and the model draws it as one clean SVG you can download.',
+    return layout({ title: 'AI Vector Generator for SVG Icons', description: 'Describe an icon, an illustration or a pattern and the model draws it as one clean SVG you can download.',
         path: '/vectors/make', active: '/fonts', styles: STYLES, body });
 }
 

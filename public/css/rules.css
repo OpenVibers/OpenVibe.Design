@@ -86,6 +86,17 @@ a.rl-chip:hover{border-color:var(--accent);color:var(--accent)}
   .rl{--rl-index-columns:5;--rl-index-rows:var(--rl-index-rows-5)}
 }
 
+/* The live scrollbar demo on the scrollbars rule (server/views/rules.js, ov-scroll.js). */
+.rl-demo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;min-width:0}
+.rl-demo-col{display:grid;gap:8px;min-width:0;align-content:start}
+.rl-demo-col h4{margin:0;font-size:.9rem;font-weight:750;color:var(--text-primary)}
+.rl-demo-note{margin:0;color:var(--text-secondary);font-size:.82rem;line-height:1.45}
+.rl-demo-strip{display:flex;gap:8px;min-width:0;overflow-x:auto;overflow-y:hidden;padding:8px 0;border:1px solid var(--border);border-radius:12px;background:color-mix(in srgb,var(--text-primary) 3%,transparent)}
+.rl-demo-chip{flex:0 0 auto;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-primary);font-size:.86rem;font-weight:650;white-space:nowrap}
+.rl-demo-list{position:relative;display:flex;flex-direction:column;gap:6px;height:190px;min-width:0;overflow-y:auto;overscroll-behavior:contain;padding:8px;border:1px solid var(--border);border-radius:12px;background:color-mix(in srgb,var(--text-primary) 3%,transparent)}
+.rl-demo-list:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rl-demo-row{flex:0 0 auto;margin:0;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--bg-card);color:var(--text-secondary);font-size:.84rem;white-space:nowrap}
+
 @media (max-width:720px){
   .rl-areas{position:static;background:none}
   .rl-sec-head{grid-template-columns:minmax(0,1fr)}

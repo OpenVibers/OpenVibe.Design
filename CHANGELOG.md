@@ -3,6 +3,13 @@
 
 ## Unreleased — a plain Stop
 
+- **Your look: the Icons choice shows what you chose and what it really does** (plan 148). The three choices now
+  follow your account's choice when it arrives after the page has loaded (they kept showing this device's old one, over
+  a page already drawn the account's way). Each sample screen now sets the choice the way a real page does instead of
+  forcing one style on every icon, so the rules win in the real order: the size, then your choice, then the rule that
+  fills the tab you are on. Under Line that tab is filled, as on the real app bar; the sample showed it as lines.
+  `test/look-icons-chrome.test.js` checks first paint, the radios, every screen and the real app bar at 390 and 1280 px,
+  light and dark.
 - **The corner of a ground is a choice now** (plan AB.29): one corner scale for the marks, the app icons and the PNG
   maker, in one module (`server/glyphs/rounding.js`) — none, soft (a 12 % corner), round (the corner the app icons
   use) or squircle (a superellipse). `ground` still picks the shape (none, circle, square, squircle); `rounding`
@@ -10,7 +17,22 @@
   `/icons/<name>/favicon.zip` and the maker's page): a name that is not one of the four is refused with a plain
   message. A file with no rounding given is byte for byte the file it was. The maker's page has a "Corners" control
   beside the ground, and the preview follows it.
+- **Generated Stage art has an owner gate, off by default** (plan 368): `design.stage_art` holds the switch (a fresh
+  sign-in to change), the one approved image model and a daily budget in nano-USD. Each missing piece keeps it off,
+  and `GET /api/v1/stage-art` says why in one line, with no model or money in it. The budget is enforced: a picture
+  with no price (a missing or malformed one is never taken as 0), one over the cap, or one that would take the day past
+  it is refused. A reservation is a priced offer for the approved model and today's date, and it lands only while the
+  owner's settings, that model and the day are still current, also if they change while it is being written. Each
+  reservation is settled or released exactly once, so repeating it never gives back another one (`server/stage-art.js`,
+  migrations 0031 and 0032). Nothing calls a model yet.
 - The controls rule: Stop is one plain little button a person may add, not a red-ringed disc that is always there.
+- **/tokens checks the file you take** (plan 288): each half a theme exports carries the studio's contrast checks (five
+  required pairs at 4.5:1, lines against cards as advice) and how it reads with protanopia, deuteranopia, tritanopia
+  and in gray, naming the weakest pair and a success/danger pair that looks alike (`server/tokens/checks.js`). A
+  see-through colour is read where it is drawn (over its card or button and what is under that); a pair the file lacks,
+  cannot read or draws over an unknown colour is unassessed, and keeps the half from passing. Each half names the
+  theme it comes from and whether it is the dark or light half; a failing pair says so in words and links to that
+  theme in the studio.
 
 What changed in OpenVibe.Design, newest first. Each site also publishes its patch notes at /updates.
 

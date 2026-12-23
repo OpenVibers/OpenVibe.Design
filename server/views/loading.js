@@ -103,7 +103,7 @@ function loadingPage({ base = 'https://openvibe.design' } = {}) {
 </section>
 </article>`;
     return layout({
-        title: 'Loading: everything has its shape',
+        title: 'Loading States & Skeleton UI Patterns',
         description: 'How OpenVibe waits: placeholders shaped like the content, the mark at work instead of a borrowed spinner, the navbar while a page moves, and the rules. Live demos and the code, free.',
         path: '/loading', active: '/loading', styles: ['css/icons.css', 'css/loading.css'], scripts: ['js/loading-page.js'], shared: ['loading.js'], body,
     });
