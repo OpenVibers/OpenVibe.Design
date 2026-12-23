@@ -65,7 +65,7 @@ ${groups.length ? groups.map((g) => `<section class="cr-group crl-group" id="crl
         : kit.empty({ icon: 'grid', title: 'No components imported yet', text: 'The registry fills from the installed openvibe-shared when the service starts.' })}
 </div>`;
     return layout({
-        title: 'Component registry: every part of OpenVibe',
+        title: 'UI Component Library & Registry',
         description: 'Every Shared kit component, grouped by purpose: props, states, tokens, behaviour, accessibility, web markup and Android and iOS notes.',
         path: '/components',
         active: '/components',

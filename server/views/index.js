@@ -192,9 +192,9 @@ function home({ themes } = {}) {
     body = foldAround(body, '>Your theme, in your app</h2>', 'dev', '<h2 id="ds-dev-h">Your theme, in your app</h2>');
     body = foldAround(body, '>Questions</h2>', 'faq', '<h2 id="ds-faq-h">Questions</h2>');
     return layout({
-        title: null, description: 'Your look, everywhere: one theme across every OpenVibe site, the same theme as code for the web, Android and iOS, and AI design on it, ranked honestly by the Design Arena.',
+        title: 'Website Themes, UI Kit & Design System', description: 'Your look, everywhere: one theme across every OpenVibe site, the same theme as code for the web, Android and iOS, and AI design on it, ranked honestly by the Design Arena.',
         path: '/', body: `<div class="ds-wrap">${homeDoors()}${body}</div>`, active: '/',
-        jsonLd: [seo.jsonLd.website({ name: 'OpenVibe.Design', url: 'https://openvibe.design/', description: 'Your look, everywhere: one theme across every OpenVibe site, the same theme as code for the web, Android and iOS, and AI design on it, ranked honestly by the Design Arena.' }), seo.jsonLd.organization()],
+        jsonLd: [seo.jsonLd.website({ name: 'OpenVibe.Design', url: 'https://openvibe.design/', description: 'Your look, everywhere: one theme across every OpenVibe site, the same theme as code for the web, Android and iOS, and AI design on it, ranked honestly by the Design Arena.', searchUrl: 'https://openvibe.design/icons?q={q}' }), seo.jsonLd.organization()],
         // The rule that shows the picked scene of the pick block: one per scene, written for this page.
     });
 }
@@ -239,7 +239,7 @@ ${kit.sheet({ id: 'ds-share-sheet', title: 'Share it in the gallery', body: `<fo
 ${signedIn ? `<details class="ds-history" id="ds-history"><summary>${kit.icon('clock')}<span>History</span></summary><ol id="ds-history-list"><li class="ds-history-empty"><span aria-hidden="true">◌</span><p>Your earlier looks appear here.</p></li></ol></details>` : ''}
 </aside></div></div>
 <script type="application/json" id="ds-themes">${data}</script>`;
-    return layout({ title: 'Themes', description: 'Pick an OpenVibe theme, edit any colour with contrast and colour-vision checks, see it on Live, Chat and a shop at once, and use it everywhere.', path: '/themes', body: `<div class="ds-wrap">${body}</div>`, active: '/themes', scripts: ['js/studio.js'], styles: ['css/studio-look.css'] });
+    return layout({ title: 'Website Themes You Can Preview & Edit', description: 'Pick an OpenVibe theme, edit any colour with contrast and colour-vision checks, see it on Live, Chat and a shop at once, and use it everywhere.', path: '/themes', body: `<div class="ds-wrap">${body}</div>`, active: '/themes', scripts: ['js/studio.js'], styles: ['css/studio-look.css'] });
 }
 
 function theme({ theme: t } = {}) {
@@ -249,7 +249,7 @@ function theme({ theme: t } = {}) {
 <p class="ds-act">${kit.button({ href: `/themes?theme=${encodeURIComponent(t.id)}`, label: 'Edit this theme' })} ${kit.button({ href: `/tokens?theme=${encodeURIComponent(t.slug || t.id)}`, label: 'As code', kind: 'quiet' })}</p>${tryOn(t.slug || t.id)}</header>
 ${rows ? `<dl class="ds-colours">${rows}</dl>` : ''}
 <section aria-labelledby="ds-pv-h"><h2 id="ds-pv-h">How it looks</h2><div class="ds-previews ds-previews--static" style="${esc(varsStyle(v))}">${previews()}</div></section>`;
-    return layout({ title: `${t.name}: an OpenVibe theme`, description: t.description || `${t.name}, a ${t.mode === 'light' ? 'light' : 'dark'} OpenVibe theme: its colours and how Live, Chat and a shop look in it.`, path: `/t/${encodeURIComponent(t.slug || t.id)}`, body: `<div class="ds-wrap">${body}</div>`, active: '/themes' });
+    return layout({ title: `${t.name} Theme: Preview, Colours & CSS`, description: t.description || `${t.name}, a ${t.mode === 'light' ? 'light' : 'dark'} OpenVibe theme: its colours and how Live, Chat and a shop look in it.`, path: `/t/${encodeURIComponent(t.slug || t.id)}`, body: `<div class="ds-wrap">${body}</div>`, active: '/themes' });
 }
 
 // The SDK and the versions this site installs, read from its own package.json so the page never states a stale pin.
@@ -304,7 +304,7 @@ function developers() {
 ${sdkSection()}
 <section aria-labelledby="ds-ep-h" id="tokens"><span id="mcp"></span><h2 id="ds-ep-h">Endpoints</h2><dl class="ds-eps">${rows.map(([ep, what]) => `<div><dt><code>${esc(ep)}</code></dt><dd>${esc(what)}</dd></div>`).join('')}</dl></section>
 <p class="ds-fine">Themes also export and import as <code>openvibe-theme@1</code> files through <a href="https://openvibe.network/api/themes">Network's theme API</a>.</p>`;
-    return layout({ title: 'The Design API', path: '/developers', body: `<div class="ds-wrap">${body}</div>`, active: '/developers' });
+    return layout({ title: 'Design System API & Theme Catalog (JSON)', description: 'The Design API: the theme catalog as open JSON — CSS custom properties every OpenVibe site reads, plus tokens, components and fonts for your own app.', path: '/developers', body: `<div class="ds-wrap">${body}</div>`, active: '/developers' });
 }
 
 const ARENA_CATEGORY = {
@@ -503,7 +503,7 @@ ${rail}
 ${costBoards ? `<details class="ar-costs" id="ar-cost"><summary>What each model costs <span class="ar-fine">${cost.length} kind${cost.length === 1 ? '' : 's'}</span></summary><div class="ar-boards ar-boards--cost">${costBoards}</div></details>` : ''}
 </div>`;
     return layout({
-        title: `The Design Arena${kind.id === DEFAULT_KIND ? '' : ` · ${kind.name}`}`,
+        title: `AI Design Arena: Blind Votes & Rankings${kind.id === DEFAULT_KIND ? '' : ` · ${kind.name}`}`,
         description: 'Blind votes on AI designs across nine kinds (pages, screens, illustration, motion, charts, 3D, shaders and more), with an Elo board for each. No account needed.',
         path: '/arena', body: `<div class="ds-wrap">${body}</div>`, active: '/arena', scripts: ['js/arena.js'],
     });

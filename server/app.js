@@ -6,6 +6,7 @@
  *
  *   /, /studio, /t/:slug, /arena/*, /developers   the pages (http/pages.js)
  *   /api/v1/arena/*                               the Arena API (http/arena-api.js)
+ *   /api/v1/stage-art                             whether generated Stage art can be made now (stage-art.js)
  *   /tokens/<theme>.<ext>                         a theme as the file every tool can read (http/tokens.js)
  *   /api/themes/*, /api/me/theme*                 the theme API proxy to OpenVibe.Network (http/api.js)
  *   /auth/*                                       Network SSO with PKCE (auth/sso.js)
@@ -31,6 +32,7 @@ const configLib = require('./config');
 const { openStore } = require('./db');
 const { createKeyStore } = require('./auth/keys');
 const settingsLib = require('./settings');
+const { createStageArt, stageArtRoute } = require('./stage-art');
 const { verifyServiceToken } = require('openvibe-sdk/auth');
 const { createSso } = require('./auth/sso');
 const { createThemeCatalog } = require('./themes');
@@ -100,6 +102,19 @@ async function createApp(opts = {}) {
             log.warn('[OpenVibe.Design] owner settings unavailable, the publishing tokens fall back to the environment:', err && err.message);
         }
     }
+    // Generated Stage art (design.stage_art): off, with no model and no budget, until the owner sets all three. A
+    // failure here leaves it off (GET /api/v1/stage-art says so) and the rest of Design serving.
+    let stageArt = null;
+    if (opts.stageArt !== undefined) stageArt = opts.stageArt;
+    else {
+        try {
+            const made = createStageArt({ db: s.db, env: opts.env || process.env, log, now });
+            await made.ready;
+            stageArt = made;
+        } catch (err) {
+            log.warn('[OpenVibe.Design] Stage art settings unavailable, Stage art stays off:', err && err.message);
+        }
+    }
     const catalog = opts.catalog || createThemeCatalog({ config, fetchImpl, log, now });
     // The icon and theme pages in OpenVibe.Search (started by server/index.js, never under DESIGN_DRILL).
     const searchIndex = opts.searchIndex || createSearchIndex({ config, s, catalog, log });
@@ -144,7 +159,7 @@ async function createApp(opts = {}) {
         : async () => { throw new Error('OV_OAUTH_CLIENT_SECRET is not set: Design cannot answer account events'); });
 
     const ctx = {
-        config, s, store: s, keys, sso, settings, catalog, searchIndex, arena, bench, ai, jobs, designs, sharing, publisher, accountData, accountSend, elementHandoff, gallery, log, picks, fonts, watch, aiStore, maker, registry, createOptions, balance, deepDive, deepDiveStore, deepDiveAi, proposals, rulePr,
+        config, s, store: s, keys, sso, settings, stageArt, catalog, searchIndex, arena, bench, ai, jobs, designs, sharing, publisher, accountData, accountSend, elementHandoff, gallery, log, picks, fonts, watch, aiStore, maker, registry, createOptions, balance, deepDive, deepDiveStore, deepDiveAi, proposals, rulePr,
         random: opts.random || Math.random,
     };
 
@@ -260,7 +275,7 @@ async function createApp(opts = {}) {
             return next();
         };
         app.use('/internal/config', express.json({ limit: '64kb' }));
-        settings.mount(app, { guard: configGuard, log });
+        settings.mount(app, { guard: configGuard, log, stores: [stageArt && stageArt.store] });
     }
 
     // ── Static assets (content-hashed ?v= → immutable) ──────
@@ -340,6 +355,7 @@ async function createApp(opts = {}) {
     app.use('/api/create', createCreateApi(ctx));
     app.use('/api/v1/arena', createArenaApi(ctx));
     app.use('/api/v1/brand', require('./http/brand-api').createBrandApi(ctx));
+    app.get('/api/v1/stage-art', stageArtRoute(ctx));
     app.get('/api/v1/prompts', (req, res) => { res.set('Cache-Control', 'public, max-age=300'); res.json({ prompts: require('./views/prompts').list() }); });
     // The decision register (openvibe.design/rules) as data: open to any origin, for code and AI assistants.
     app.get('/api/v1/watch', async (req, res) => {

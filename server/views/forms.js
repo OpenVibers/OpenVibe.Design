@@ -239,7 +239,7 @@ function formsPage({ base = 'https://openvibe.design' } = {}) {
 </section>
 </article>`;
     return layout({
-        title: 'Forms: OpenVibe’s own controls',
+        title: 'Form Controls & UI Input Library',
         description: 'OpenVibe’s select and form controls, on every site: a menu on a computer, a sheet on a phone, choices that say whether they are ready, switches, fields and choice cards. Live, with the code.',
         path: '/forms', active: '/forms', styles: ['css/forms.css'], scripts: ['js/forms-page.js'], shared: ['ov-forms.js'], body,
     });

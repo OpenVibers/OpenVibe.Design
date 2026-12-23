@@ -160,7 +160,7 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
   <div class="ic-suggest-out" data-ic-suggest-out hidden></div>
 </section>`;
     return layout({
-        title: 'The OpenVibe glyphs',
+        title: 'Free Icon Library & SVG Icons',
         description: `${glyphs.NAMES.length} icons in one hand, the OpenVibe mark's: search them, copy or download their SVG, use them in place of Font Awesome, and draw new ones with OpenVibe.AI.`,
         path: '/icons', active: '/icons', styles: ['css/icons.css'], scripts: ['js/icons.js'],
         body: `<article class="ic">${hero}${suggestSec}${browse}${get}${leftHtml}${drawSec}${use}</article>`,
