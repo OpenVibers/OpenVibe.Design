@@ -3,6 +3,12 @@
 
 ## Unreleased — a plain Stop
 
+- **The token files carry the spacing, tap size and type** (plan 293): every file at `/tokens/<theme>.<ext>` (the
+  DTCG JSON, CSS, Tailwind, Style Dictionary, Swift, Kotlin and Android XML) now has the kit's `space.*`, `size.*`
+  (`size.tap` is 44), `type.size.*` and `type.weight.*`, read from openvibe-shared/tokens' scales. They had only the
+  colours, motion, corners and the mark, while the /tokens page and its code already said every theme carries these.
+  Nothing was renamed; the names are only added. A test reads every value back out of all seven files, for every
+  built-in theme and a community one.
 - **The brand is one versioned family** (plan 149): `GET /brand/family.json` lists every file /brand offers (the
   mark's SVGs, the kit's pictures, the motion, the brand face and the app icon) with its revision, its size and an
   address that carries the revision, plus one version for the whole family and the openvibe-shared release it came

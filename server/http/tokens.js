@@ -1,6 +1,6 @@
 'use strict';
 /**
- * The token files: GET /tokens/<theme>.<ext> — a theme's colours, the kit's motion and the mark's colours, as the file
+ * The token files: GET /tokens/<theme>.<ext> — a theme's colours, the kit's motion, spacing, tap size and type, and the mark's colours, as the file
  * each tool reads (the DTCG JSON, the CSS, the Tailwind preset, the Style Dictionary source, the Swift, the Kotlin, the
  * Android XML).
  *

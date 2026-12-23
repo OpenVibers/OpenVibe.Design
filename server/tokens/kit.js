@@ -1,16 +1,20 @@
 'use strict';
 /**
- * The OpenVibe token set: a theme's colours, the kit's motion and the mark's two colours — one set, whatever the tool
- * that reads it. The same colours, the same durations and the same curves come out of the JSON, the CSS, the Tailwind
- * preset, the Style Dictionary source, the Swift, the Kotlin and the Android XML.
+ * The OpenVibe token set: a theme's colours, the kit's motion, its spacing, tap size and type scale, and the mark's two
+ * colours — one set, whatever the tool that reads it. The same colours, durations, curves and sizes come out of the
+ * JSON, the CSS, the Tailwind preset, the Style Dictionary source, the Swift, the Kotlin and the Android XML.
+ *
+ * The spacing, sizes and type are openvibe-shared/tokens' SCALES (the ones its compilers put on OvScale), read from
+ * there, never copied, so a file fetched here and the code on the /tokens page name the same sizes.
  *
  * The motion is the kit's (openvibe-shared/ov-fx.js): --ov-dur-1…4 and the three curves, the same on every theme.
  * The colours come from the theme and are read through openvibe-shared/tokens' parser, so a value it cannot read is
  * left out rather than carried into code someone will paste.
  *
  *   colours(theme)        the theme's colours: [{ path, css, value, description }]
- *   tokenDocument(theme)  the W3C Design Tokens document (DTCG): color, motion.duration, motion.easing, brand
+ *   tokenDocument(theme)  the W3C Design Tokens document (DTCG): color, motion, shape.radius, space, size, type, brand
  *   colourList(doc)       the colours of a document, with the CSS name each one answers to
+ *   scaleList(doc)        its spacing, sizes, type sizes and weights: [{ path, type, n, css, name, unit, description }]
  */
 const tokens = require('openvibe-shared/tokens');
 
@@ -49,6 +53,22 @@ const BRAND = [
     { id: 'o', name: 'brandO', value: '#4f7cff', css: '--ov-brand-o', description: "The mark's O" },
     { id: 'v', name: 'brandV', value: '#8b5cf6', css: '--ov-brand-v', description: "The mark's V" },
 ];
+
+// The kit's scales, from openvibe-shared/tokens: [path, the group in SCALES, what it is for].
+const SCALE_GROUPS = [
+    ['space', ['space'], 'Space between things'],
+    ['size', ['size'], 'A size the kit keeps'],
+    ['type.size', ['type', 'size'], 'A text size'],
+    ['type.weight', ['type', 'weight'], 'A text weight'],
+];
+const SIZE_WORDS = { tap: 'The smallest thing a finger can hit', icon: 'An icon', avatar: 'A small avatar' };
+const camelPath = (path) => path.split('.').map((p, i) => (i ? p[0].toUpperCase() + p.slice(1) : p)).join('');
+// A scale value is a whole number of pixels (or a weight) in a sane range: anything else is left out of the files.
+const scaleNumber = (type, v) => {
+    const n = type === 'fontWeight' ? Number(v) : Number(/^(\d{1,3})px$/.exec(String(v)) ? String(v).slice(0, -2) : NaN);
+    if (!Number.isInteger(n)) return null;
+    return type === 'fontWeight' ? (n >= 100 && n <= 900 && n % 100 === 0 ? n : null) : (n >= 0 && n <= 256 ? n : null);
+};
 
 const at = (obj, path) => {
     let o = obj;
@@ -95,8 +115,24 @@ function tokenDocument(theme) {
         color: {},
         motion: { duration: {}, easing: {} },
         shape: { radius: {} },
+        space: {},
+        size: {},
+        type: { size: {}, weight: {} },
         brand: {},
     };
+    for (const [path, from, description] of SCALE_GROUPS) {
+        const def = from.reduce((o, k) => (o ? o[k] : null), tokens.SCALES) || {};
+        const group = at(doc, path);
+        for (const [id, v] of Object.entries(def)) {
+            if (id.startsWith('$')) continue;
+            group[id] = {
+                $type: def.$type,
+                $value: def.$type === 'dimension' ? `${v}px` : v,
+                $description: (path === 'size' && SIZE_WORDS[id]) || description,
+                $extensions: { 'network.openvibe': { css: `--ov-${path.replace(/\./g, '-')}-${id}` } },
+            };
+        }
+    }
     for (const r of radii(t)) {
         doc.shape.radius[r.id] = {
             $type: 'dimension',
@@ -165,4 +201,28 @@ function radiusList(doc) {
     });
 }
 
-module.exports = { MOTION, BRAND, colours, tokenDocument, colourList, radiusList, shapeOf, radii };
+/**
+ * The spacing, sizes, type sizes and weights of a document, in the order they are in, each with the CSS name, the
+ * identifier the Swift and Kotlin use and its unit there ('dp', 'sp' or a weight). A value that is not a sane whole
+ * number is left out.
+ */
+function scaleList(doc) {
+    const out = [];
+    for (const [path] of SCALE_GROUPS) {
+        for (const [id, t] of Object.entries(at(doc, path) || {})) {
+            if (id.startsWith('$') || !t || typeof t !== 'object' || !/^[a-z][a-z0-9]{0,23}$/i.test(id)) continue;
+            const type = t.$type === 'fontWeight' ? 'fontWeight' : 'dimension';
+            const n = scaleNumber(type, t.$value);
+            if (n == null) continue;
+            const full = `${path}.${id}`;
+            out.push({
+                path: full, type, n, description: String(t.$description || ''),
+                css: `--ov-${full.replace(/\./g, '-')}`, name: camelPath(full),
+                unit: type === 'fontWeight' ? 'weight' : path.startsWith('type.') ? 'sp' : 'dp',
+            });
+        }
+    }
+    return out;
+}
+
+module.exports = { MOTION, BRAND, colours, tokenDocument, colourList, radiusList, scaleList, shapeOf, radii };
