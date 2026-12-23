@@ -114,6 +114,13 @@ const rezip = (n, swap) => {
         const r = byId(await wp.report(small({ favicon: (n) => sets[n] })));
         assert.deepEqual(r['favicon-png'].differ.sort(), ['check', 'heart', 'search']);
         assert.equal(r['favicon-png'].ok, false);
+        // Each on its own line: the same drawing at 1024 in the 512 slot (its ink share is right, only its size is wrong),
+        // and a set drawn in the ground's colour at every size (every share is 0, so they all agree).
+        const big = ex.png('check', { ...ex.options(formats.FAVICON), scale: 1, size: 1024 });
+        const blank = (n) => formats.faviconZip(n, ex.options({ ...formats.FAVICON, color: formats.FAVICON.bg }));
+        const odd = byId(await wp.report(small({ favicon: (n) => (n === 'check' ? rezip('check', { 'icon-512.png': big }) : n === 'heart' ? blank(n) : favicon(n)) })));
+        assert.deepEqual(odd['favicon-png'].differ.sort(), ['check', 'heart'], 'a 1024 px icon-512.png and a set with no ink are named');
+        assert.equal(odd['favicon-png'].carries, 1);
         const twin = byId(await wp.report(small({ favicon: (n) => favicon(n === 'search' ? 'heart' : n) })));
         assert.deepEqual(twin['favicon-png'].differ, ['search'], 'heart drawn for search is not search');
         const broken = byId(await wp.report(small({ favicon: (n) => (n === 'check' ? Buffer.from('not a zip') : favicon(n)) })));
