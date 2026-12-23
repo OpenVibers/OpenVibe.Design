@@ -84,9 +84,10 @@ function createSettings({ db, env = process.env, log = console, fetchImpl = glob
         }
     }
 
-    function mount(app, { guard, log: appLog = log } = {}) {
+    // `stores`: other namespaces of this service (design.stage_art) served by the same routes and guard.
+    function mount(app, { guard, log: appLog = log, stores = [] } = {}) {
         if (!store) throw new Error('createSettings: await ready before mount()');
-        const routes = adminRoutes([store], {
+        const routes = adminRoutes([store, ...stores.filter(Boolean)], {
             basePath: BASE_PATH,
             requireAdmin: guard,
             actor: (req) => {

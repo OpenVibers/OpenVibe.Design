@@ -69,7 +69,7 @@ ${p.parts.map((part, i) => `<div class="pr-part"><div class="pr-part-h"><span>${
 <p class="pr-fine">The same list as JSON: <a href="/api/v1/prompts">/api/v1/prompts</a>. openvibe.design is open source (MIT).</p>
 </div>`;
     return layout({
-        title: 'The prompts behind openvibe.design',
+        title: 'OpenVibe.Design AI Prompts, Word for Word',
         description: 'Every instruction openvibe.design sends to an AI model, word for word, from the code that sends it.',
         path: '/prompts',
         active: '/prompts',

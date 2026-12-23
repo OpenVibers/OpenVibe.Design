@@ -518,6 +518,16 @@ html.ar-fit .ar-shot--desktop .ar-shot-frame, html.ar-fit .ar-shot--desktop::bef
 .tk-how code, .tk .ovk-fold-body code { padding: 1px 5px; border-radius: 6px; background: var(--ovk-panel-2); color: var(--ovk-text); font-size: .86em; overflow-wrap: anywhere; }
 .tk .ovk-fold-body .ds-fine code { font-size: .75rem; }
 .tk .ovk-snip pre { max-height: min(56vh, 520px); }
+.tk-checks { margin: 22px 0 8px; }
+.tk-checks h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.tk-check-halves { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.tk-check-half { min-width: 0; }
+.tk-check-half h3 { margin: 0; font-size: .98rem; }
+.tk-check-half h3 small { color: var(--ovk-muted); font-weight: 600; }
+.tk-check-half h4 { margin: 12px 0 6px; font-size: .86rem; color: var(--ovk-muted); }
+.tk-verdict { margin: 4px 0 8px; font-size: .88rem; }
+.tk-verdict a { color: var(--room-accent, var(--ovk-accent)); }
+.tk-checks .ds-checks li span { white-space: normal; text-align: right; overflow-wrap: anywhere; }
 @media (pointer: coarse) {
     .tk-out .ovk-snip > [data-ovk-copy] { width: 44px; height: 44px; }
     .tk-out .ovk-snip > [data-ovk-copy]::after { content: none; }

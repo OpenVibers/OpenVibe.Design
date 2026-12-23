@@ -95,13 +95,13 @@ function galleryPage({ listings = [], count = 0, counts = null, q = '', kind = '
         ? kit.empty({ icon: 'search', title: `Nothing matches “${q}”`, text: 'Try another word, or make the control you were looking for.', action: { href: '/create', label: 'Make one' } })
         : kit.empty({ icon: 'spark', title: 'Nothing here yet', text: 'Make a control with AI and publish it from its preview.', action: { href: '/create', label: 'Make one' } });
     const body = `<section class="el-page el-gallery">
-${kit.head({ title: 'Elements and packs', sub: 'Free controls, buttons and stream widgets made with AI. Try one, install it, remix it.', actions: [kit.button({ href: '/create', label: 'Make one', icon: 'spark' })] })}
+${kit.head({ title: 'Free UI Elements & Stream Widgets', sub: 'Free controls, buttons and stream widgets made with AI. Try one, install it, remix it.', actions: [kit.button({ href: '/create', label: 'Make one', icon: 'spark' })] })}
 ${notice ? kit.notice({ kind: 'ok', text: notice }) : ''}
 ${kit.find({ action: '/gallery', value: q, placeholder: 'Search elements and packs', hidden: { ...(kind ? { kind } : {}), ...(sort !== 'new' ? { sort } : {}) } })}
 ${filters({ q, kind, sort, counts: n })}
 ${listings.length ? `<ul class="el-g-list">${listings.map((l) => card(l, botUrl)).join('')}</ul>` : empty}
 </section>`;
-    return layout({ title: 'Elements and packs', description: 'Free buttons, controls and stream widgets people made with AI: try one, install it on your channel, or remix it.', path: '/gallery', body, active: '/gallery' });
+    return layout({ title: 'Free UI Elements & Stream Widgets', description: 'Free buttons, controls and stream widgets people made with AI: try one, install it on your channel, or remix it.', path: '/gallery', body, active: '/gallery' });
 }
 
 // A tile names its element only when the control does not already say it ("Look up" on a "Look up" button).
@@ -158,7 +158,7 @@ function mixerPage({ l, signedIn, next, botUrl, report, notice, error }) {
     const use = `${String(botUrl || 'https://openvibe.bot').replace(/\/+$/, '')}/mixers/from-design/${encodeURIComponent(l.id)}`;
     const lines = String((l.document && l.document.source) || '').split('\n').length;
     return layout({
-        title: l.name, description: l.summary || `${l.name}, a free crowd mixer for OpenVibe robots.`, path: next,
+        title: `${l.name} — Free Robot Mixer to Install & Remix`, description: l.summary || `${l.name}, a free crowd mixer for OpenVibe robots.`, path: next,
         robots: l.status === 'published' ? 'index, follow' : 'noindex, nofollow',
         active: '/gallery',
         body: `<section class="el-page el-listing">
@@ -193,7 +193,7 @@ function gamePage({ l, signedIn, next, botUrl, report, notice, error }) {
     const lines = String((l.document && l.document.source) || '').split('\n').length;
     const files = (l.document && Array.isArray(l.document.assets) ? l.document.assets : []).length;
     return layout({
-        title: l.name, description: l.summary || `${l.name}, a free game for OpenVibe streams.`, path: next,
+        title: `${l.name} — Free Stage Game for Live Streams`, description: l.summary || `${l.name}, a free game for OpenVibe streams.`, path: next,
         robots: l.status === 'published' ? 'index, follow' : 'noindex, nofollow',
         active: '/gallery',
         body: `<section class="el-page el-listing">
@@ -234,7 +234,7 @@ ${kit.button({ label: 'Send report', type: 'submit', kind: 'quiet' })}</form><p 
     const own = signedIn && !canRemix && l.author && viewer.subject === l.author.subject
         ? '<p class="dv-fine">Yours. Other people can remix it, and every copy credits you.</p>' : '';
     return layout({
-        title: l.name, description: l.summary || `${l.name}, a free ${l.kind} for OpenVibe.`, path: next,
+        title: `${l.name} — Free ${l.kind} to Install & Remix`, description: l.summary || `${l.name}, a free ${l.kind} for OpenVibe.`, path: next,
         robots: l.status === 'published' ? 'index, follow' : 'noindex, nofollow',
         active: '/gallery',
         body: `<section class="el-page el-listing">

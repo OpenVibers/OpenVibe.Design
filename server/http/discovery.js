@@ -15,7 +15,7 @@ const { COMPONENTS } = require('../components/registry');
 const { asyncRouter } = require('./router');
 
 const SITE_NAME = 'OpenVibe.Design';
-const DESCRIPTION = 'OpenVibe.Design is the Design room of the OpenVibe network: browse OpenVibe\'s themes, try them on previews, edit one with contrast checks, use it, submit it to the gallery, and roll back to any earlier setting.';
+const DESCRIPTION = 'OpenVibe.Design is the free design system of the OpenVibe network: website themes, a free icon library, open fonts, UI components and design tokens — preview them live, edit with contrast checks, and use one look on every site.';
 const DISALLOW = ['/auth/', '/api/'];
 
 function dayOf(ts) {

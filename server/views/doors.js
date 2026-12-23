@@ -28,9 +28,16 @@ function doorPage(id) {
 <p class="ds-lede">${esc(door.line)}</p><p class="ds-fine" data-door-count>${esc(countOf(pages.length))}</p></header>
 <ul class="ds-system-grid" data-door-pages>${pages.map(pageCard).join('')}</ul>
 </div>`;
+    // The door's own name is the bar's word, not a searched one ("See · OpenVibe.Design" says nothing to a
+    // searcher); the page title and description carry what the door holds, in searched words.
+    const SEO = {
+        see: { title: 'Design System Tour: Look, Motion & Themes', description: 'See how OpenVibe looks and moves: themes, tokens, the mark, components, forms, patterns, motion and native apps, with live demos and the code.' },
+        make: { title: 'AI Design Studio: Themes, Icons & Fonts', description: 'Make with OpenVibe: the AI design studio, website themes, a free icon library and open fonts, the prompt library and the Design Arena.' },
+        use: { title: 'Design System API & SDK for Developers', description: 'Build with the OpenVibe design system: the Design API, the theme catalog as open JSON, design tokens and the SDK for web, Android and iOS.' },
+    };
     return layout({
-        title: door.name,
-        description: door.line,
+        title: (SEO[door.id] || {}).title || door.name,
+        description: (SEO[door.id] || {}).description || door.line,
         path: door.href,
         active: door.href,
         body,

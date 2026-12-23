@@ -233,7 +233,7 @@ mark.svg({ form: 'heavy' });        // 22 px and under`;
 
     const body = `<article class="br">${hero}${moves}${motion}${kitSec}${sizes}${grounds}${names}${colours}${use}${rules}</article>`;
     return layout({
-        title: 'The OpenVibe mark',
+        title: 'The OpenVibe Logo & Brand Mark (SVG)',
         description: 'The OpenVibe mark: a ring O and a round V. What each of its moves means, its forms, colours and the names beside it, with the SVG files and the code to use it on any site.',
         path: '/brand',
         active: '/brand',
