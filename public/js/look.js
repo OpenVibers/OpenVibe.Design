@@ -142,8 +142,11 @@
         });
     }
 
-    // The account's answer, another tab or the device can change the look while the page is open.
+    // The account's answer, another tab or the device can change the look while the page is open. The account's answer
+    // lands in this tab (theme-loader.js applies it and says ov:display), where no storage event fires: without this the
+    // Icons, Motion and Text choices kept showing this device's old value over a page already drawn the account's way.
     window.addEventListener('storage', () => { showTheme(); showSettings(); });
+    window.addEventListener('ov:display', () => showSettings());
     new MutationObserver(showTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     showTheme();
     showSettings();

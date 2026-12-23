@@ -12,6 +12,13 @@
   every family file in a folder per kind (mark, kit, motion, font, icon), family.json and a README. The name is the
   family version, so it is kept for good; an old version answers 404 with the current name, and
   `/brand/openvibe-brand.zip` always leads to the current one.
+- **Your look: the Icons choice shows what you chose and what it really does** (plan 148). The three choices now
+  follow your account's choice when it arrives after the page has loaded (they kept showing this device's old one, over
+  a page already drawn the account's way). Each sample screen now sets the choice the way a real page does instead of
+  forcing one style on every icon, so the rules win in the real order: the size, then your choice, then the rule that
+  fills the tab you are on. Under Line that tab is filled, as on the real app bar; the sample showed it as lines.
+  `test/look-icons-chrome.test.js` checks first paint, the radios, every screen and the real app bar at 390 and 1280 px,
+  light and dark.
 - **The corner of a ground is a choice now** (plan AB.29): one corner scale for the marks, the app icons and the PNG
   maker, in one module (`server/glyphs/rounding.js`) — none, soft (a 12 % corner), round (the corner the app icons
   use) or squircle (a superellipse). `ground` still picks the shape (none, circle, square, squircle); `rounding`
