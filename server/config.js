@@ -174,6 +174,8 @@ function load(env = process.env) {
         // so the cap counts runs, not pages.
         aiMake: {
             perDay: Math.max(0, int(env.DESIGN_AI_MAKE_PER_DAY, 20)),
+            // The Bold maker (plan 289): off until the owner turns it on.
+            bold: env.DESIGN_AI_MAKE_BOLD === '1' || env.DESIGN_AI_MAKE_BOLD === 'true',
         },
 
         // Arena budgets and jobs. Both limits are per UTC day; the drill flag keeps the worker from starting.

@@ -6,6 +6,7 @@
  *   POST /fonts/make             draw it
  *   GET  /fonts/made/:id         the specimen, the download and the redraw
  *   POST /fonts/made/:id/glyph   redraw one glyph with a note
+ *   POST /fonts/made/:id/bold    draw its Bold, at the Regular's heights (plan 289; off unless DESIGN_AI_MAKE_BOLD)
  *
  *   GET  /vectors/make           the vector maker: one drawing from a prompt
  *   POST /vectors/make           draw it
@@ -16,6 +17,7 @@
  *   POST /api/v1/typefaces       draw a typeface
  *   GET  /api/v1/typefaces/:id   read it
  *   POST /api/v1/typefaces/:id/glyph  redraw one glyph
+ *   POST /api/v1/typefaces/:id/bold   draw its Bold; GET .../bold.woff2 and .../bold.otf are its files
  *   POST /api/v1/vectors         draw a vector
  *   GET  /api/v1/vectors/:id     read it
  *   POST /api/v1/vectors/:id/edit     regenerate it, or edit it with a note
@@ -108,7 +110,9 @@ function createTypefaceRoutes(ctx) {
         const compiled = await require('../typefaces/compile').compile({
             familyName: row.name, glyphs: row.glyphs, license: row.license, model: row.model, designer: 'Made on OpenVibe.Design',
         }).catch(() => null);
-        return page(res, 200, views.specimen({ face: row, compiled, chars: maker.CORE }), req.viewer,
+        const boldFiles = maker.boldOn && row.boldGlyphs.length ? await compileBold(row) : null;
+        const boldView = maker.boldOn ? { compiled: boldFiles, check: boldCheck.sharesHeights(row.glyphs, row.boldGlyphs) } : null;
+        return page(res, 200, views.specimen({ face: row, compiled, chars: maker.CORE, bold: boldView }), req.viewer,
             { cacheControl: 'private, no-store' });
     });
 
@@ -207,8 +211,63 @@ function createTypefaceRoutes(ctx) {
         }
     });
 
+    // ── The Bold (plan 289) ──
+    // Off unless the owner turns DESIGN_AI_MAKE_BOLD on: until then these are not here at all.
+    r.post('/fonts/made/:id/bold', express.urlencoded({ extended: false, limit: '1kb' }), async (req, res) => {
+        if (!maker.boldOn) return res.status(404).type('text/plain').send('Not found.');
+        if (!writeAllowed(req, config)) return res.status(403).type('text/plain').send('Open this form on openvibe.design.');
+        const row = await own(req, res, req.params.id);
+        if (!row) return undefined;
+        const owner = subjectOf(req);
+        try {
+            const drawn = await maker.drawBold({ owner, face: row });
+            await store.saveBold({ id: row.id, owner, glyphs: drawn.glyphs, model: drawn.model });
+            return res.redirect(303, '/fonts/made/' + encodeURIComponent(row.id) + '#bold');
+        } catch (err) {
+            return res.status(err.status || 500).type('text/plain').send(plainError(err));
+        }
+    });
+
+    r.post('/api/v1/typefaces/:id/bold', express.json({ limit: '1kb' }), async (req, res) => {
+        if (!maker.boldOn) return res.status(404).json({ error: 'Not found.' });
+        const owner = subjectOf(req);
+        if (!owner) return res.status(401).json({ error: 'Sign in to draw a Bold on openvibe.design.' });
+        const row = await store.typeface(req.params.id, owner);
+        if (!row) return res.status(404).json({ error: 'Not found.' });
+        try {
+            const drawn = await maker.drawBold({ owner, face: row });
+            const saved = await store.saveBold({ id: row.id, owner, glyphs: drawn.glyphs, model: drawn.model });
+            return res.json({ ...saved, bold: drawn.check, runs: drawn.runs });
+        } catch (err) {
+            return res.status(err.status || 500).json({ error: plainError(err) });
+        }
+    });
+
+    for (const [ext, type] of [['woff2', 'font/woff2'], ['otf', 'font/otf']]) {
+        r.get('/api/v1/typefaces/:id/bold.' + ext, async (req, res) => {
+            if (!maker.boldOn) return res.status(404).type('text/plain').send('Not found.');
+            const row = await own(req, res, req.params.id);
+            if (!row) return undefined;
+            if (!row.boldGlyphs.length) return res.status(404).type('text/plain').send('This typeface has no Bold yet.');
+            const compiled = await compileBold(row);
+            if (!compiled || !compiled.ok) return res.status(502).type('text/plain').send('The font could not be compiled.');
+            return res.set('Cache-Control', 'private, no-store')
+                .set('Content-Disposition', 'attachment; filename="' + row.name.replace(/[^A-Za-z0-9 .'-]/g, '') + ' Bold.' + ext + '"')
+                .type(type).send(ext === 'woff2' ? compiled.woff2 : compiled.otf);
+        });
+    }
+
     return r;
 }
+
+/** The Bold's files: the same family, style Bold, weight 700, compiled from its own outlines. */
+function compileBold(row) {
+    return require('../typefaces/compile').compile({
+        familyName: row.name, styleName: 'Bold', weightClass: 700, glyphs: row.boldGlyphs, license: row.license,
+        model: row.boldModel || row.model, designer: 'Made on OpenVibe.Design',
+    }).catch(() => null);
+}
+const boldCheck = require('../typefaces/bold');
 
 /** The kinds of drawing the maker makes; 'item' (2026-11-16) is an item icon in the house item style. */
 const VECTOR_KINDS = ['icon', 'illustration', 'pattern', 'item'];

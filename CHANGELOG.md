@@ -3,6 +3,17 @@
 
 ## Unreleased — a plain Stop
 
+- **A typeface you made can have a Bold with the same heights, behind a switch that is off by default** (plan 289).
+  With `DESIGN_AI_MAKE_BOLD=1`, the specimen at `/fonts/made/:id` has a Bold section and a "Draw the Bold" button,
+  and the API has `POST /api/v1/typefaces/:id/bold`. The model is told the Regular's cap height, x-height and
+  baseline, and the bottom and top of each letter. A letter that comes back at another height is not kept. Each
+  batch with missing or wrong letters is asked for once more, with the reasons. `server/typefaces/bold.js` checks
+  the Bold against the Regular. It passes when the Bold has every letter, each within 30 units of the Regular's
+  bottom and top, and when it is heavier. The page says whether it passed, and why not. The Bold downloads as its own
+  OTF and WOFF2 (`/api/v1/typefaces/:id/bold.otf` and `.woff2`), in the same family, style Bold, weight 700. A Bold
+  costs about four runs from the person's own allowance, under the same daily cap. It is refused before any run when
+  too few runs are left. Migration 0034 adds `bold_glyphs` and `bold_model`, and the account export includes them.
+  With the switch off, the button, the routes and the files are all absent.
 - **Your look: the Icons choice shows what you chose and what it really does** (plan 148). The three choices now
   follow your account's choice when it arrives after the page has loaded (they kept showing this device's old one, over
   a page already drawn the account's way). Each sample screen now sets the choice the way a real page does instead of

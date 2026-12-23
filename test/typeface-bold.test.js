@@ -1,0 +1,179 @@
+'use strict';
+/**
+ * A Bold to go with a Regular (plan 289: consistent variants).
+ *
+ * Proved here:
+ *   - the check: a Bold passes only when it has every letter, at the Regular's heights, and is heavier
+ *   - the switch: with DESIGN_AI_MAKE_BOLD unset, there is no Bold button, route or file
+ *   - the maker: with it on, a Bold is drawn at the Regular's heights. A letter drawn at another height is not kept and
+ *     is asked for again. The runs are counted, and the Bold's OTF is the same family, style Bold, weight 700, with
+ *     each letter as tall as the Regular's
+ *   - the Bold is the person's: another person cannot draw it or take its files, and another site cannot post the form
+ */
+const assert = require('node:assert/strict');
+const opentype = require('opentype.js');
+const { boot, check, done } = require('./helpers/boot');
+const bold = require('../server/typefaces/bold');
+
+const LETTERS = {
+    A: 'M100 0 L300 700 L500 0 L420 0 L340 180 L160 180 L80 0 Z',
+    B: 'M100 0 L100 700 L350 700 L500 540 L500 390 L330 370 L500 0 Z M180 80 L180 620 L330 620 L420 540 L420 460 L330 460 L180 460 Z',
+    C: 'M450 0 L380 70 L340 30 L300 0 L200 0 L100 150 L100 550 L200 700 L300 700 L340 670 L380 630 L450 700 L330 800 L220 800 L100 720 L0 550 L0 150 L100 -20 L220 -100 L330 -100 Z',
+};
+const BLOCK = 'M100 0 L100 700 L400 700 L400 0 Z';
+/** The Bold of an outline, as the fake model draws it: the same heights, wider strokes (every x times 1.15). */
+const widen = (d) => d.replace(/(-?\d+) (-?\d+)/g, (_, x, y) => Math.round(Number(x) * 1.15) + ' ' + y);
+const asked = (prompt) => (/Draw these characters, and only these: (.+)/.exec(String(prompt)) || [])[1].trim();
+
+/** The fake model. The first Bold it is asked for draws C too short; asked again, it draws C right. */
+function fakeAi(prompts) {
+    let shortC = true;
+    return {
+        enabled: true,
+        text: async ({ prompt }) => {
+            prompts.push(String(prompt));
+            const glyphs = {};
+            if (String(prompt).includes('Draw its Bold')) {
+                for (const c of asked(prompt)) {
+                    if (c === 'C' && shortC) { shortC = false; glyphs[c] = widen(BLOCK); continue; }
+                    glyphs[c] = widen(LETTERS[c] || BLOCK);
+                }
+            } else if (String(prompt).includes('Draw these characters')) {
+                for (const c of asked(prompt)) glyphs[c] = LETTERS[c] || BLOCK;
+            }
+            return { text: JSON.stringify({ glyphs }), provider: 'anthropic', model: 'claude-opus-5-5' };
+        },
+    };
+}
+
+const form = (body = {}) => ({ method: 'POST', body: new URLSearchParams(body).toString(),
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://openvibe.design' } });
+const bounded = (char, d) => {
+    const g = require('../server/typefaces/glyph').clean(d);
+    assert.ok(g.ok, g.why);
+    return { char, d: g.glyph.d, advance: g.glyph.advance, bounds: g.glyph.bounds };
+};
+const parse = (buf) => opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+
+(async () => {
+    // ── The check, on its own ──
+    await check('a Bold passes only at the Regular\'s heights, with every letter, heavier', () => {
+        const regular = ['A', 'B', 'C', 'E', 'n'].map((c) => bounded(c, LETTERS[c] || BLOCK));
+        const good = regular.map((g) => bounded(g.char, widen(g.d)));
+        const yes = bold.sharesHeights(regular, good);
+        assert.equal(yes.ok, true, yes.words);
+        assert.match(yes.words, /same cap height \(700\)/);
+
+        const tall = good.map((g) => (g.char === 'E' ? bounded('E', 'M100 0 L100 780 L460 780 L460 0 Z') : g));
+        const no = bold.sharesHeights(regular, tall);
+        assert.equal(no.ok, false);
+        assert.deepEqual(no.off.map((o) => o.char), ['E']);
+        assert.match(no.words, /E \(its top is at 780, the Regular's at 700\)/);
+
+        const short = bold.sharesHeights(regular, good.filter((g) => g.char !== 'B'));
+        assert.equal(short.ok, false);
+        assert.deepEqual(short.missing, ['B']);
+
+        const same = bold.sharesHeights(regular, regular);
+        assert.equal(same.ok, false, 'a Bold that is the Regular again is not a Bold');
+        assert.match(same.words, /Not heavier/);
+        assert.equal(bold.sharesHeights(regular, []).words, 'No Bold yet.');
+    });
+
+    // ── The switch, off ──
+    await check('with the switch off there is no Bold to draw', async () => {
+        const t = await boot({ ai: fakeAi([]) });
+        try {
+            const user = t.network.addUser('ada');
+            const made = await t.get('/fonts/make', { as: user, ...form({ prompt: 'a plain sans', name: 'Plain Sans' }) });
+            assert.equal(made.status, 303, made.text);
+            const id = made.headers.get('location').split('/').pop();
+            const page = await t.get('/fonts/made/' + id, { as: user });
+            assert.equal(page.status, 200);
+            assert.ok(!page.text.includes('Draw the Bold'));
+            assert.equal((await t.get('/fonts/made/' + id + '/bold', { as: user, ...form() })).status, 404);
+            assert.equal((await t.get('/api/v1/typefaces/' + id + '/bold', { as: user, method: 'POST', json: {} })).status, 404);
+            assert.equal((await t.get('/api/v1/typefaces/' + id + '/bold.otf', { as: user })).status, 404);
+        } finally { await t.close(); }
+    });
+
+    // ── The maker, on ──
+    const prompts = [];
+    const t = await boot({ ai: fakeAi(prompts), env: { DESIGN_AI_MAKE_BOLD: '1' } });
+    try {
+        const user = t.network.addUser('ada');
+        const other = t.network.addUser('bob');
+        const made = await t.get('/fonts/make', { as: user, ...form({ prompt: 'a plain sans', name: 'Plain Sans' }) });
+        assert.equal(made.status, 303, made.text);
+        const id = made.headers.get('location').split('/').pop();
+
+        await check('the specimen offers a Bold, and only its owner on this site may draw it', async () => {
+            const page = await t.get('/fonts/made/' + id, { as: user });
+            assert.match(page.text, /Draw the Bold/);
+            assert.match(page.text, /action="\/fonts\/made\/[^"]+\/bold"/);
+            assert.equal((await t.get('/fonts/made/' + id + '/bold', { as: other, ...form() })).status, 404);
+            assert.equal((await t.get('/api/v1/typefaces/' + id + '/bold', { as: other, method: 'POST', json: {} })).status, 404);
+            const elsewhere = await t.get('/fonts/made/' + id + '/bold', { as: user, method: 'POST', body: '',
+                headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://evil.example' } });
+            assert.equal(elsewhere.status, 403);
+            assert.equal(prompts.filter((p) => p.includes('Draw its Bold')).length, 0, 'no run was spent');
+        });
+
+        await check('a Bold is drawn at the Regular\'s heights, and a letter at another height is asked for again', async () => {
+            const before = Number(await t.store.db.value('SELECT COUNT(*) FROM ai_make_runs WHERE owner = $1', [user.subject]));
+            const drawn = await t.get('/fonts/made/' + id + '/bold', { as: user, ...form() });
+            assert.equal(drawn.status, 303, drawn.text);
+            assert.match(drawn.headers.get('location'), /#bold$/);
+
+            const boldPrompts = prompts.filter((p) => p.includes('Draw its Bold'));
+            assert.match(boldPrompts[0], /the cap height stays 700/);
+            assert.match(boldPrompts[0], /A 0\.\.700/);
+            assert.equal(boldPrompts.length, 5, 'four batches and one more for the short C');
+            assert.match(boldPrompts[1], /C: its top is at 700, the Regular's at 800/);
+            const after = Number(await t.store.db.value('SELECT COUNT(*) FROM ai_make_runs WHERE owner = $1', [user.subject]));
+            assert.equal(after - before, 5, 'every run is counted against the person');
+
+            const row = (await t.store.db.many('SELECT glyphs, bold_glyphs, bold_model FROM ai_typefaces WHERE id = $1', [id]))[0];
+            assert.equal(row.bold_glyphs.length, row.glyphs.length);
+            assert.equal(row.bold_model, 'claude-opus-5-5');
+            const result = bold.sharesHeights(row.glyphs, row.bold_glyphs);
+            assert.equal(result.ok, true, result.words);
+
+            const page = await t.get('/fonts/made/' + id, { as: user });
+            assert.match(page.text, /Same heights as the Regular\./);
+            assert.match(page.text, /font-weight:700;font-style:normal/);
+            assert.match(page.text, /Draw the Bold again/);
+        });
+
+        await check('the Bold\'s files are the same family, style Bold, weight 700, as tall as the Regular', async () => {
+            const regular = parse((await t.get('/api/v1/typefaces/' + id + '/font.otf', { as: user })).buffer);
+            const res = await t.get('/api/v1/typefaces/' + id + '/bold.otf', { as: user });
+            assert.equal(res.status, 200);
+            assert.match(res.headers.get('content-disposition') || '', /Plain Sans Bold\.otf/);
+            const font = parse(res.buffer);
+            assert.equal(font.names.windows.fontFamily.en, 'Plain Sans');
+            assert.equal(font.names.windows.fontSubfamily.en, 'Bold');
+            assert.equal(font.tables.os2.usWeightClass, 700);
+            for (const c of 'ABCHnx0') {
+                const r = regular.charToGlyph(c).getBoundingBox();
+                const b = font.charToGlyph(c).getBoundingBox();
+                assert.ok(Math.abs(r.y1 - b.y1) <= bold.DRIFT && Math.abs(r.y2 - b.y2) <= bold.DRIFT, c);
+                assert.ok(b.x2 - b.x1 > r.x2 - r.x1, c + ' is wider in the Bold');
+            }
+            const web = await t.get('/api/v1/typefaces/' + id + '/bold.woff2', { as: user });
+            assert.equal(web.buffer.slice(0, 4).toString('latin1'), 'wOF2');
+            assert.equal((await t.get('/api/v1/typefaces/' + id + '/bold.woff2', { as: other })).status, 404);
+            assert.equal((await t.get('/api/v1/typefaces/' + id + '/bold.woff2')).status, 401);
+        });
+
+        await check('the API draws a Bold and says whether it shares the heights', async () => {
+            const res = await t.get('/api/v1/typefaces/' + id + '/bold', { as: user, method: 'POST', json: {} });
+            assert.equal(res.status, 200, res.text);
+            assert.equal(res.json().bold.ok, true, res.json().bold.words);
+            assert.equal(res.json().runs, 4);
+            assert.equal(res.json().boldGlyphs.length, res.json().glyphs.length);
+        });
+    } finally { await t.close(); }
+
+    done();
+})();
