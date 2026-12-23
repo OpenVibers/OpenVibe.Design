@@ -65,7 +65,7 @@ function publicPages(themes = []) {
         { path: '/arena', changefreq: 'daily', priority: 0.9, title: 'The Design Arena', text: 'One prompt, three AI designers, blind votes and an Elo leaderboard per category, with cost and time per generation.' },
         // The makers (plan R1 item 8): the pages an agent may drive. The drawings and the typefaces they
         // produce are the person's and stay out of the crawl.
-        { path: '/fonts/make', changefreq: 'monthly', priority: 0.7, title: 'Make a typeface', text: 'Describe a typeface and the model draws it: the outlines, a WOFF2 and an OTF, under the SIL Open Font License.' },
+        { path: '/fonts/make', changefreq: 'monthly', priority: 0.7, title: 'Make a typeface', text: 'Describe a typeface and the model draws it: the outlines, a WOFF2 and an OTF, under the open licence of the font it starts from.' },
         { path: '/vectors/make', changefreq: 'monthly', priority: 0.7, title: 'Make a vector', text: 'Describe an icon, an illustration or a pattern and the model draws it as one clean SVG you can download.' },
     ];
     const themePages = (Array.isArray(themes) ? themes : []).filter((t) => t && t.slug).map((t) => ({

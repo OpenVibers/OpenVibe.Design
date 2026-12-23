@@ -28,13 +28,14 @@ const { asyncRouter } = require('./router');
 const views = require('../views/typefaces');
 const { send } = require('../render/layout');
 const { writeAllowed } = require('./same-origin');
-const { sourceFor } = require('../typefaces/source');
+const { sourceFor, baseSource } = require('../typefaces/source');
 
 /** The plain words a person gets when the model is not there or says no. */
 function plainError(err) {
     if (!err) return 'Something went wrong.';
     const status = Number(err.status) || 500;
     const detail = String(err.detail || err.message || '').trim();
+    if (status === 503 && err.code === 'typeface.library_unavailable') return detail;
     if (status === 503) return 'OpenVibe.AI is not configured for OpenVibe.Design right now. Try again later.';
     if (status === 429) return detail || 'You have made all the runs you can today. More tomorrow.';
     if (status === 401) return 'Sign in to make this on openvibe.design.';
@@ -57,6 +58,15 @@ function createTypefaceRoutes(ctx) {
         const row = await store.typeface(id, owner);
         if (!row) { res.status(404).type('text/plain').send('Not found.'); return null; }
         return row;
+    }
+
+    /**
+     * The licence a redrawn face is saved under. A face made before plan 289 may name a base the library does not
+     * carry (it is refused, as a new face would be) or carry OFL over a UFL or Apache base (it takes the base's).
+     */
+    async function redrawLicense(row) {
+        if (!row.baseFamily) return row.license;
+        return (await baseSource({ fonts, base: row.baseFamily })).license;
     }
 
     // ── The maker ──
@@ -125,6 +135,8 @@ function createTypefaceRoutes(ctx) {
             const char = String(req.body.char || '').slice(0, 4);
             const note = String(req.body.note || '').trim().slice(0, 400);
             if (!char || !note) return res.status(422).type('text/plain').send('Say which letter and what to change.');
+            // A redrawn letter is drawn from the face's base too: the same check as a new face, before the run.
+            const license = await redrawLicense(row);
             const redrawn = await maker.redrawGlyph({ owner, face: row, char, note });
             if (!redrawn) return res.status(502).type('text/plain').send('The model did not draw that letter. Try again.');
             const glyphs = row.glyphs.filter((g) => g.char !== char).concat([redrawn]);
@@ -133,7 +145,7 @@ function createTypefaceRoutes(ctx) {
                 baseFamily: row.baseFamily, styleNotes: row.styleNotes,
                 glyphs, metrics: { ...row.metrics, glyphs: glyphs.length },
                 provider: row.provider, model: redrawn.model || row.model,
-                license: row.license, state: 'ready', note: note,
+                license, state: 'ready', note: note,
             });
             return res.redirect(303, '/fonts/made/' + encodeURIComponent(row.id));
         } catch (err) {
@@ -148,8 +160,12 @@ function createTypefaceRoutes(ctx) {
         try {
             const prompt = String((req.body && req.body.prompt) || '').trim();
             if (!prompt) return res.status(422).json({ error: 'Describe the typeface you want.' });
-            const source = await sourceFor({ fonts, base: req.body && typeof req.body.baseFamily === 'string' ? req.body.baseFamily : null,
-                name: req.body && typeof req.body.name === 'string' ? req.body.name : null, prompt });
+            // A base or a name that is not a string is refused, as the MCP tool refuses it, not quietly dropped.
+            const baseFamily = req.body.baseFamily == null ? null : req.body.baseFamily;
+            const name = req.body.name == null ? null : req.body.name;
+            if (baseFamily !== null && typeof baseFamily !== 'string') return res.status(422).json({ error: 'baseFamily is the name of a font in the open library.' });
+            if (name !== null && typeof name !== 'string') return res.status(422).json({ error: 'name is the name of your typeface, as text.' });
+            const source = await sourceFor({ fonts, base: baseFamily, name, prompt });
             const drawn = await maker.drawTypeface({ owner, prompt, baseFamily: source.baseFamily, baseNote: source.baseNote, name: source.name, license: source.license });
             const id = s.newId('typ');
             const saved = await store.saveTypeface({
@@ -197,6 +213,7 @@ function createTypefaceRoutes(ctx) {
             const char = String((req.body && req.body.char) || '').slice(0, 4);
             const note = String((req.body && req.body.note) || '').trim().slice(0, 400);
             if (!char || !note) return res.status(422).json({ error: 'Say which letter and what to change.' });
+            const license = await redrawLicense(row);
             const redrawn = await maker.redrawGlyph({ owner, face: row, char, note });
             if (!redrawn) return res.status(502).json({ error: 'The model did not draw that letter. Try again.' });
             const glyphs = row.glyphs.filter((g) => g.char !== char).concat([redrawn]);
@@ -204,7 +221,7 @@ function createTypefaceRoutes(ctx) {
                 id: row.id, owner: row.owner, name: row.name, prompt: row.prompt,
                 baseFamily: row.baseFamily, styleNotes: row.styleNotes, glyphs,
                 metrics: { ...row.metrics, glyphs: glyphs.length },
-                provider: row.provider, model: redrawn.model || row.model, license: row.license, state: 'ready', note,
+                provider: row.provider, model: redrawn.model || row.model, license, state: 'ready', note,
             });
             return res.json(saved);
         } catch (err) {
