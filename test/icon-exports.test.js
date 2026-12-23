@@ -249,12 +249,16 @@ const jsonLd = (html) => [...html.matchAll(/<script type="application\/ld\+json"
             assert.ok(html.includes('href="/icons/font-awesome-alternative"'));
         });
 
-        await check('every glyph page is in the sitemap with its pictures; the alternative is in llms.txt', async () => {
+        await check('every glyph page is in the sitemap with its pictures; the alternative and the site marks are in llms.txt', async () => {
             const map = (await t.get('/sitemap.xml')).text;
             assert.ok(map.includes('<loc>https://openvibe.design/icons/eye</loc>'));
             assert.ok(map.includes('<image:image><image:loc>https://openvibe.design/icons/eye.svg</image:loc></image:image>'));
-            assert.equal((map.match(/<loc>https:\/\/openvibe\.design\/icons\/[a-z0-9-]+<\/loc>/g) || []).length, glyphs.NAMES.length + 2, 'each glyph, the alternative and the migration page');
-            assert.ok((await t.get('/llms.txt')).text.includes('/icons/font-awesome-alternative'));
+            const iconPages = (map.match(/<loc>https:\/\/openvibe\.design\/icons\/[a-z0-9-]+<\/loc>/g) || [])
+                .map((loc) => loc.slice('<loc>https://openvibe.design/icons/'.length, -'</loc>'.length)).sort();
+            assert.deepEqual(iconPages, [...glyphs.NAMES, 'font-awesome-alternative', 'migrate', 'marks'].sort(), 'each glyph once, the alternative, the migration page and the site marks');
+            const llms = (await t.get('/llms.txt')).text;
+            assert.ok(llms.includes('/icons/font-awesome-alternative'));
+            assert.ok(llms.includes('/icons/marks'), 'the site marks page is in llms.txt');
         });
     } finally {
         await t.close();
