@@ -3,6 +3,21 @@
 
 ## Unreleased — a plain Stop
 
+- **/brand's Files row, checked in a browser** (plan 149): at 1280 px the file cards in one row are now one height
+  (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
+  the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,
+  44 px targets, "Download all" is the ZIP family.json names, and every card downloads.
+- **The brand is one versioned family** (plan 149): `GET /brand/family.json` lists every file /brand offers (the
+  mark's SVGs, the kit's pictures, the motion, the brand face and the app icon) with its revision, its size and an
+  address that carries the revision, plus one version for the whole family and the openvibe-shared release it came
+  from. Those addresses are kept for good, so no cache serves an old mark under them. /brand links each download at
+  its revision and shows the family version.
+- **The whole brand in one ZIP** (plan 149): /brand offers `openvibe-brand-<version>.zip` next to family.json, with
+  every family file in a folder per kind (mark, kit, motion, font, icon), family.json and a README. The name is the
+  family version, which covers everything the ZIP packs (each file's bytes, name, kind, label and address, and what
+  family.json says about the mark and the type); the server's openvibe-shared release is left out of the ZIP, so a
+  Shared release that changes no brand file keeps the name and its bytes. The name is kept for good; an old version answers 404 with the current name, and
+  `/brand/openvibe-brand.zip` always leads to the current one.
 - **A typeface starts from an open font, keeps its licence and gets its own name** (plan 289). When the maker draws a
   typeface (the form, `POST /api/v1/typefaces` and the MCP tool), a base font the open library does not carry (such as
   "Helvetica") is refused before a model run is spent; it was taken and labelled OFL. The face is offered under the
