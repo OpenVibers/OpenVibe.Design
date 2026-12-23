@@ -150,6 +150,75 @@ const PARTS = [{ label: 'The message', text: '.al-msg', on: ['.al', 'body'] }];
         assert.equal(lint({ kind: 'alert', source: `${source} .m { opacity: 1; }`, theme: vibe, parts }).contrast[0].status, 'pass');
     });
 
+    const STILL = '@media (prefers-reduced-motion: reduce) { * { animation: none; transition: none; } }';
+    const RISE = '@keyframes rise { from { opacity: 0; } }';
+    const BLINK = '@keyframes blink { 50% { opacity: 0; } }';
+    const run = (source, kind = 'alert', parts = []) => lint({ kind, source, theme: vibe, parts });
+    const ids = (r, severity) => r.motion.findings.filter((f) => f.severity === severity).map((f) => f.id);
+
+    await check('a picture under the text or gradient text by its fill is unassessed, and !important wins the cascade', async () => {
+        const parts = [{ label: 'm', text: '.m', on: ['.c'] }];
+        // White text over a white gradient that sits on a black colour: the colour alone would read 21:1.
+        for (const ground of ['.c { background-color: #000; background-image: linear-gradient(#fff, #fff); }',
+            '.c { background-color: #000; background-image: url(card.png); }',
+            '.c { background: url(card.png); background-color: #000; }']) {
+            const c = run(`${ground} .m { color: #fff; }`, 'alert', parts).contrast[0];
+            assert.equal(c.status, 'unassessed', `${ground}: ${JSON.stringify(c)}`);
+        }
+        assert.equal(run('.c { background-color: #000; background-image: none; } .m { color: #fff; }', 'alert', parts).contrast[0].status, 'pass');
+        assert.equal(run('.c { background-image: url(x.png); background: #000; } .m { color: #fff; }', 'alert', parts).contrast[0].status, 'pass', 'the shorthand resets the picture');
+        const fill = run('.c { background: #000; } .m { color: #fff; -webkit-text-fill-color: transparent; background: linear-gradient(#000, #111); -webkit-background-clip: text; }', 'alert', parts).contrast[0];
+        assert.equal(fill.status, 'unassessed', JSON.stringify(fill));
+        const important = run('.c { background: #000 !important; } .c { background: #fff; } .m { color: #fff; }', 'alert', parts).contrast[0];
+        assert.deepEqual([important.status, important.ratio], ['pass', 21], JSON.stringify(important));
+    });
+
+    await check('a timing this cannot read is unassessed, not 0 ms: calc(), keyframes from elsewhere; a capital unit is read', async () => {
+        const calc = run(`.x { animation: rise calc(2 * 1.5s) both; } ${RISE} ${STILL}`);
+        assert.equal(calc.verdict, 'partial', JSON.stringify(calc.motion));
+        assert.deepEqual(ids(calc, 'unassessed'), ['unread']);
+        const delay = run(`.x { animation: rise 1s both; } .x:nth-child(2) { animation-delay: calc(3 * 1s); } ${RISE} ${STILL}`);
+        assert.equal(delay.verdict, 'partial', JSON.stringify(delay.motion));
+        const upper = run(`.x { animation: rise 3S both; } ${RISE} ${STILL}`);
+        assert.ok(ids(upper, 'fail').includes('slow'), JSON.stringify(upper.motion));
+        const elsewhere = run(`.x { animation: ovPulse 200ms 6; } ${STILL}`);
+        assert.equal(elsewhere.verdict, 'partial', JSON.stringify(elsewhere.motion));
+        const quoted = run(`.x { animation: "blink" 200ms 6; } @keyframes "blink" { 50% { opacity: 0; } } ${STILL}`);
+        assert.ok(ids(quoted, 'fail').includes('flash'), JSON.stringify(quoted.motion));
+    });
+
+    await check('motion outside the <style> counts: style attributes, a linked or an imported sheet', async () => {
+        const attr = run(`<html><head><style>${STILL}</style></head><body><div style="animation: blink 200ms linear infinite"></div></body></html>`, 'stinger');
+        assert.equal(attr.verdict, 'fail', JSON.stringify(attr.motion));
+        const stagger = run(`<html><style>.x { animation: rise 1s both; animation-delay: calc(var(--i) * 300ms); } ${RISE} ${STILL}</style><div class="x" style="--i: 9"></div></html>`);
+        assert.equal(stagger.verdict, 'partial', JSON.stringify(stagger.motion));
+        for (const source of ['<!DOCTYPE html><link rel="stylesheet" href="/stinger.css"><div class="x"></div>', '@import url("/stinger.css"); .y { color: red; }']) {
+            const r = run(source, 'stinger');
+            assert.equal(r.verdict, 'partial', `${source}: ${JSON.stringify(r.motion)}`);
+            assert.ok(r.motion.findings.some((f) => f.id === 'unread' && f.say.includes('/stinger.css')), JSON.stringify(r.motion.findings));
+        }
+    });
+
+    await check('a transition is held to the one-shot budget and needs a reduced rule', async () => {
+        for (const t of ['.x { transition: opacity 5s; }', '.x { transition-property: opacity; transition-duration: 5s; }', '.x { transition: transform .2s, opacity 3s .5s; }']) {
+            const r = run(`${t} ${STILL}`);
+            assert.ok(ids(r, 'fail').includes('slow'), `${t}: ${JSON.stringify(r.motion)}`);
+        }
+        assert.equal(run(`.x { transition: none; } .y { transition: opacity var(--ov-dur-2) var(--ov-ease-out); } ${STILL}`).verdict, 'pass');
+        assert.deepEqual(ids(run('.y { transition: opacity var(--ov-dur-2) var(--ov-ease-out); }'), 'fail'), ['reduced-motion']);
+    });
+
+    await check('a longhand that speeds up a loop, a counted visibility flash and an empty reduced block fail', async () => {
+        const fast = run(`.x { animation: blink 5s linear infinite; } .x.fast { animation-duration: 200ms; } ${BLINK} ${STILL}`, 'scene');
+        assert.deepEqual(fast.motion.findings.filter((f) => f.id === 'flash').map((f) => f.selector), ['.x.fast'], JSON.stringify(fast.motion));
+        const hide = run(`.x { animation: hide 200ms 6; } @keyframes hide { 50% { visibility: hidden; } } ${STILL}`);
+        assert.ok(ids(hide, 'fail').includes('flash'), JSON.stringify(hide.motion));
+        for (const empty of ['@media (prefers-reduced-motion: reduce) {}', 'html[data-ov-motion=off] .x {}']) {
+            const r = run(`.x { animation: rise 1s both; } ${RISE} ${empty}`);
+            assert.deepEqual(ids(r, 'fail'), ['reduced-motion'], `${empty}: ${JSON.stringify(r.motion)}`);
+        }
+    });
+
     await check('the script lints a real overlay file and exits 1 when it fails', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ov-overlay-'));
         const script = path.join(__dirname, '..', 'scripts', 'overlay-lint.js');
