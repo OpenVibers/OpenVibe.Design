@@ -133,7 +133,7 @@ function createDiscoveryRoutes(ctx) {
                     { title: 'Progress', url: abs('/progress'), note: 'ov-progress in all six states, with time remaining, reduced motion, tokens and code' },
                     { title: 'Uploader', url: abs('/uploader'), note: 'the shared drop card, file preview, queue and total progress, with code' },
                     { title: 'Forms', url: abs('/forms'), note: 'OpenVibe’s own select (a menu on a computer, a sheet on a phone; options with state, badge and a setup link), switches, fields and choice cards: ov-forms.js and ov-forms.css' },
-                    { title: 'The OpenVibe mark', url: abs('/brand'), note: 'the logo, its states and motion, colours, the brand face, SVG files and code (openvibe-shared/mark, ov-mark.js)' },
+                    { title: 'The OpenVibe mark', url: abs('/brand'), note: 'the logo, its states and motion, colours, the brand face, SVG files and code (openvibe-shared/mark, ov-mark.js); every brand file with its revision, size and a pinned address: GET /brand/family.json; all of them in one ZIP named after the version: GET /brand/openvibe-brand.zip (leads to openvibe-brand-<version>.zip)' },
                     { title: 'The Design Arena', url: abs('/arena'), note: 'one prompt, three AI designers, blind votes and an Elo leaderboard' },
                     { title: 'For developers', url: abs('/developers'), note: 'the theme API proxy' },
                 ] },
