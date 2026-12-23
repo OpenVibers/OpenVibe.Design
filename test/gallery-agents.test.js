@@ -9,7 +9,7 @@ const assert = require('assert');
 const http = require('http');
 const { ulid } = require('openvibe-contracts/lib/ids');
 const { boot, check, done } = require('./helpers/boot');
-const { createAgentGallery, cardOf, merged } = require('../server/elements/agents');
+const { createAgentGallery, cardOf, merged, STALE_MS } = require('../server/elements/agents');
 
 // A maker's blueprint id as Actor makes it (server/db.js newId('bp')): bp_ + ULID, upper-case Crockford letters.
 const MAKER_ID = 'bp_01KD2X7M3Q9ZJ4W8V6T5R0NBHC';
@@ -129,6 +129,19 @@ async function startActor(cards = CARDS) {
                     assert.match(all.text, /Agents<\/span><span class="el-g-n" aria-hidden="true">–<\/span><span class="dv-visually-hidden">could not be read</);
                 } finally { await t2.close(); }
             });
+
+            await check('while Actor stays down the last list is shown five minutes at most: a deleted agent does not stay listed', async () => {
+                // Actor has been failing since the check above; the list was read more than a minute before that.
+                clock += STALE_MS;
+                const page = await t.get('/gallery?kind=agent');
+                assert.strictEqual(page.status, 200, page.text);
+                assert.ok(!page.text.includes('Stream producer'), 'the old list is no longer shown');
+                assert.ok(page.text.includes('Agents could not be read'));
+                actor.fail = false;
+                clock += 61_000;
+                const back = await t.get('/gallery?kind=agent');
+                assert.ok(back.text.includes('Stream producer'), 'and Actor\'s answer is shown again once it answers');
+            });
         } finally { await t.close(); }
 
         await check('every id Actor makes for a maker is kept; an id Actor would refuse is not', async () => {
@@ -155,6 +168,22 @@ async function startActor(cards = CARDS) {
             assert.deepStrictEqual([a.length, b.length, c.length], [1, 1, 1]);
             await g.all();
             assert.strictEqual(waiting.length, 1, 'and then kept');
+        });
+
+        await check('an answer in which not one card can be read is a failed read, not "no agents"', async () => {
+            // Another shape (a release beside this one that renamed its fields): Actor answers 200 with cards none of which fit.
+            const other = { ok: true, json: async () => ({ experts: [{ blueprint_id: 'bp_stream_producer', title: 'Stream producer', latest: 2 }] }) };
+            let clock = 0;
+            let answer = { ok: true, json: async () => ({ experts: [CARDS[0]] }) };
+            const g = createAgentGallery({ config: { actor: { galleryAgents: true, url: 'http://actor.test' } }, fetchImpl: async () => answer, now: () => clock, log: { warn() {} } });
+            assert.deepStrictEqual((await g.all()).map((c) => c.id), ['bp_stream_producer']);
+            answer = other;
+            clock += 61_000;
+            assert.deepStrictEqual((await g.all()).map((c) => c.id), ['bp_stream_producer'], 'the last good list stays, not an empty one');
+            const fresh = createAgentGallery({ config: { actor: { galleryAgents: true, url: 'http://actor.test' } }, fetchImpl: async () => other, log: { warn() {} } });
+            assert.strictEqual(await fresh.all(), null, 'with nothing kept it could not be read');
+            const none = createAgentGallery({ config: { actor: { galleryAgents: true, url: 'http://actor.test' } }, fetchImpl: async () => ({ ok: true, json: async () => ({ experts: [] }) }), log: { warn() {} } });
+            assert.deepStrictEqual(await none.all(), [], 'an empty gallery is still no agents');
         });
 
         await check('cards that do not fit never push good ones out: checked first, then cut', async () => {

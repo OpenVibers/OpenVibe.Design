@@ -8,8 +8,10 @@
  *
  * Off unless DESIGN_GALLERY_AGENTS=1. What Actor answers is data: every card is checked and cut to what the gallery
  * draws, and a card that does not fit is left out. The list is kept a minute (Actor keeps its own a minute too); when
- * Actor does not answer, the last good list stays, or the Agents tab says it could not be read, and the rest of the
- * gallery is unchanged.
+ * Actor does not answer, the last good list stays for at most five minutes after it was read (an agent its maker deleted
+ * or made private must not stay listed for as long as Actor is down), then the Agents tab says it could not be read.
+ * An answer with cards of which not one can be read is a failed read, not "no agents". The rest of the gallery is
+ * unchanged either way.
  */
 // Actor's own blueprint id (server/agents/blueprints.js): a stock slug (bp_budget_coach) or a maker's bp_ + ULID, whose
 // Crockford letters are upper case (bp_01KD2X7M…). Every character stays the same through encodeURIComponent and esc.
@@ -17,6 +19,7 @@ const ID = /^bp_[A-Za-z0-9_-]{3,40}$/;
 const GLYPH = /^[a-z0-9-]{1,40}$/;
 const KEEP_MS = 60_000;
 const RETRY_MS = 15_000;
+const STALE_MS = 5 * 60_000;   // the longest a list read from Actor is shown while Actor does not answer
 const MAX_CARDS = 200;
 
 const words = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -87,8 +90,14 @@ function createAgentGallery({ config, fetchImpl = globalThis.fetch, log = consol
         if (!body || !Array.isArray(body.experts)) throw new Error('no experts list');
         const seen = new Set();
         // Checked first, then cut: cards that do not fit never take the place of ones that do.
-        return body.experts.map(cardOf).filter((c) => c && !seen.has(c.id) && seen.add(c.id)).slice(0, MAX_CARDS);
+        const cards = body.experts.map(cardOf).filter((c) => c && !seen.has(c.id) && seen.add(c.id)).slice(0, MAX_CARDS);
+        // Cards of which not one fits is an answer Design cannot read (another shape), not an empty gallery.
+        if (body.experts.length && !cards.length) throw new Error(`none of ${body.experts.length} cards could be read`);
+        return cards;
     }
+
+    /** The last good list while it is young enough to show, else null. */
+    const usable = (t) => (kept && t - kept.at < STALE_MS ? kept.cards : null);
 
     async function refresh(t) {
         try {
@@ -96,16 +105,17 @@ function createAgentGallery({ config, fetchImpl = globalThis.fetch, log = consol
         } catch (err) {
             failedAt = t;
             log.warn(`[OpenVibe.Design] agents: Actor's gallery could not be read: ${String((err && err.message) || err).slice(0, 120)}`);
+            return usable(t);
         }
-        return kept ? kept.cards : null;
+        return kept.cards;
     }
 
-    /** All public agents, or null when Actor could not be read and nothing is kept. [] when the switch is off. */
+    /** All public agents, or null when Actor could not be read and no list young enough is kept. [] when the switch is off. */
     async function all() {
         if (!on) return [];
         const t = now();
         if (kept && t - kept.at < KEEP_MS) return kept.cards;
-        if (t - failedAt < RETRY_MS) return kept ? kept.cards : null;
+        if (t - failedAt < RETRY_MS) return usable(t);
         if (!reading) reading = refresh(t).finally(() => { reading = null; });
         return reading;
     }
@@ -125,4 +135,4 @@ function createAgentGallery({ config, fetchImpl = globalThis.fetch, log = consol
     return { on, all, list, href };
 }
 
-module.exports = { createAgentGallery, cardOf, ordered, merged };
+module.exports = { createAgentGallery, cardOf, ordered, merged, STALE_MS };
