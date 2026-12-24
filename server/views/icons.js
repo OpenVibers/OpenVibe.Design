@@ -41,6 +41,17 @@ const svg = (d, size = 24) => `<svg viewBox="0 0 24 24" width="${size}" height="
 // A draft's solid twin (L50): filled, its class="ln" parts drawn as lines (icons.css .is-solid).
 const solidSvg = (d, size = 24) => `<svg class="is-solid" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false">${d}</svg>`;
 
+/** One line under "Get them all": do the npm packages, Android file, favicon and sprite match the code points? */
+function exportCheck() {
+    let r;
+    try { r = require('../glyphs/export-parity').current(); } catch { return ''; }
+    const report = '<a href="/api/v1/glyphs/parity/exports">See the report</a>.';
+    if (r.ok) return `<p class="ic-more" data-ic-exports="ok">Checked against the code points: the npm packages (JavaScript, React, Vue, Svelte), the Android file, the favicon set and the SVG sprite each carry all ${esc(r.list.codePoints)} glyphs. ${report}</p>`;
+    const short = r.formats.filter((f) => !f.ok).map((f) => `${f.label} (${f.carries} of ${f.of})`);
+    if (!r.list.ok) short.unshift('the code-point list itself');
+    return `<p class="ic-more" data-ic-exports="short">Not yet matching the code points: ${esc(short.join(', '))}. ${report}</p>`;
+}
+
 function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], reviewer = false, notice = '', error = '', draw = '', q = '', price = null, guest = null, ways = null, signedIn = false, drawing = '' } = {}) {
     const fa = faByGlyph();
     const left = stillFontAwesome();
@@ -136,6 +147,7 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
     const get = `<section class="ic-sec" id="get" aria-labelledby="ic-get">
   <div class="ic-sec-head"><h2 id="ic-get">Get them all</h2><p>Free, MIT. The fonts carry every glyph at its own character (U+E001 up, never reused), so a document made with them keeps working. Each glyph&rsquo;s page makes a PNG at any size and colour.</p></div>
   <p class="ic-more"><a href="/icons/kit"><b>Make a kit</b></a>: a font with only the icons your site uses, from a few hundred bytes.</p>
+  ${exportCheck()}
   <ul class="ic-packs">${packs.map(([f, label, about]) => `<li><a href="/icons/pack/${esc(f)}" download><b>${esc(label)}</b><small>${esc(about)}</small><code>${esc(f)}</code></a></li>`).join('')}</ul>
   ${stylesHtml(parity.report())}
 </section>`;
