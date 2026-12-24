@@ -10,7 +10,9 @@
   before a guest's attempt or a person's day is counted and before any model is asked; an exact shape still works.
   A picture now needs a drawing model for its line twin as well as an image model, and the methods list marks Draw
   and Draw, measure, fix `available: false` when no drawing model is listed. A list that could not be read is no
-  longer kept for five minutes.
+  longer kept for five minutes, and it is not taken for an empty one: when Exchange's catalogue or the person's own
+  models answer an error, time out or answer no list, the methods say so (`unread`), no way is refused for it and
+  AI's own route for the task draws it, as before.
 - **/brand's Files row, checked in a browser** (plan 149): at 1280 px the file cards in one row are now one height
   (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
   the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,
