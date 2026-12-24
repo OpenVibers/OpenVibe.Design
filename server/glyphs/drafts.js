@@ -81,11 +81,16 @@ function createGlyphDrafts({ db, ai, clock = { now: () => Date.now() }, guests =
     async function admitGuest(guest) {
         const count = async (where, args) => Number(((await db.maybe(`SELECT count(*)::int AS n FROM glyph_guest_draws WHERE ${where} AND created_at > now() - interval '1 day'`, args)) || {}).n || 0);
         const busy = (msg) => Object.assign(new Error(msg), { status: 429 });
-        if (!guests.daily || await count('true', []) >= guests.daily) throw busy('Guests have drawn all the icons they can today. Sign in to draw more, or come back tomorrow.');
         const hashes = [...new Set([guest.ipHash, ...(Array.isArray(guest.ipHashes) ? guest.ipHashes : [])].filter(Boolean))];
-        if (!guests.perAddress || await count(`ip_hash IN (${hashes.map((_, i) => `$${i + 1}`).join(', ')})`, hashes) >= guests.perAddress) throw busy('That is all the icons this connection can draw today without signing in. Sign in to draw more.');
-        if (!guests.perGuest || await count('guest = $1', [guest.id]) >= guests.perGuest) throw busy(`Without signing in you can draw ${guests.perGuest} icon${guests.perGuest === 1 ? '' : 's'} a day. Sign in to draw more.`);
-        await db.exec('INSERT INTO glyph_guest_draws (guest, ip_hash) VALUES ($1, $2)', [guest.id, guest.ipHash]);
+        // The counts and the insert are one step: without the lock, draws sent at once all counted the same rows and
+        // all went in (six at once from one address against a cap of four, 12-23).
+        await db.tx(async () => {
+            await db.exec("SELECT pg_advisory_xact_lock(hashtext('design.glyph_guest_draws'))");
+            if (!guests.daily || await count('true', []) >= guests.daily) throw busy('Guests have drawn all the icons they can today. Sign in to draw more, or come back tomorrow.');
+            if (!guests.perAddress || await count(`ip_hash IN (${hashes.map((_, i) => `$${i + 1}`).join(', ')})`, hashes) >= guests.perAddress) throw busy('That is all the icons this connection can draw today without signing in. Sign in to draw more.');
+            if (!guests.perGuest || await count('guest = $1', [guest.id]) >= guests.perGuest) throw busy(`Without signing in you can draw ${guests.perGuest} icon${guests.perGuest === 1 ? '' : 's'} a day. Sign in to draw more.`);
+            await db.exec('INSERT INTO glyph_guest_draws (guest, ip_hash) VALUES ($1, $2)', [guest.id, guest.ipHash]);
+        });
         // Two days is enough to count a day; older rows go.
         db.exec("DELETE FROM glyph_guest_draws WHERE created_at < now() - interval '2 days'").catch(() => {});
     }

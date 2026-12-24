@@ -187,6 +187,24 @@ const form = (fields) => ({ body: new URLSearchParams(fields).toString(), header
             }
         });
 
+        await check('draws sent at once from one address stop at its cap: the counts and the insert are one step', async () => {
+            // Six at once against a cap of four all counted the same rows and all went in (12-23).
+            const { createGlyphDrafts } = require('../server/glyphs/drafts');
+            const d = createGlyphDrafts({ db: t.store.db, ai, guests: { perGuest: 2, perAddress: 4, daily: 25 }, referenceSearch: async () => [] });
+            answer = JSON.stringify({ candidates: ['<rect x="4" y="10" width="16" height="8" rx="2"/><line x1="8" y1="4" x2="8" y2="7"/>'] });
+            try {
+                const out = await Promise.allSettled([1, 2, 3, 4, 5, 6].map((i) => d.draft({ guest: { id: String(i).repeat(32), ipHash: 'a'.repeat(40), ipHashes: ['a'.repeat(40), 'b'.repeat(40)] }, name: 'cups' })));
+                const refused = out.filter((r) => r.status === 'rejected');
+                assert.equal(out.length - refused.length, 4, 'four drawn');
+                assert.ok(refused.every((r) => r.reason.status === 429 && /this connection can draw today/.test(r.reason.message)), 'the other two refused by the address cap');
+                assert.equal((await t.store.db.maybe('SELECT count(*)::int AS n FROM glyph_guest_draws')).n, 4, 'four recorded');
+            } finally {
+                await t.store.db.exec('DELETE FROM glyph_guest_draws');
+                await t.store.db.exec("DELETE FROM glyph_drafts WHERE subject LIKE 'guest:%'");
+                asked.length = 0;
+            }
+        });
+
         await check('OpenVibe.AI drafts candidates; the checked ones are kept, the rest refused', async () => {
             answer = '```json\n' + JSON.stringify({ candidates: [
                 { line: '<path d="M5 10h14v8H5z"/><path d="M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/>', solid: '<path d="M4.5 9.5h15v9h-15Z"/><path class="ln" d="M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/>' },
