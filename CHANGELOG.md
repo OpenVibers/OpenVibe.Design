@@ -3,6 +3,12 @@
 
 ## Unreleased — a plain Stop
 
+- **Create says what it allows, from the numbers the server checks** (plan 150): /create now ends with three steps
+  to start, a limits table and three short questions with their FAQPage data, all drawn by openvibe-shared's
+  showcase (`steps`, `limits`, `faq`, `faqJsonLd`) and readable without JavaScript. The limits live in one place
+  (`server/create/limits.js`): `designs.create()` enforces them, `GET /api/create/options` now answers them with the
+  designs a day (guest 2, signed in 10), and the page and its sign-in note read them, where the note and the server
+  each wrote their own numbers before.
 - **A stream overlay is checked before it goes on air** (plan 288): `server/overlays/lint.js` reads an OBS scene,
   stinger or alert from its own CSS in a theme's exported colours. Text on a see-through overlay is laid over a
   synthetic scene (black, white, grey, a green field, a bright sky) and must read 4.5:1 on the weakest frame (3:1 when
