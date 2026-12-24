@@ -16,6 +16,8 @@
  *                                       the regular also ov-glyphs.<ext>), the sprite, the CSS, the code points, and
  *                                       ov-glyphs-svg.zip with every glyph
  *   GET  /icons/font-awesome-alternative  how to switch, and what keeps working
+ *   GET  /icons/marks                   each live site's ring mark, glyph and solid twin (plan 292); as data at
+ *                                       GET /api/v1/glyphs/marks
  *   GET  /icons/migrate, POST /icons/migrate   paste a page or code: every Font Awesome, Lucide, Material or MUI icon in
  *                                       it with its OpenVibe twin (L50 step 4); POST /api/v1/glyphs/migrate as data
  *   GET  /icons/kit, POST /icons/kit    pick glyphs, get a font with only those (WOFF2, TTF, CSS, code points) as a ZIP
@@ -25,6 +27,9 @@
  *   POST /icons/drafts/:id/review       an admin approves or rejects one (same-origin form)
  *   GET  /api/v1/glyphs                 the registry as data; ?names=a,b,fa-c (up to 120) for just those, with solids
  *   GET  /api/v1/glyphs/parity          every font file (WOFF2, TTF, OTF) checked against each glyph's code point and outline, from its bytes
+ *   GET  /api/v1/glyphs/parity/web      /icons.css, <ov-icon> and the favicon PNGs checked against the same code points
+ *   GET  /api/v1/glyphs/parity/exports  the npm packages, Android file, favicon SVG and sprite checked against the code
+ *                                       points (server/glyphs/export-parity.js); open, cached for a day
  *   GET  /api/v1/glyphs/drafts          approved drafts, for openvibe-shared to take in (an admin may ask for others)
  */
 const express = require('express');
@@ -44,12 +49,16 @@ const { createReferenceSearch } = require('../glyphs/references');
 const { suggest } = require('../glyphs/suggest');
 const { createGlyphPrice } = require('../glyphs/price');
 const formats = require('../glyphs/formats');
+const webParity = require('../glyphs/web-parity');
+const { siteMarks } = require('../glyphs/site-marks');
+const { siteMarksPage } = require('../views/site-marks');
+const SHARED_VERSION = require('openvibe-shared/package.json').version;
+const CONTRACTS_VERSION = require('openvibe-contracts/package.json').version;
 const fs = require('fs');
-const path = require('path');
 
 // The web component, read once: a stable address other sites put in a <script> tag, so a day's cache, not immutable.
 let ovIconJs = null;
-const ovIcon = () => (ovIconJs = ovIconJs || fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'ov-icon.js'), 'utf8'));
+const ovIcon = () => (ovIconJs = ovIconJs || fs.readFileSync(webParity.SCRIPT, 'utf8'));
 const OPEN = { 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' };
 
 function createIconRoutes(ctx) {
@@ -59,15 +68,16 @@ function createIconRoutes(ctx) {
     const drafts = ctx.glyphDrafts || createGlyphDrafts({ db: s.db, ai, guests: guestCaps, referenceSearch, codes: config.codes || null });
     // The ways to draw (methods.js) and what each runs on: Exchange's models by kind and Codes' coding agents.
     const iconMethods = require('../glyphs/methods');
-    const methodOptions = (token = null) => iconMethods.options({ ai, codes: config.codes || null, log, token }).catch(() => ({ methods: iconMethods.METHODS, models: { draw: [], image: [], vision: [] }, harnesses: [] }));
+    const methodOptions = (token = null) => iconMethods.options({ ai, codes: config.codes || null, log, token }).catch(() => iconMethods.available({ methods: iconMethods.METHODS, models: { draw: [], image: [], vision: [] }, harnesses: [], unread: ['draw', 'image'] }));
     const tokenOf = (req) => req.token || (req.viewer && req.viewer.token) || null;
-    /** A request's way and picks, by id: each pick is looked up in the lists, never taken as given. */
+    /** A request's way and picks, by id: each pick is looked up in the lists, never taken as given. The lists go with
+     *  them (ways), so the draft is refused by the same lists the page offered from. */
     async function picksOf(body = {}, token = null) {
         const o = await methodOptions(token);
         const pick = (list, id) => (id ? list.find((m) => m.id === String(id)) || null : null);
         const method = iconMethods.METHOD_IDS.includes(String(body.method || '')) ? String(body.method) : 'auto';
         const harness = body.harness && o.harnesses.some((h) => h.id === String(body.harness)) ? String(body.harness) : null;
-        return { method, model: pick(o.models.draw, body.model), image: pick(o.models.image, body.image), judge: pick(o.models.vision, body.judge), harness };
+        return { method, model: pick(o.models.draw, body.model), image: pick(o.models.image, body.image), judge: pick(o.models.vision, body.judge), harness, ways: o };
     }
     const glyphPrice = ctx.glyphPrice || createGlyphPrice({ ai, log });
     // A guest (L50 step 5): a random id in an httpOnly cookie, stored only as a keyed hash; the address only as a hash
@@ -82,8 +92,11 @@ function createIconRoutes(ctx) {
             raw = nodeCrypto.randomBytes(16).toString('hex');
             res.cookie(GUEST_COOKIE, raw, { httpOnly: true, sameSite: 'lax', secure: /^https:/.test(String(config.baseUrl || '')), maxAge: 365 * 86400 * 1000, path: '/icons' });
         }
-        const day = new Date().toISOString().slice(0, 10);
-        return { id: keyed(raw), ipHash: keyed(`${day}|${req.ip || ''}`) };
+        // The caps count the last 24 hours, so the address counts under today's hash and yesterday's: with today's
+        // alone, a connection's count went back to 0 at midnight UTC (main went red on a run that crossed it, 12-23).
+        const t = Number((ctx.now || Date.now)());
+        const at = (ms) => keyed(`${new Date(ms).toISOString().slice(0, 10)}|${req.ip || ''}`);
+        return { id: keyed(raw), ipHash: at(t), ipHashes: [at(t), at(t - 86400000)] };
     };
     // Cloudflare Turnstile, when both keys are set: the guest form carries its widget and the token is checked here.
     const turnstileOn = !!(guestCaps.turnstileSiteKey && guestCaps.turnstileSecret);
@@ -146,6 +159,7 @@ function createIconRoutes(ctx) {
             const prior = await s.db.many("SELECT id,status FROM glyph_drafts WHERE subject=$1 AND name=$2 AND status IN ('draft','approved') ORDER BY created_at DESC LIMIT 8", [subject, name]);
             if (prior.length) return { name, status: prior.some((d) => d.status === 'approved') ? 'approved' : 'pending',
                 draft_ids: prior.map((d) => d.id).sort(), created: false };
+            // No ways passed: a service never picks one; Auto runs on AI's own route for design.icon (not on the page).
             const out = await drafts.draft({ subject, name, sentence, service: true });
             if (!out.kept.length) throw Object.assign(new Error('No candidate passed the glyph checks.'), { status: 503 });
             return { name, status: 'pending', draft_ids: out.kept.map((d) => d.id).sort(), created: true };
@@ -180,6 +194,10 @@ function createIconRoutes(ctx) {
     });
 
     r.get('/icons/font-awesome-alternative', (req, res) => send(res, 200, faAlternativePage({ base: baseUrl() }), { viewer: req.viewer }));
+
+    // The site mark receipt (plan 292): each live site's ring mark, glyph and solid twin in the packages this build pins.
+    r.get('/icons/marks', (req, res) => send(res, 200, siteMarksPage({ receipt: siteMarks(), shared: SHARED_VERSION }), { viewer: req.viewer }));
+    r.get('/api/v1/glyphs/marks', (req, res) => res.set(OPEN).set('Cache-Control', 'public, max-age=3600').json({ shared: SHARED_VERSION, contracts: CONTRACTS_VERSION, ...siteMarks() }));
 
     // Switching from another set (L50 step 4). The text is only read, never stored, fetched from or run.
     const bigForm = express.urlencoded({ extended: false, limit: '450kb' });
@@ -227,6 +245,11 @@ function createIconRoutes(ctx) {
         res.type(p.type).attachment(file).sendFile(p.path, (err) => { if (err && !res.headersSent) next(); });
     });
 
+    // Every export beside the fonts against the one code-point list: what each lacks, adds or draws differently.
+    r.get('/api/v1/glyphs/parity/exports', (_req, res) => {
+        res.set(OPEN).set('Cache-Control', 'public, max-age=86400').json(require('../glyphs/export-parity').current());
+    });
+
     // The glyphs as npm packages (server/glyphs/npm.js): npm i https://openvibe.design/icons/npm/openvibe-icons-react.tgz
     r.get('/icons/npm/:file', (req, res, next) => {
         const body = require('../glyphs/npm').tarball(String(req.params.file || ''));
@@ -238,31 +261,9 @@ function createIconRoutes(ctx) {
     // the text's colour through a mask, with no markup and no script; add "is-solid" for the solid drawing where there is
     // one. ?names=search,heart keeps the file to those. One rule carries the shape; each glyph only sets its picture.
     let iconsCss = null;
-    function cssFor(names) {
-        const enc = (svg) => `data:image/svg+xml,${svg.replace(/"/g, "'").replace(/[<>#%{}\n]/g, (c) => encodeURIComponent(c))}`;
-        const pic = (name, style) => {
-            const svg = formats.inlineSvg(name, ex.options({ size: 24, style }));
-            return svg ? enc(svg.replace(/currentColor/g, '#000').replace(' aria-hidden="true"', '')) : '';
-        };
-        const out = [
-            '/* OpenVibe glyphs as CSS classes (openvibe.design/icons.css). <i class="icon-search"></i>; add is-solid for the solid',
-            '   drawing. Painted in currentColor through a mask, so the text colour is the icon colour. Free to use (see /icons). */',
-            // A name that is not a glyph draws nothing (a transparent picture), never a filled square.
-            '[class^="icon-"],[class*=" icon-"]{--ovi:linear-gradient(transparent,transparent);display:inline-block;width:1em;height:1em;vertical-align:-.125em;background-color:currentColor;'
-                + '-webkit-mask:var(--ovi) center/contain no-repeat;mask:var(--ovi) center/contain no-repeat}',
-        ];
-        for (const name of names) {
-            const line = pic(name, 'line');
-            if (!line) continue;
-            out.push(`.icon-${name}{--ovi:url("${line}")}`);
-            const solid = pic(name, 'solid');
-            if (solid && solid !== line) out.push(`.icon-${name}.is-solid{--ovi:url("${solid}")}`);
-        }
-        return `${out.join('\n')}\n`;
-    }
     r.get('/icons.css', (req, res) => {
-        const want = String(req.query.names || '').split(',').map((x) => x.trim()).filter((x) => /^[a-z][a-z0-9-]{0,40}$/.test(x) && glyphs.path(x));
-        const body = want.length ? cssFor([...new Set(want)]) : (iconsCss = iconsCss || cssFor(glyphs.NAMES));
+        const want = String(req.query.names || '').split(',').map((x) => x.trim()).filter((x) => ex.NAME.test(x) && glyphs.path(x));
+        const body = want.length ? formats.iconsCss([...new Set(want)]) : (iconsCss = iconsCss || formats.iconsCss(glyphs.NAMES));
         res.set(OPEN).set('Cache-Control', 'public, max-age=86400').type('text/css').send(body);
     });
 
@@ -272,10 +273,10 @@ function createIconRoutes(ctx) {
 
     r.get('/icons/:name/favicon.zip', (req, res, next) => {
         const name = req.params.name;
-        if (!/^[a-z][a-z0-9-]{0,40}$/.test(name) || !glyphs.path(name)) return next();
+        if (!ex.NAME.test(name) || !glyphs.path(name)) return next();
         const bad = badRounding(req);
         if (bad) return res.status(400).type('text/plain').send(bad);
-        const q = { ground: 'squircle', bg: '0b1020', color: 'mark', pad: '14', ...req.query };
+        const q = { ...formats.FAVICON, ...req.query };
         res.set(OPEN).set('Cache-Control', 'public, max-age=86400').type('application/zip').attachment(`${name}-favicon.zip`)
             .send(formats.faviconZip(name, ex.options(q)));
     });
@@ -310,7 +311,7 @@ function createIconRoutes(ctx) {
             guest = guestOf(req, res, { make: true });
         }
         try {
-            const picks = subject ? await picksOf(req.body || {}, tokenOf(req)) : { method: iconMethods.METHOD_IDS.includes(String((req.body || {}).method || '')) ? String(req.body.method) : 'auto' };
+            const picks = subject ? await picksOf(req.body || {}, tokenOf(req)) : { method: iconMethods.METHOD_IDS.includes(String((req.body || {}).method || '')) ? String(req.body.method) : 'auto', ways: await methodOptions(null) };
             const out = await drafts.draft({ subject, guest, name: (req.body || {}).name, sentence: (req.body || {}).sentence, choice: req.body.choice ? JSON.parse(req.body.choice) : null, ...picks, token: subject ? (req.token || (req.viewer && req.viewer.token) || null) : null });
             if (out.pending) return back(res, { drawing: out.pending.task, draw: String((req.body || {}).name || '') });
             back(res, { drafted: String(out.kept.length), draw: String((req.body || {}).name || '') });
@@ -334,7 +335,7 @@ function createIconRoutes(ctx) {
             return res.status(201).set('Cache-Control', 'private, no-store').json({ method: out.method, kept: out.kept, refused: out.refused });
         } catch (err) {
             if (!err.status || err.status >= 500) log.warn('[OpenVibe.Design] glyph API draft failed:', err && err.message);
-            return problem(res, req, err.status || 500, 'design.glyph_draft_failed', err.status && err.status < 500 ? err.message : 'The glyph could not be drafted.');
+            return problem(res, req, err.status || 500, /^design\./.test(String(err.code || '')) ? err.code : 'design.glyph_draft_failed', err.status && err.status < 500 ? err.message : 'The glyph could not be drafted.');
         }
     });
 
@@ -369,14 +370,9 @@ function createIconRoutes(ctx) {
     r.get('/api/v1/glyphs', (req, res) => {
         res.set('Cache-Control', 'public, max-age=300').set(OPEN);
         if (req.query.names == null) return res.json(glyphsJson());
-        // Just the names asked for (<ov-icon> asks for a page's in one go): a glyph or a Font Awesome name, each answered
-        // under the name it was asked by; an unknown one is left out.
-        // Any set's name works (L50 step 4): "gear", its Font Awesome name, "lucide:settings", "material:delete", or a bare "settings".
-        const asked = [...new Set(String(req.query.names).split(',').map((n) => n.trim().toLowerCase()).filter((n) => /^(?:(?:lucide|material|mui|fa):)?[a-z][a-z0-9_-]{0,47}$/.test(n)))].slice(0, 120);
-        const out = asked.map((a) => {
-            const name = aliases.resolve(a);
-            return name ? { asked: a, name, svg: glyphs.path(name), solid: glyphs.solid(name) || '' } : null;
-        }).filter(Boolean);
+        // Just the names asked for (<ov-icon> asks for a page's in one go), in any set's name (L50 step 4): "gear", its Font
+        // Awesome name, "lucide:settings", "material:delete" or a bare "settings" (aliases.lookup).
+        const out = aliases.lookup(req.query.names);
         res.json({ count: out.length, glyphs: out });
     });
     // Code-point parity (plan 147): every WOFF2, TTF and OTF this site serves, each Unicode map read from its bytes and
@@ -385,6 +381,18 @@ function createIconRoutes(ctx) {
     // files change only with a release, so a day's cache.
     r.get('/api/v1/glyphs/parity', (req, res) => {
         res.set('Cache-Control', 'public, max-age=86400').set(OPEN).json(require('../glyphs/parity').report());
+    });
+    // The same code points held to /icons.css, <ov-icon> (its script and the lookup it asks) and the PNGs in each
+    // favicon set (glyphs/web-parity.js). Built once, off the event loop's back; a build that fails answers 503, not "ok".
+    r.get('/api/v1/glyphs/parity/web', async (req, res) => {
+        try {
+            const out = await webParity.current();
+            res.set('Cache-Control', 'public, max-age=86400').set(OPEN).json(out);
+        } catch (err) {
+            log.warn('[OpenVibe.Design] web export parity failed:', err && err.message);
+            res.set(OPEN);
+            return problem(res, req, 503, 'design.parity_unavailable', 'The web export check could not run just now.');
+        }
     });
     // The icons for a button's words (plan L32 I2): free keyword ranking first; ?rank=1 asks a small model when the
     // words are new. The answer is cached for half an hour, so a page can ask as a person types.

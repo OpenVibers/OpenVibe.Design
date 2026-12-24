@@ -8,6 +8,7 @@
  *   resolve(name)         → our glyph for "gear", its Font Awesome name, "lucide:settings", "material:settings" or "settings", or null
  *   scan(text)            → every icon a page or a component asks for, by set: [{ set, name, count, glyph, brand }]
  *   search(query, n)      → the glyphs that best answer a search: its own name, then any set's name, then its words
+ *   lookup(names)         → GET /api/v1/glyphs?names=a,b (what <ov-icon> asks): [{ asked, name, svg, solid }], up to LOOKUP_CAP
  *   LUCIDE, MATERIAL      → { theirName: glyph } (only names whose glyph exists)
  */
 const glyphs = require('openvibe-shared/glyphs');
@@ -258,4 +259,16 @@ function search(query, n = 24) {
     return scored.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n).map(([g]) => g);
 }
 
-module.exports = { words, resolve, scan, search, LUCIDE, MATERIAL };
+// A name as GET /api/v1/glyphs?names= takes it: a glyph, a Font Awesome name or another set's, with or without its set.
+const ASKED = /^(?:(?:lucide|material|mui|fa):)?[a-z][a-z0-9_-]{0,47}$/;
+const LOOKUP_CAP = 120;
+/** The drawings for a comma list of names, each answered under the name it was asked by; an unknown one is left out. */
+function lookup(list) {
+    const asked = [...new Set(String(list || '').split(',').map((n) => n.trim().toLowerCase()).filter((n) => ASKED.test(n)))].slice(0, LOOKUP_CAP);
+    return asked.map((a) => {
+        const name = resolve(a);
+        return name ? { asked: a, name, svg: glyphs.path(name), solid: glyphs.solid(name) || '' } : null;
+    }).filter(Boolean);
+}
+
+module.exports = { words, resolve, scan, search, lookup, LOOKUP_CAP, LUCIDE, MATERIAL };

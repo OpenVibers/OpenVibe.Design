@@ -34,6 +34,8 @@ const STYLES = ['auto', 'line', 'solid'];
 const SOLID_BELOW = 18;
 const DEFAULT = Object.freeze({ size: 256, scale: 1, color: '0f172a', stroke: 2, pad: 0, ground: 'none', bg: 'ffffff', fx: 'flat', style: 'auto', rounding: 'none' });
 const SIZES = [16, 24, 32, 48, 64, 96, 128, 192, 256, 512, 1024];
+// A glyph's name as the file routes take it (/icons.css?names=, /icons/<name>/favicon.zip).
+const NAME = /^[a-z][a-z0-9-]{0,40}$/;
 
 /** A hex colour (no #) mixed toward `to` by t, as #rrggbb. */
 function mix(c, to, t) {
@@ -230,4 +232,4 @@ function codepointOf(name) {
     return codepoints[name] || null;
 }
 
-module.exports = { options, isDefault, query, drawnAs, svg, png, zip, zipOf, crc32, PACK, FONT_STYLES, fontsOf, codepointOf, DEFAULT, SIZES, GROUNDS, ROUNDINGS, STYLES, SOLID_BELOW, MARK };
+module.exports = { options, isDefault, query, drawnAs, svg, png, zip, zipOf, crc32, PACK, FONT_STYLES, fontsOf, codepointOf, DEFAULT, SIZES, NAME, GROUNDS, ROUNDINGS, STYLES, SOLID_BELOW, MARK };

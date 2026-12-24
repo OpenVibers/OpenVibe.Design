@@ -20,6 +20,7 @@ function fakeDb() {
         async maybe(sql) { if (/count\(\*\)/.test(sql)) return { n: 0 }; return null; },
         async exec(sql, args) { if (/INSERT INTO glyph_drafts/.test(sql)) rows.push(args); },
         async many() { return []; },
+        async tx(fn) { return fn(); },
     };
 }
 function fakeAi(calls) {

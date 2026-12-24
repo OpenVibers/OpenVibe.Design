@@ -3,6 +3,32 @@
 
 ## Unreleased — a plain Stop
 
+- **Icons: a way with nothing to run on is refused on the server too** (plan 147): `POST /api/v1/glyphs/draft` and
+  the /icons form check the chosen way against the same lists `GET /api/v1/glyphs/methods` and the page come from.
+  With no drawing model, Draw, Draw, measure, fix and Auto's fallback to a model answer 409
+  `design.glyph_way_unavailable` ("No model can draw icons here right now, so only exact shapes can be made …"),
+  before a guest's attempt or a person's day is counted and before any model is asked; an exact shape still works.
+  A picture now needs a drawing model for its line twin as well as an image model, and the methods list marks Draw
+  and Draw, measure, fix `available: false` when no drawing model is listed. A list that could not be read is no
+  longer kept for five minutes, and it is not taken for an empty one: when Exchange's catalogue or the person's own
+  models answer an error, time out or answer no list, the methods say so (`unread`), no way is refused for it and
+  AI's own route for the task draws it, as before.
+- **The token files carry the spacing, tap size and type** (plan 293): every file at `/tokens/<theme>.<ext>` (the
+  DTCG JSON, CSS, Tailwind, Style Dictionary, Swift, Kotlin and Android XML) now has the kit's `space.*`, `size.*`
+  (`size.tap` is 44), `type.size.*` and `type.weight.*`, read from openvibe-shared/tokens' scales. They had only the
+  colours, motion, corners and the mark, while the /tokens page and its code already said every theme carries these.
+  Nothing was renamed; the names are only added. A test reads every value back out of all seven files, for every
+  built-in theme and a community one.
+- **Create says what it allows, from the numbers the server checks** (plan 150): /create now ends with three steps
+  to start, a limits table and three short questions with their FAQPage data, all drawn by openvibe-shared's
+  showcase (`steps`, `limits`, `faq`, `faqJsonLd`) and readable without JavaScript. The limits live in one place
+  (`server/create/limits.js`): `designs.create()` enforces them, `GET /api/create/options` now answers them with the
+  designs a day (guest 2, signed in 10), and the page and its sign-in note read them, where the note and the server
+  each wrote their own numbers before.
+- **/brand's Files row, checked in a browser** (plan 149): at 1280 px the file cards in one row are now one height
+  (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
+  the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,
+  44 px targets, "Download all" is the ZIP family.json names, and every card downloads.
 - **The brand is one versioned family** (plan 149): `GET /brand/family.json` lists every file /brand offers (the
   mark's SVGs, the kit's pictures, the motion, the brand face and the app icon) with its revision, its size and an
   address that carries the revision, plus one version for the whole family and the openvibe-shared release it came
