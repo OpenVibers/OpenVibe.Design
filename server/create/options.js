@@ -16,6 +16,7 @@
  */
 
 const { KINDS, FRAMES } = require('./kinds');
+const { limits, LIMITS } = require('./limits');
 
 const MODEL_TTL_MS = 5 * 60_000;
 // How long a page waits for the catalogue when there is no copy yet (the first ask after a start); after that an expired
@@ -256,8 +257,8 @@ function createCreateOptions({ config = {}, ai = null, catalog, fetchImpl = glob
             frames: FRAMES.map((frame) => ({ ...frame })),
             looks,
             models,
-            takes: { min: 1, max: 4, default: 3 },
-            limits: { prompt: 4000, models: 4, takes_per_model: 4, takes_total: 8 },
+            takes: { min: 1, max: LIMITS.takes_per_model, default: 3 },
+            limits: limits(),
             currency: 'USD',
             adult: mine.adult,
             models_unavailable: models.length === 0,

@@ -6,6 +6,8 @@ const ovServe = require('openvibe-shared/serve');
 const { attrEscape } = require('../arena/sanitize');
 const { themeCss } = require('../designs');
 const deepDiveView = require('./deepdive');
+const sc = require('openvibe-shared/showcase');
+const { limits: createLimits } = require('../create/limits');
 
 // The composer's choices. The server takes kind, themeId and who (designs.create); each is a choice a person can see.
 const G = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -74,6 +76,8 @@ function gate({ id, signedInAs = null, signInUrl = '/auth/login' }) {
 // A look's four colours (page, text, accent, card) as the small picture's variables; plain colours only.
 const lookStyle = (look) => { const w = (look && look.swatch) || []; return `--b:${colour(w[0], '#0b0f19')};--t:${colour(w[1], '#e6edf7')};--a:${colour(w[2], '#3b82f6')};--c:${colour(w[3], '#151b28')}`; };
 const money = (n) => `$${Number(n).toFixed(2)}`;
+const num = (n) => Number(n).toLocaleString('en-US');
+const count = (n, word) => `${num(n)} ${word}${Number(n) === 1 ? '' : 's'}`;
 // A maker's name as the maker writes it; "shared" is OpenVibe's own key for that model.
 const MAKER = { openai: 'OpenAI', deepseek: 'DeepSeek', anthropic: 'Anthropic', google: 'Google', meta: 'Meta', xai: 'xAI', mistral: 'Mistral', minimax: 'MiniMax', openrouter: 'OpenRouter', shared: 'OpenVibe', local: 'Your machine' };
 const maker = (p) => { const k = String(p || '').toLowerCase(); return MAKER[k] || (k ? k.charAt(0).toUpperCase() + k.slice(1) : ''); };
@@ -94,7 +98,9 @@ function create({ recent = [], themes = [], options = null, research = null, sig
     const looks = looksAll.slice(0, 12), look = looks[0] || null;
     const models = o.models || [];
     const takes = o.takes || { min: 1, max: 4, default: 3 };
-    const limits = o.limits || { models: 4, takes_total: 8 };
+    // The numbers the server enforces (server/create/limits.js), as GET /api/create/options answers them; the same
+    // source when the options did not answer.
+    const limits = { ...createLimits(), ...(o.limits || {}) };
 
     const kindRow = `<fieldset class="dv-kinds" data-ovk-scroll><legend class="dv-visually-hidden">What you are making</legend>${kinds.map((k, i) => `<label><input type="radio" name="kind" value="${esc(k.id)}" data-placeholder="${esc(k.placeholder)}" data-frames="${esc((k.frames || []).join(' '))}"${i ? '' : ' checked'}><span>${k.glyph}<b>${esc(k.name)}</b></span></label>`).join('')}</fieldset>`;
     const first = kinds[0] || { frames: [] };
@@ -126,13 +132,39 @@ ${kindRow}
 <label class="dv-visually-hidden" for="dv-prompt">Describe your design</label>
 <textarea id="dv-prompt" name="prompt" required maxlength="${Number(limits.prompt) || 4000}" placeholder="${esc((kinds[0] || MAKES[0]).placeholder)}"></textarea>
 <div class="dv-tray">${frameMod}${lookMod}${whoMod}${startMod}${researchMod}<button type="submit" class="dv-go"><span data-go-label>Create three takes</span>${ARROW}</button></div>
-${signedIn ? '' : `<p class="dv-start-note dv-signin-note">Creating works without an account (2 designs a day, saved in this browser). <a href="/auth/login?next=%2Fcreate">Sign in</a> to keep up to 10 a day on your account and use your theme across OpenVibe.</p>`}
+${signedIn ? '' : `<p class="dv-start-note dv-signin-note">Creating works without an account (${count(limits.designs_per_day.guest, 'design')} a day, saved in this browser). <a href="/auth/login?next=%2Fcreate">Sign in</a> to keep up to ${num(limits.designs_per_day.account)} a day on your account and use your theme across OpenVibe.</p>`}
 <p class="dv-cost" data-dv-cost role="status" hidden></p></form>
 <div class="dv-examples" aria-label="Try an example">${kinds.map((k) => (k.examples || []).map((x) => `<button type="button" data-example="${esc(x)}" data-kind="${esc(k.id)}">${k.glyph}<span>${esc(x)}</span></button>`).join('')).join('')}</div>
 <a class="dv-create-door" href="/gallery"><span class="dv-create-door-ic"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></span><span><b>Elements and packs</b><small>Free controls and stream buttons people made with AI: try one, install it, remix it.</small></span><span class="dv-create-door-go" aria-hidden="true">${ARROW}</span></a>
 ${recent.length ? `<section class="dv-recent"><h2>Your recent designs</h2><ul>${recent.map((d) => { const k = kindName[d.kind] || MAKE[d.kind] || MAKES[0]; const bits = [k.name, lookName[d.look] || lookName[d.themeId], d.model, d.status === 'running' ? 'Drawing now' : d.status === 'failed' ? 'Did not finish' : ago(d.createdAt)].filter(Boolean);
-        return `<li><a class="dv-rc" href="${esc(d.url)}"><span class="dv-rc-k" aria-hidden="true">${d.thumbnail ? `<img src="${esc(d.thumbnail)}" alt="" loading="lazy" decoding="async">` : k.glyph}</span><span class="dv-rc-t"><b>${esc(d.prompt)}</b><small>${esc(bits.join(' · '))}</small></span></a></li>`; }).join('')}</ul></section>` : ''}</section>`;
+        return `<li><a class="dv-rc" href="${esc(d.url)}"><span class="dv-rc-k" aria-hidden="true">${d.thumbnail ? `<img src="${esc(d.thumbnail)}" alt="" loading="lazy" decoding="async">` : k.glyph}</span><span class="dv-rc-t"><b>${esc(d.prompt)}</b><small>${esc(bits.join(' · '))}</small></span></a></li>`; }).join('')}</ul></section>` : ''}${guide(limits)}</section>`;
     return layout({ title: 'AI Design Studio: Create UI Designs', description: 'Describe a design in the OpenVibe.Design studio and get three AI takes to compare, edit and publish to the free elements gallery.', path: '/create', body, active: '/create', styles: ['css/deepdive.css'], scripts: ['js/design.js'] });
+}
+
+/**
+ * What a first-time reader needs on /create and a returning one skips (plan 150: Shared's showcase parts on a real
+ * page): three steps to start, the limits the server enforces (showcase.limits, from the numbers GET
+ * /api/create/options answers) and short questions with their FAQPage data. All of it reads without JavaScript.
+ */
+function guide(limits) {
+    const per = limits.designs_per_day;
+    const same = (v) => [v, v];
+    const faq = [
+        ['Do I need an account?', `No. Without one you can make ${count(per.guest, 'design')} a day, kept in this browser. Sign in to make up to ${num(per.account)} a day and keep them on your account.`],
+        ['Can I change a take?', 'Yes. Open the design, click any part to change it or ask for a change, and every version is kept.'],
+        ['Who draws the takes?', `${WHO[0].name}, unless you pick another designer. You can also choose up to ${count(limits.models, 'model')} yourself; each shows its price from OpenVibe Exchange.`],
+    ];
+    return `<div class="dv-guide">${sc.steps({ id: 'dv-how', title: 'Three steps to start', items: [
+        { title: 'Describe it', text: 'Pick what you are making and say what it is for, in a sentence or two.' },
+        { title: 'Get your takes', text: 'Three takes by default, each drawn in your look at the size you picked.' },
+        { title: 'Make it yours', text: 'Open the one you like, change any part, and keep every version.' },
+    ] })}${sc.limits({ id: 'dv-limits', title: 'Limits', lede: 'The numbers the server checks.', columns: ['Guest', 'Signed in'], rows: [
+        { label: 'Designs a day', values: [num(per.guest), num(per.account)] },
+        { label: 'Characters in a prompt', values: same(num(limits.prompt)) },
+        { label: 'Models you pick at once', values: same(num(limits.models)) },
+        { label: 'Takes from each model', values: same(num(limits.takes_per_model)) },
+        { label: 'Takes in one run', values: same(num(limits.takes_total)) },
+    ], source: '/api/create/options' })}${sc.faq({ id: 'dv-faq', items: faq })}${sc.faqJsonLd(faq)}</div>`;
 }
 
 const themeListener = `<script data-dv-theme="1">(function(){addEventListener('message',function(event){if(event.source!==parent||!event.data||event.data.type!=='design-theme')return;var style=document.getElementById('design-tokens');if(style&&typeof event.data.css==='string')style.textContent=event.data.css;});})();</script>`;
