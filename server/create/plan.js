@@ -17,7 +17,7 @@ const { fetchStartingPage } = require('./egress');
 const { publicStart, containsStart, startPrompt } = require('./start');
 
 const MEDIA_ID = /^[A-Za-z0-9][A-Za-z0-9._~/-]{0,300}$/;
-const MAX_PROMPT = 4000;
+const MAX_PROMPT = require('./limits').LIMITS.prompt;
 const MAX_START_HTML = 12000;
 const ESTIMATE_OUTPUT_TOKENS = 4000;
 

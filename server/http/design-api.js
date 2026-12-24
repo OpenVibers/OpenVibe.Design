@@ -11,6 +11,7 @@
  *   POST /:id/click                apply one validated click edit to the working frame
  *   GET  /:id/versions             the readable, append-only version list
  *   POST /:id/undo, /:id/redo      move the working-frame pointer; history is never deleted
+ *   GET  /:id/export.html[?seq=N]  download the working frame (or version N) as a plain HTML file
  *
  * A design is private: its owner sees it through the session, a guest through the secret key header or query.
  * A cookie-authenticated write must come from this site; every answer is `private, no-store`.
@@ -18,6 +19,7 @@
 const { http } = require('openvibe-contracts');
 const { asyncRouter } = require('./router');
 const { requireSameOrigin } = require('./same-origin');
+const { FILE_CSP } = require('../designs');
 
 const owner = req => req.viewer && req.viewer.kind === 'user' ? req.viewer.subject : null;
 /** The session viewer the share check reads (`kind`, `subject`), never a token. */
@@ -117,6 +119,14 @@ function createDesignApi(ctx) {
 
     routes.get('/:id/versions', safe(async (req, res) => priv(res, 200,
         await ctx.designs.versions(req.params.id, owner(req), keyOf(req), viewer(req)))));
+    // The person's own file. A download, never a page on this origin: attachment, sniffing off, and a sandbox CSP.
+    routes.get('/:id/export.html', safe(async (req, res) => {
+        const out = await ctx.designs.exportHtml({ id: req.params.id, owner: owner(req), key: keyOf(req), viewer: viewer(req), seq: req.query.seq });
+        return res.status(200).set({
+            'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': `sandbox; ${FILE_CSP}`, 'Content-Disposition': `attachment; filename="${out.filename}"`,
+        }).type('text/html; charset=utf-8').send(out.html);
+    }));
     routes.post('/:id/undo', sameOrigin, safe(async (req, res) => priv(res, 200,
         await ctx.designs.undo(req.params.id, owner(req), keyOf(req), viewer(req)))));
     routes.post('/:id/redo', sameOrigin, safe(async (req, res) => priv(res, 200,
