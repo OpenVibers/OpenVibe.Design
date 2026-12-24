@@ -56,6 +56,11 @@
   fills the tab you are on. Under Line that tab is filled, as on the real app bar; the sample showed it as lines.
   `test/look-icons-chrome.test.js` checks first paint, the radios, every screen and the real app bar at 390 and 1280 px,
   light and dark.
+- **Icons: with no drawing model, Auto says it makes only exact shapes** (plan 147): when there is no model to draw
+  with (none on Exchange and none of the person's own keys or machines), Draw and Draw, measure, fix are already left
+  off (above); Auto's note in `GET /api/v1/glyphs/methods` and on /icons now says it makes only the exact shapes
+  instead of promising to draw, measure and fix. A list that could not be read (`unread`) is not an empty one, so Auto
+  keeps its note there, also when the lists cannot be read at all (`methods.unreadOptions()`, the route's fallback).
 - **The corner of a ground is a choice now** (plan AB.29): one corner scale for the marks, the app icons and the PNG
   maker, in one module (`server/glyphs/rounding.js`) — none, soft (a 12 % corner), round (the corner the app icons
   use) or squircle (a superellipse). `ground` still picks the shape (none, circle, square, squircle); `rounding`

@@ -23,6 +23,8 @@
  *                                and the API; with the person's token, their own keys and machines join draw and image
  *                                (AI's choices); unread names a model list (draw, image) that could not be read this time
  *   shapesFor(name, sentence)    → exact drawings when the words name a regular shape, else []
+ *   available(options)           → the same options, each way marked available or not by what it can run on
+ *   unreadOptions()              → the options when the lists cannot be read at all: the drawing ways stay offered
  *   refusal(options, way)        → null when the way can run on these lists, else the plain reason it cannot (the
  *                                server refuses a draft by the same lists the page offers from; drafts.js)
  *   METHODS, METHOD_IDS
@@ -120,10 +122,21 @@ const missingFor = (m, can) => [m.needs, m.alsoNeeds].find((k) => k && k in can 
 
 /** A way that has nothing to run on says so (available: false) and the page leaves it out: Draw and Draw, measure, fix
  *  need a drawing model, a picture needs an image model and a drawing model for its line twin, a coding agent needs
- *  Codes' agents. */
+ *  Codes' agents. With no drawing model, Auto says it only makes the exact shapes. */
+const AUTO_SHAPES_ONLY = 'An exact shape when the name is one (a gear, a star, a heart). No model can draw other icons here right now.';
 function available(o) {
     const can = canOf(o);
-    return { ...o, methods: ((o && o.methods) || METHODS).map((m) => ({ ...m, available: !missingFor(m, can) })) };
+    return { ...o, methods: ((o && o.methods) || METHODS).map((m) => ({
+        ...m,
+        ...(m.id === 'auto' && !can.draw ? { what: AUTO_SHAPES_ONLY } : {}),
+        available: !missingFor(m, can),
+    })) };
+}
+
+/** The page's answer when the options cannot be built at all: nothing is known (both model lists unread), so nothing
+ *  that could run without a pick is hidden; a coding agent needs one picked from Codes' list, so it is left out. */
+function unreadOptions() {
+    return available({ methods: METHODS, models: { draw: [], image: [], vision: [] }, harnesses: [], unread: ['draw', 'image'] });
 }
 
 // The plain reason a way cannot run, by what it is missing.
@@ -177,4 +190,4 @@ async function publicOptions({ ai, codes, log, now }) {
 }
 options.reset = () => { cache = { at: 0, value: null }; };
 
-module.exports = { METHODS, METHOD_IDS, shapesFor, options, available, refusal, entryOf, choiceEntry };
+module.exports = { METHODS, METHOD_IDS, shapesFor, options, available, unreadOptions, refusal, entryOf, choiceEntry };

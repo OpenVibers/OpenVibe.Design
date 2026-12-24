@@ -320,6 +320,19 @@ const form = (fields) => ({ body: new URLSearchParams(fields).toString(), header
             assert.match(gear.headers.get('location'), /drafted=[1-9]/, 'Auto computes the exact gear');
             assert.equal(asked.length, before, 'with no model at all');
         });
+
+        await check('the lists cannot be read at all: the fallback keeps the drawing ways, it does not read the failure as no model', async () => {
+            const methods = require('../server/glyphs/methods');
+            methods.options.reset();
+            ai.exchangeCatalog = async () => ({ models: [null] });   // an answer the options cannot be built from
+            try {
+                const ways = JSON.parse((await t.get('/api/v1/glyphs/methods')).text);
+                assert.deepEqual(ways.methods.filter((m) => m.available).map((m) => m.id), ['auto', 'shape', 'refine', 'write', 'trace']);
+                assert.match(ways.methods.find((m) => m.id === 'auto').what, /draw, measure and fix/);
+                const page = (await t.get('/icons', { as: ana })).text;
+                assert.ok(page.includes('value="refine"') && page.includes('value="write"'), 'the page still offers Draw and Draw, measure, fix');
+            } finally { delete ai.exchangeCatalog; methods.options.reset(); }
+        });
     } finally {
         await t.close();
     }
