@@ -121,11 +121,11 @@ function checksSection(found) {
 <div class="tk-check-halves">${found.docs.map(half).join('')}</div></section>`;
 }
 
-/** Files a tool can fetch by address (/tokens/<theme>.<ext>): this theme alone, with the kit's motion and the mark. */
+/** Files a tool can fetch by address (/tokens/<theme>.<ext>): this theme alone, with the kit's motion, spacing, sizes and type, and the mark. */
 function filesRow(slug) {
     const chips = tokenFiles.FORMATS.map((f) => `<li><a class="tk-file" href="/tokens/${esc(slug)}.${esc(f.ext)}"><b>${esc(f.label)}</b><code>.${esc(f.ext)}</code></a></li>`).join('');
     return `<section class="tk-files" aria-labelledby="tk-files-h"><h2 id="tk-files-h">Files your tools can fetch</h2>
-<p class="tk-how">This theme on its own, with the motion every OpenVibe page shares and the mark&rsquo;s colours. Each one has a lasting address a build or a design tool can read straight from here.</p>
+<p class="tk-how">This theme on its own, with the motion, spacing, tap size and type every OpenVibe page shares, and the mark&rsquo;s colours. Each one has a lasting address a build or a design tool can read straight from here.</p>
 <ul class="tk-file-list">${chips}</ul></section>`;
 }
 

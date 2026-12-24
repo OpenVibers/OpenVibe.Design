@@ -3,12 +3,37 @@
 
 ## Unreleased — a plain Stop
 
+- **Icons: a way with nothing to run on is refused on the server too** (plan 147): `POST /api/v1/glyphs/draft` and
+  the /icons form check the chosen way against the same lists `GET /api/v1/glyphs/methods` and the page come from.
+  With no drawing model, Draw, Draw, measure, fix and Auto's fallback to a model answer 409
+  `design.glyph_way_unavailable` ("No model can draw icons here right now, so only exact shapes can be made …"),
+  before a guest's attempt or a person's day is counted and before any model is asked; an exact shape still works.
+  A picture now needs a drawing model for its line twin as well as an image model, and the methods list marks Draw
+  and Draw, measure, fix `available: false` when no drawing model is listed. A list that could not be read is no
+  longer kept for five minutes, and it is not taken for an empty one: when Exchange's catalogue or the person's own
+  models answer an error, time out or answer no list, the methods say so (`unread`), no way is refused for it and
+  AI's own route for the task draws it, as before.
+- **The token files carry the spacing, tap size and type** (plan 293): every file at `/tokens/<theme>.<ext>` (the
+  DTCG JSON, CSS, Tailwind, Style Dictionary, Swift, Kotlin and Android XML) now has the kit's `space.*`, `size.*`
+  (`size.tap` is 44), `type.size.*` and `type.weight.*`, read from openvibe-shared/tokens' scales. They had only the
+  colours, motion, corners and the mark, while the /tokens page and its code already said every theme carries these.
+  Nothing was renamed; the names are only added. A test reads every value back out of all seven files, for every
+  built-in theme and a community one.
 - **Create says what it allows, from the numbers the server checks** (plan 150): /create now ends with three steps
   to start, a limits table and three short questions with their FAQPage data, all drawn by openvibe-shared's
   showcase (`steps`, `limits`, `faq`, `faqJsonLd`) and readable without JavaScript. The limits live in one place
   (`server/create/limits.js`): `designs.create()` enforces them, `GET /api/create/options` now answers them with the
   designs a day (guest 2, signed in 10), and the page and its sign-in note read them, where the note and the server
   each wrote their own numbers before.
+- **A stream overlay is checked before it goes on air** (plan 288): `server/overlays/lint.js` reads an OBS scene,
+  stinger or alert from its own CSS in a theme's exported colours. Text on a see-through overlay is laid over a
+  synthetic scene (black, white, grey, a green field, a bright sky) and must read 4.5:1 on the weakest frame (3:1 when
+  large). A missing, unreadable or gradient colour (a background picture, gradient text by its fill) is unassessed,
+  never a pass. Motion, animations and transitions, inline style attributes too, is held to a budget: loops of 4 s or
+  more, no flash, no spin, transform and opacity only, a one-shot that settles in time (a staggered part counts its
+  delay), and a reduced-motion or Off rule that holds a declaration. A timing it cannot read (calc()), keyframes or a
+  linked sheet it does not have are unassessed. `node scripts/overlay-lint.js <theme> <kind> <file>` prints the report.
+  Run on Live's real pages, Paper's alert name reads 4.2:1 over a black frame. Nothing is switched on.
 - **Is it ready?** (plan 289) A typeface the model drew now says whether it is ready for brand and UI text,
   on its page (`/fonts/made/:id`) and in `GET /api/v1/typefaces/:id` (`readiness`): every character drawn; every
   letter draws ink and no two fill the same shape, compared as the outlines the compiler places (a heuristic, and it
@@ -41,6 +66,11 @@
   fills the tab you are on. Under Line that tab is filled, as on the real app bar; the sample showed it as lines.
   `test/look-icons-chrome.test.js` checks first paint, the radios, every screen and the real app bar at 390 and 1280 px,
   light and dark.
+- **Icons: with no drawing model, Auto says it makes only exact shapes** (plan 147): when there is no model to draw
+  with (none on Exchange and none of the person's own keys or machines), Draw and Draw, measure, fix are already left
+  off (above); Auto's note in `GET /api/v1/glyphs/methods` and on /icons now says it makes only the exact shapes
+  instead of promising to draw, measure and fix. A list that could not be read (`unread`) is not an empty one, so Auto
+  keeps its note there, also when the lists cannot be read at all (`methods.unreadOptions()`, the route's fallback).
 - **The corner of a ground is a choice now** (plan AB.29): one corner scale for the marks, the app icons and the PNG
   maker, in one module (`server/glyphs/rounding.js`) — none, soft (a 12 % corner), round (the corner the app icons
   use) or squircle (a superellipse). `ground` still picks the shape (none, circle, square, squircle); `rounding`

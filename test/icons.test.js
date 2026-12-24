@@ -17,6 +17,8 @@ const ai = {
     enabled: true,
     text: async (req) => { asked.push(req); return { text: answer, provider: 'fake', model: 'fake-draw-1', run_id: 'run_1' }; },
     slotPlan: async () => ({ slots: [] }),
+    // One drawing model on Exchange, so the ways that draw are offered (and not refused).
+    exchangeCatalog: async ({ kind }) => ({ models: kind === 'chat' ? [{ slug: 'fake-draw-1', name: 'Fake draw', offers: [{ provider: 'fake', model: 'fake-draw-1' }] }] : [] }),
 };
 const form = (fields) => ({ body: new URLSearchParams(fields).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } });
 
@@ -164,6 +166,47 @@ const form = (fields) => ({ body: new URLSearchParams(fields).toString(), header
             asked.length = 0;
         });
 
+        await check('the address cap holds across midnight UTC: the day in its hash does not hand out a new four', async () => {
+            // Main went red (12-23) on a run from 23:59:29 to 00:00:29 UTC: the fifth draw from one address came after
+            // midnight, under the new day's hash, and was let through.
+            answer = JSON.stringify({ candidates: ['<rect x="4" y="10" width="16" height="8" rx="2"/><line x1="8" y1="4" x2="8" y2="7"/>'] });
+            const said = (r) => decodeURIComponent(String(r.headers.get('location') || '').replace(/\+/g, ' '));
+            const fresh = () => t.get('/icons/draft', { method: 'POST', ...form({ name: 'cups' }), origin: ORIGIN });
+            const was = t.ctx.now;
+            try {
+                t.ctx.now = () => Date.parse('2026-12-23T23:59:30Z');
+                for (let i = 0; i < 4; i++) assert.match(said(await fresh()), /drafted=/, `draw ${i + 1} before midnight`);
+                t.ctx.now = () => Date.parse('2026-12-24T00:00:30Z');
+                assert.match(said(await fresh()), /this connection can draw today/, 'the fifth, a minute later, is refused');
+                // Two days on, neither hash it is counted under is that day's: the old day is not held against it.
+                t.ctx.now = () => Date.parse('2026-12-25T00:00:30Z');
+                assert.match(said(await fresh()), /drafted=/, 'two days on, the old day is not counted');
+            } finally {
+                t.ctx.now = was;
+                await t.store.db.exec('DELETE FROM glyph_guest_draws');
+                await t.store.db.exec("DELETE FROM glyph_drafts WHERE subject LIKE 'guest:%'");
+                asked.length = 0;
+            }
+        });
+
+        await check('draws sent at once from one address stop at its cap: the counts and the insert are one step', async () => {
+            // Six at once against a cap of four all counted the same rows and all went in (12-23).
+            const { createGlyphDrafts } = require('../server/glyphs/drafts');
+            const d = createGlyphDrafts({ db: t.store.db, ai, guests: { perGuest: 2, perAddress: 4, daily: 25 }, referenceSearch: async () => [] });
+            answer = JSON.stringify({ candidates: ['<rect x="4" y="10" width="16" height="8" rx="2"/><line x1="8" y1="4" x2="8" y2="7"/>'] });
+            try {
+                const out = await Promise.allSettled([1, 2, 3, 4, 5, 6].map((i) => d.draft({ guest: { id: String(i).repeat(32), ipHash: 'a'.repeat(40), ipHashes: ['a'.repeat(40), 'b'.repeat(40)] }, name: 'cups' })));
+                const refused = out.filter((r) => r.status === 'rejected');
+                assert.equal(out.length - refused.length, 4, 'four drawn');
+                assert.ok(refused.every((r) => r.reason.status === 429 && /this connection can draw today/.test(r.reason.message)), 'the other two refused by the address cap');
+                assert.equal((await t.store.db.maybe('SELECT count(*)::int AS n FROM glyph_guest_draws')).n, 4, 'four recorded');
+            } finally {
+                await t.store.db.exec('DELETE FROM glyph_guest_draws');
+                await t.store.db.exec("DELETE FROM glyph_drafts WHERE subject LIKE 'guest:%'");
+                asked.length = 0;
+            }
+        });
+
         await check('OpenVibe.AI drafts candidates; the checked ones are kept, the rest refused', async () => {
             answer = '```json\n' + JSON.stringify({ candidates: [
                 { line: '<path d="M5 10h14v8H5z"/><path d="M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/>', solid: '<path d="M4.5 9.5h15v9h-15Z"/><path class="ln" d="M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/>' },
@@ -276,6 +319,19 @@ const form = (fields) => ({ body: new URLSearchParams(fields).toString(), header
             assert.equal(gear.status, 303);
             assert.match(gear.headers.get('location'), /drafted=[1-9]/, 'Auto computes the exact gear');
             assert.equal(asked.length, before, 'with no model at all');
+        });
+
+        await check('the lists cannot be read at all: the fallback keeps the drawing ways, it does not read the failure as no model', async () => {
+            const methods = require('../server/glyphs/methods');
+            methods.options.reset();
+            ai.exchangeCatalog = async () => ({ models: [null] });   // an answer the options cannot be built from
+            try {
+                const ways = JSON.parse((await t.get('/api/v1/glyphs/methods')).text);
+                assert.deepEqual(ways.methods.filter((m) => m.available).map((m) => m.id), ['auto', 'shape', 'refine', 'write', 'trace']);
+                assert.match(ways.methods.find((m) => m.id === 'auto').what, /draw, measure and fix/);
+                const page = (await t.get('/icons', { as: ana })).text;
+                assert.ok(page.includes('value="refine"') && page.includes('value="write"'), 'the page still offers Draw and Draw, measure, fix');
+            } finally { delete ai.exchangeCatalog; methods.options.reset(); }
         });
     } finally {
         await t.close();

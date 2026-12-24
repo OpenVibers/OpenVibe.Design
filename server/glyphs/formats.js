@@ -10,9 +10,11 @@
  *   jsx(name, o)            → the same as React JSX (camelCase attributes, className)
  *   dataUri(name, o)        → data:image/svg+xml,… in a fixed colour (an <img> or a CSS url() has no currentColor)
  *   cssMask(name, o)        → a CSS class that paints the glyph in currentColor through a mask
+ *   iconsCss(names)         → /icons.css: one shared mask rule, then icon-<name> (and .is-solid) for each glyph
  *   vectorDrawable(name, o) → Android's res/drawable XML
  *   esModule(name)          → export default { name, line, solid }
- *   faviconZip(name, o)     → favicon.svg, PNGs at 32, 180, 192 and 512, a web manifest and the <head> lines
+ *   faviconZip(name, o)     → favicon.svg, the PNGs (FAVICON_PNGS: 32, 180, 192, 512), a web manifest and the <head> lines;
+ *                             FAVICON is the route's choices when the URL gives none
  *
  * o is export.js's options(); `style` picks the line or the solid drawing as it does for the SVG and PNG.
  */
@@ -126,10 +128,36 @@ function esModule(name) {
         + 'export default { name, line, solid };\n';
 }
 
+/** Every glyph as a CSS class through a mask, in currentColor; a solid rule only where the solid drawing differs. */
+function iconsCss(names) {
+    const pic = (name, style) => {
+        const o = ex.options({ size: 24, style });
+        return inlineSvg(name, o) ? enc(fixedSvg(name, o, '#000')) : '';
+    };
+    const out = [
+        '/* OpenVibe glyphs as CSS classes (openvibe.design/icons.css). <i class="icon-search"></i>; add is-solid for the solid',
+        '   drawing. Painted in currentColor through a mask, so the text colour is the icon colour. Free to use (see /icons). */',
+        // A name that is not a glyph draws nothing (a transparent picture), never a filled square.
+        '[class^="icon-"],[class*=" icon-"]{--ovi:linear-gradient(transparent,transparent);display:inline-block;width:1em;height:1em;vertical-align:-.125em;background-color:currentColor;'
+            + '-webkit-mask:var(--ovi) center/contain no-repeat;mask:var(--ovi) center/contain no-repeat}',
+    ];
+    for (const name of names) {
+        const line = pic(name, 'line');
+        if (!line) continue;
+        out.push(`.icon-${name}{--ovi:url("${line}")}`);
+        const solid = pic(name, 'solid');
+        if (solid && solid !== line) out.push(`.icon-${name}.is-solid{--ovi:url("${solid}")}`);
+    }
+    return `${out.join('\n')}\n`;
+}
+
+// A favicon reads best with room and a ground; the maker's choices win when given.
+const FAVICON = Object.freeze({ ground: 'squircle', bg: '0b1020', color: 'mark', pad: '14' });
+const FAVICON_PNGS = Object.freeze([['favicon-32.png', 32], ['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]]);
+
 /** A favicon set from the PNG maker's choices: the files and the lines for <head>. */
 function faviconZip(name, o) {
     if (!glyphs.path(name)) return null;
-    // A favicon reads best with room and a ground; the maker's choices win when given.
     const base = { ...o, scale: 1, style: o.style };
     const png = (size) => ex.png(name, { ...base, size: Math.min(1024, Math.max(16, size)) });
     const head = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">\n'
@@ -137,13 +165,10 @@ function faviconZip(name, o) {
     const manifest = JSON.stringify({ icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] }, null, 2) + '\n';
     return ex.zipOf([
         { name: 'favicon.svg', data: ex.svg(name, { ...base, size: 32 }) },
-        { name: 'favicon-32.png', data: png(32) },
-        { name: 'apple-touch-icon.png', data: png(180) },
-        { name: 'icon-192.png', data: png(192) },
-        { name: 'icon-512.png', data: png(512) },
+        ...FAVICON_PNGS.map(([file, size]) => ({ name: file, data: png(size) })),
         { name: 'site.webmanifest', data: manifest },
         { name: 'head.html', data: head },
     ]);
 }
 
-module.exports = { shapes, toPath, inlineSvg, jsx, dataUri, cssMask, vectorDrawable, esModule, faviconZip };
+module.exports = { shapes, toPath, inlineSvg, jsx, dataUri, cssMask, iconsCss, vectorDrawable, esModule, faviconZip, FAVICON, FAVICON_PNGS };
