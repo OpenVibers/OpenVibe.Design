@@ -17,23 +17,27 @@ const SITES = [['live', 'OpenVibe.Live'], ['chat', 'OpenVibe.Chat'], ['games', '
 
 /**
  * The three icon styles side by side, each a small phone screen drawn with the real glyphs (ov-glyphs.js): a header
- * with icons above 18 px, rows with small ones and an app bar whose current tab is solid. Line and Solid force their
- * style on every icon (.ovg-line, .ovg-solid); Auto resets the person's own choice (--ovg-pref) so it shows what
- * Auto does: solid where an icon is small, lines where it is large. The three screens ARE the choice (one radio group,
- * name "icons"): a second control beside them said the same thing twice.
+ * with icons above 18 px, rows with small ones and an app bar whose current tab is solid. Each screen sets on itself
+ * what <html data-ov-icons> sets on a real page (--ovg-pref, openvibe-shared ov-glyphs.css), so it shows the real order
+ * in which they win: the size (Auto: solid where an icon is small, lines where it is large), then the person's choice,
+ * then the rule that fills the tab you are on, as the shared app bar does under every choice. Forcing .ovg-line on
+ * every icon of the Line screen drew that tab as lines, which no real app bar does. The three screens ARE the choice
+ * (one radio group, name "icons"): a second control beside them said the same thing twice.
  */
 function iconStyles() {
     const STYLES = [
         ['auto', 'Auto', 'Solid when small, lines when large. The default.'],
-        ['line', 'Line', 'Outlines at every size.'],
+        ['line', 'Line', 'Outlines at every size. The tab you are on is filled.'],
         ['solid', 'Solid', 'Filled at every size.'],
     ];
-    const i = (name, force) => `<i class="ovg-fill${force ? ` ovg-${force}` : ''}" data-ov-icon="${name}" aria-hidden="true"></i>`;
+    // The value html[data-ov-icons] gives --ovg-pref (Auto: the size threshold itself, so the person's own choice on
+    // this page never leaks into the Auto screen).
+    const PREF = { auto: '18.4px', line: '0px', solid: '99999px' };
+    const i = (name) => `<i class="ovg-fill" data-ov-icon="${name}" aria-hidden="true"></i>`;
     const screen = (style) => {
-        const force = style === 'auto' ? '' : style;
-        const rows = [['live', 72], ['chat', 54], ['heart', 64]].map(([n, w]) => `<span class="lk-st-row"><span class="lk-st-dot">${i(n, force)}</span><span class="lk-st-lines"><span style="width:${w}%"></span><span></span></span></span>`).join('');
-        const bar = ['home', 'compass', 'bell', 'user'].map((n, k) => `<span class="lk-st-tab"${k === 0 ? ' aria-current="page"' : ''}>${i(n, force)}</span>`).join('');
-        return `<span class="lk-st-screen"${style === 'auto' ? ' style="--ovg-pref:18.4px"' : ''}><span class="lk-st-head"><span class="lk-st-title"></span>${i('search', force)}${i('bell', force)}</span>${rows}<span class="lk-st-bar">${bar}</span></span>`;
+        const rows = [['live', 72], ['chat', 54], ['heart', 64]].map(([n, w]) => `<span class="lk-st-row"><span class="lk-st-dot">${i(n)}</span><span class="lk-st-lines"><span style="width:${w}%"></span><span></span></span></span>`).join('');
+        const bar = ['home', 'compass', 'bell', 'user'].map((n, k) => `<span class="lk-st-tab"${k === 0 ? ' aria-current="page"' : ''}>${i(n)}</span>`).join('');
+        return `<span class="lk-st-screen" style="--ovg-pref:${PREF[style]}"><span class="lk-st-head"><span class="lk-st-title"></span>${i('search')}${i('bell')}</span>${rows}<span class="lk-st-bar">${bar}</span></span>`;
     };
     return `<div class="lk-icons"><span class="ovk-set-text" id="lk-icons-h">Icons</span><div class="lk-styles" role="radiogroup" aria-labelledby="lk-icons-h">${STYLES.map(([id, name, what]) => `<label class="lk-style"><input type="radio" name="icons" value="${id}"${id === 'auto' ? ' checked' : ''}>${screen(id)}<span class="lk-st-cap"><b>${name}</b><small>${what}</small></span></label>`).join('')}</div></div>`;
 }

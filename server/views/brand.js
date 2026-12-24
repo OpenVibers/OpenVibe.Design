@@ -16,6 +16,7 @@ const path = require('path');
 const kit = require('openvibe-shared/kit');
 const mark = require('openvibe-shared/mark');
 const appIcons = require('openvibe-shared/app-icons');
+const serve = require('openvibe-shared/serve');
 const { layout, esc } = require('../render/layout');
 const { asset } = require('../assets');
 
@@ -25,6 +26,19 @@ const FILES = Object.freeze([
     { name: 'openvibe-mark-small.svg', label: 'Small', note: 'the heavy form, for 22 px and under', form: 'heavy', tone: 'brand', wide: false },
     { name: 'openvibe-mark-ink.svg', label: 'Ink', note: 'one colour: it takes the text colour', form: 'pair', tone: 'ink', wide: false },
     { name: 'openvibe-mark-white.svg', label: 'White', note: 'for a colour or a photo', form: 'pair', tone: 'white', wide: false },
+]);
+
+// The kit: ready-made pictures for other sites' profile, logo and banner slots (scripts/brand-kit.js renders them from
+// the same mark): [file, label, note, kind].
+const KIT = Object.freeze([
+    ['openvibe-avatar-1024.png', 'Profile picture', '1024 × 1024 · the mark edge to edge on the night sky', 'avatar'],
+    ['openvibe-mark-clear.png', 'The mark, clear', 'transparent PNG, trimmed to the mark', 'mark'],
+    ['openvibe-logo-dark.png', 'Logo, dark name', 'mark + OpenVibe in Nunito, for light grounds', 'logo'],
+    ['openvibe-logo-white.png', 'Logo, white name', 'for dark grounds and photos', 'logo is-dark'],
+    ['openvibe-banner-1500x500.jpg', 'Banner 1500 × 500', 'X / Twitter, Bluesky, Mastodon headers', 'banner'],
+    ['openvibe-banner-1584x396.jpg', 'Banner 1584 × 396', 'LinkedIn and wide headers', 'banner'],
+    ['openvibe-banner-2560x1440.jpg', 'Channel art 2560 × 1440', 'YouTube and Twitch channel art (centre safe area)', 'banner'],
+    ['openvibe-card-1200x630.jpg', 'Link card 1200 × 630', 'Open Graph previews, app listings', 'banner'],
 ]);
 
 /**
@@ -77,6 +91,11 @@ const SIZES = [16, 20, 24, 32, 48, 96];
 
 function brandPage({ base = 'https://openvibe.design' } = {}) {
     n = 0;
+    // Each download at the address of its own bytes, and the family's one version (server/brand-family.js).
+    const fam = require('../brand-family');
+    const svgHref = (name) => `/brand/${name}?v=${fam.svgRev(name)}`;
+    const { version: famVersion, shared: famShared } = fam.family();
+    const famZip = fam.zip({ base });
     const C = mark.COLORS;
     const hero = `<header class="br-hero">
   <div class="br-hero-stage">${live('data-size="300" data-wide data-glow data-br-hero', { wide: true })}</div>
@@ -84,7 +103,7 @@ function brandPage({ base = 'https://openvibe.design' } = {}) {
     <p class="br-eye">The OpenVibe mark</p>
     <h1 class="br-h1">A ring and a round&nbsp;V.</h1>
     <p class="br-lede">The O is the network, open to everyone; the V is the vibe in it. Where they cross, the ground shows through, so the mark holds on anything: a dark theme, a light one, a photo. It moves only when it has something to say.</p>
-    <div class="br-acts">${kit.button({ href: '/brand/openvibe-mark.svg', label: 'Download the SVG', icon: 'download', attrs: { download: 'openvibe-mark.svg' } })}${kit.button({ href: '#use', label: 'Use it on your site', kind: 'quiet', icon: 'code' })}<button type="button" class="br-replay" data-br-replay hidden>Play the intro again</button></div>
+    <div class="br-acts">${kit.button({ href: svgHref('openvibe-mark.svg'), label: 'Download the SVG', icon: 'download', attrs: { download: 'openvibe-mark.svg' } })}${kit.button({ href: '#use', label: 'Use it on your site', kind: 'quiet', icon: 'code' })}<button type="button" class="br-replay" data-br-replay hidden>Play the intro again</button></div>
   </div>
 </header>`;
 
@@ -168,9 +187,11 @@ mark.svg({ form: 'heavy' });        // 22 px and under`;
     <div><h3>The names&rsquo; face</h3>${kit.snippet({ code: useFont, id: 'br-use-font', label: 'Copy the CSS' })}</div>
   </div>
   <h3 class="br-files-h">Files</h3>
-  <ul class="br-files">${FILES.map((f) => `<li><a href="/brand/${esc(f.name)}" download="${esc(f.name)}"><span class="br-file-art${f.tone === 'white' ? ' is-white' : ''}">${art({ form: f.form, tone: f.tone, wide: f.wide })}</span><span><b>${esc(f.label)}</b><small>${esc(f.note)} · SVG</small></span></a></li>`).join('')}
-    <li><a href="${esc(appIcons.url('network', 512))}" download="openvibe-app-icon-512.png"><span class="br-file-art"><img src="${esc(appIcons.url('network', 192))}" width="40" height="40" alt=""></span><span><b>App icon</b><small>512 px · PNG</small></span></a></li>
-    <li><a href="/shared/ov-brand.woff2" download="ov-brand.woff2"><span class="br-file-art br-file-aa" aria-hidden="true">Aa</span><span><b>The brand face</b><small>Nunito, Latin, 700 to 900 · WOFF2</small></span></a></li></ul>
+  <p class="br-family">Brand version <code>${esc(famVersion)}</code>, from openvibe-shared ${esc(famShared)}. Every file below, the pictures and the motion, with its version and size: <a href="/brand/family.json">family.json</a>. The version changes only when the brand does: a file, or what the list says about it.</p>
+  <div class="br-family-acts">${kit.button({ href: `/brand/${famZip.name}`, label: `Download all · ZIP, ${humanSize(famZip.bytes.length)}`, icon: 'download', attrs: { 'data-br-zip': famZip.name } })}${kit.button({ href: '/brand/family.json', label: 'family.json', kind: 'quiet', icon: 'code' })}</div>
+  <ul class="br-files">${FILES.map((f) => `<li><a class="br-file" href="${esc(svgHref(f.name))}" download="${esc(f.name)}"><span class="br-file-art${f.tone === 'white' ? ' is-white' : ''}">${art({ form: f.form, tone: f.tone, wide: f.wide })}</span><span><b>${esc(f.label)}</b><small>${esc(f.note)} · SVG</small></span></a></li>`).join('')}
+    <li><a class="br-file" href="${esc(appIcons.url('network', 512))}" download="openvibe-app-icon-512.png"><span class="br-file-art"><img src="${esc(appIcons.url('network', 192))}" width="40" height="40" alt=""></span><span><b>App icon</b><small>512 px · PNG</small></span></a></li>
+    <li><a class="br-file" href="${esc(serve.url('ov-brand.woff2'))}" download="ov-brand.woff2"><span class="br-file-art br-file-aa" aria-hidden="true">Aa</span><span><b>The brand face</b><small>Nunito, Latin, 700 to 900 · WOFF2</small></span></a></li></ul>
 </section>`;
 
     const rule = (ok, title, text, demo) => `<div class="br-rule${ok ? '' : ' is-dont'}"><div class="br-rule-art">${demo}</div><p><b>${ok ? 'Do' : 'Don&rsquo;t'}: ${title}</b> ${text}</p></div>`;
@@ -204,16 +225,6 @@ mark.svg({ form: 'heavy' });        // 22 px and under`;
 
     // The kit: ready-made pictures for other sites' profile, logo and banner slots (scripts/brand-kit.js renders them
     // from the same mark). Static uploads use the default look; seasonal art is for places that switch theme live.
-    const KIT = [
-        ['openvibe-avatar-1024.png', 'Profile picture', '1024 × 1024 · the mark edge to edge on the night sky', 'avatar'],
-        ['openvibe-mark-clear.png', 'The mark, clear', 'transparent PNG, trimmed to the mark', 'mark'],
-        ['openvibe-logo-dark.png', 'Logo, dark name', 'mark + OpenVibe in Nunito, for light grounds', 'logo'],
-        ['openvibe-logo-white.png', 'Logo, white name', 'for dark grounds and photos', 'logo is-dark'],
-        ['openvibe-banner-1500x500.jpg', 'Banner 1500 × 500', 'X / Twitter, Bluesky, Mastodon headers', 'banner'],
-        ['openvibe-banner-1584x396.jpg', 'Banner 1584 × 396', 'LinkedIn and wide headers', 'banner'],
-        ['openvibe-banner-2560x1440.jpg', 'Channel art 2560 × 1440', 'YouTube and Twitch channel art (centre safe area)', 'banner'],
-        ['openvibe-card-1200x630.jpg', 'Link card 1200 × 630', 'Open Graph previews, app listings', 'banner'],
-    ];
     const kitCard = ([file, label, note, kind]) => `<figure class="br-kit-card br-kit-card--${kind.split(' ')[0]}${kind.includes('is-dark') ? ' is-dark' : ''}">
       <a class="br-kit-pic" href="${esc(asset('brand/kit/' + file))}" download="${esc(file)}"><img src="${esc(asset('brand/kit/' + file))}" alt="${esc(label)}" loading="lazy" decoding="async"></a>
       <figcaption><b>${esc(label)}</b><small>${esc(note)}</small></figcaption></figure>`;
@@ -240,4 +251,4 @@ function file(name) {
     return f ? mark.svg({ form: f.form, tone: f.tone, wide: f.wide, title: 'OpenVibe', id: 'ov' }) : null;
 }
 
-module.exports = { brandPage, file, FILES, STATES, MOTION, motionSize, humanSize };
+module.exports = { brandPage, file, FILES, KIT, STATES, MOTION, motionSize, humanSize };

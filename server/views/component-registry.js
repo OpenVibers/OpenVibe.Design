@@ -10,6 +10,7 @@ const link = (name) => `/components/${name}`;
 // A live demo built from openvibe-shared's own files loads them, as a site does.
 const PAGE_EXTRA = {
     'thread-composer': { shared: ['ov-thread.js'], sharedStyles: ['thread.css'] },
+    'comment-thread': { shared: ['ov-thread.js'], sharedStyles: ['thread.css', 'thread-inline.css'] },
     'search-field': { shared: ['ov-searchbox.js'] },
     'form-controls': { sharedStyles: ['ov-forms.css'] },
     chat: { shared: ['messages.js', 'ov-composer.js'], sharedStyles: ['messages.css'], scripts: ['js/component-chat.js'] },
@@ -31,6 +32,23 @@ const demo = {
 <div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" class="ovk-btn">A button</button><button type="button" class="ovk-btn ovk-btn--primary">Primary</button></div></div>`,
     // The real field, searching this site's own components, rules and themes (GET /api/v1/suggest).
     'search-field': () => `<form class="cr-search" action="/components" role="search" style="max-width:560px"><input name="q" placeholder="Search" aria-label="Search OpenVibe.Design" data-ov-searchbox="/api/v1/suggest" data-ov-examples="components|rules|themes"></form><p class="cr-note">Type “me”, then Tab. Press / from anywhere on the page.</p>`,
+    // The site's actual Shared renderer, on fictional posts. There is nothing to send or delete from the demo.
+    'comment-thread': ({ sort, replyId }) => {
+        const comments = [
+            { id: 1, message: 'The robot finally looked down at the floor in this clip.', anon_name: 'Demo host', created_at: '2026-12-05T12:00:00Z', reply_count: 1,
+                replies: [{ id: 2, reply_to_id: 1, reply_to: { anon_name: 'Demo host' }, message: '> Demo host wrote:\n> The robot finally looked down\n\nIt took three tries, but yes.', anon_name: 'Demo guest', created_at: '2026-12-05T12:05:00Z' }] },
+            { id: 3, message: 'Where can I get the same camera head?', anon_name: 'Demo reader', created_at: '2026-12-05T13:00:00Z' },
+        ];
+        const newest = sort === 'new';
+        // The renderer's form posts to '#', which is this page. Until public/js/component-registry.js has installed
+        // its cancelling handler the form is inert, so a visitor without script cannot send a word anywhere.
+        const inertForms = (html) => html.replace(/<form(?=[\s>])/g, '<form inert');
+        return '<p class="ds-fine">Sample posts. Nothing you write here is sent.</p>' + inertForms(thread.renderThread({
+            answer: { thread: { comment_count: 3 }, comments: newest ? comments.reverse() : comments },
+            base: '/components/comment-thread', post: '#', signedIn: true, layout: 'forum', forumLink: false,
+            attachmentsAllowed: false, sort: newest ? 'new' : 'top', replyId,
+        }));
+    },
     'thread-composer': () => thread.composer({ action: '#', method: 'get', placeholder: 'Ask anything', tools: kit.sheetButton({ sheet: 'cr-options', label: 'Options', icon: 'more', iconOnly: false }), attach: { name: 'files' }, id: 'cr-composer' }) + kit.sheet({ id: 'cr-options', title: 'Options', body: kit.seg({ name: 'cr-model', label: 'Model', options: [['auto', 'Auto'], ['fast', 'Fast']], value: 'auto' }) }),
     chat: () => `<div class="cr-chat"><div class="cr-chat-views" role="group" aria-label="How messages look"><button type="button" class="ovk-btn ovk-btn--quiet" data-cr-chat-view="room" aria-pressed="true">Room lines</button><button type="button" class="ovk-btn ovk-btn--quiet" data-cr-chat-view="bubbles" aria-pressed="false">Bubbles</button></div><ol class="ovm-messages" id="cr-chat-list" aria-label="Demo conversation"></ol><div id="cr-chat-box"></div><p class="ds-fine">Hover a message (on a phone, tap it): reply, edit, translate and copy are one cluster at its corner. Edit puts the words in the box; Enter saves, Esc puts back what was there. The demo keeps its messages on this page.</p></div>`,
     // The picker: three ways it opens (a long list with sections and search, several at once, a short menu).
@@ -61,7 +79,7 @@ function registryLinks() {
 const GROUPS = [
     ['Navigation', ['navbar', 'menu', 'you-home', 'dock', 'dock-tabs']],
     ['Writing and choosing', ['session', 'picker', 'chat', 'thread-composer', 'search-field', 'form-controls', 'sheet', 'popover', 'keyboard']],
-    ['Content', ['kit-row', 'kit-card', 'kit-section', 'empty-state']],
+    ['Content', ['kit-row', 'kit-card', 'kit-section', 'empty-state', 'comment-thread']],
     ['Settings', ['switch-row', 'segmented-control']],
     ['Files and AI', ['upload-progress', 'ai-choice']],
     ['Motion', ['motion-tokens', 'pop-motion', 'sheet-motion', 'menu-motion']],
@@ -86,7 +104,7 @@ ${shipped}
     return layout({ title: 'Component registry: OpenVibe design system', description: 'Platform-neutral definitions of the OpenVibe navbar, menu, You home, Dock and tabs, thread composer, sheets, pop-overs, keyboard behaviour, kit rows, cards, sections, empty states, switches, segmented controls, uploads, the model chip and motion: web, Android and iOS.', path: '/components/registry', body: `<div class="ds-wrap tk cr">${body}</div>`, active: '/components', styles: ['css/component-registry.css', 'css/specimens.css'] });
 }
 
-function componentPage(name) {
+function componentPage(name, demoOptions = {}) {
     const c = get(name);
     if (!c) return null;
     const anatomy = c.anatomy.map((part) => `<li><b>${esc(part.part)}</b><span>${esc(part.role)}</span></li>`).join('');
@@ -103,7 +121,7 @@ function componentPage(name) {
     const native = (platform) => `<section class="cr-native"><h3>${platform === 'android' ? 'Android · Jetpack Compose' : 'iOS · SwiftUI'}</h3><p>${esc(platform === 'android' ? c.platforms.android.specification : c.platforms.ios.specification)}</p>${platform === 'android' ? `<p>Material 3 container: <code>${esc(c.platforms.android.material3)}</code></p>` : ''}</section>`;
     const body = `<header class="ds-page-h"><p class="ds-kicker">Component registry</p><h1>${esc(c.title)}</h1><p class="ds-lede">${esc(c.summary)}</p><p><a href="/components/registry">All components</a> · <a href="/components">Kit documents</a> · <a href="/api/v1/components/${esc(c.name)}">Definition as JSON</a></p></header>
 ${shippedSection(c.name)}
-<div class="cr-layout"><section><h2>Live web demo</h2><div class="cr-demo cr-demo--${esc(c.name)}" data-ov-component="${esc(c.name)}" data-specimen>${demo[c.name]()}</div><p class="ds-fine">Web source: <code>${esc(c.platforms.web.module)}</code> · ${esc(c.platforms.web.markup)}</p></section>
+<div class="cr-layout"><section><h2>Live web demo</h2><div class="cr-demo cr-demo--${esc(c.name)}" data-ov-component="${esc(c.name)}" data-specimen>${demo[c.name](demoOptions)}</div><p class="ds-fine">Web source: <code>${esc(c.platforms.web.module)}</code> · ${esc(c.platforms.web.markup)}</p></section>
 <section><h2>Anatomy</h2><ul class="cr-anatomy">${anatomy}</ul><h2>Props</h2><dl class="cr-props">${Object.entries(c.props).map(([key, type]) => `<div><dt><code>${esc(key)}</code></dt><dd>${esc(type)}</dd></div>`).join('')}</dl></section></div>
 <section><h2>Behavior and accessibility</h2>${details}</section>
 <div class="cr-layout">${native('android')}${native('ios')}</div>

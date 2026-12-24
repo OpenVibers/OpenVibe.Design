@@ -16,6 +16,27 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const day = (iso) => { const [y, m, d] = String(iso || '').split('-').map(Number); return y ? `${d} ${MONTHS[m - 1]} ${y}` : ''; };
 const isExternal = (href) => /^https?:\/\//.test(href);
 
+// Live demos for the rules that describe an interactive part (plan-chat-overhaul §4): the rules page loads the
+// shared scripts the site pins, so the strip and overlay below are the same OpenVibeScroll a page uses.
+const DEMOS = {
+    'scrollbars-themed-and-floating': () => `<div class="rl-demo" aria-label="Live scrollbar demos">
+  <div class="rl-demo-col">
+    <h4>Strip: a sideways row</h4>
+    <p class="rl-demo-note">On a computer, round ‹ › buttons float over the ends and page by a screen; they leave at each end. On touch, swipe with a soft edge fade and no buttons.</p>
+    <div class="rl-demo-strip" data-ov-scroll="strip" role="group" aria-label="Demo strip">
+      ${['Teal', 'Forest', 'Amber', 'Plum', 'Rose', 'Ocean', 'Slate', 'Moss', 'Sand', 'Ink'].map((name) => `<span class="rl-demo-chip">${esc(name)}</span>`).join('')}
+    </div>
+  </div>
+  <div class="rl-demo-col">
+    <h4>Overlay: a list that scrolls</h4>
+    <p class="rl-demo-note">A thin thumb floats over the list’s edge, taking no width; it drags, and “Jump to the end” stays while the list is away from its end. Keyboard, wheel, touch and screen readers keep the native scroller.</p>
+    <div class="rl-demo-list" data-ov-scroll="overlay end" tabindex="0" role="region" aria-label="Demo list">
+      ${Array.from({ length: 14 }, (_, i) => `<p class="rl-demo-row">Row ${i + 1} · the list keeps its own scrollbar</p>`).join('')}
+    </div>
+  </div>
+</div>`,
+};
+
 function rule(r) {
     const see = r.see.map((s) => `<a class="rl-chip" href="${esc(s.href)}"${isExternal(s.href) ? ' rel="noopener"' : ''}>${esc(s.label)}</a>`).join('');
     const checked = r.checked.map((c) => `<span class="rl-chip rl-chip--check">${kit.icon('check')}${esc(c)}</span>`).join('');
@@ -23,6 +44,7 @@ function rule(r) {
   <header class="rl-rule-head"><h3><a href="#${esc(r.id)}"><span class="rl-num" aria-label="Rule ${esc(String(r.n))}">${esc(String(r.n))}</span>${esc(r.rule)}</a></h3><time datetime="${esc(r.decided)}">${esc(day(r.decided))}</time></header>
   <p class="rl-detail">${esc(r.detail)}</p>
   <p class="rl-why"><span>Why</span> ${esc(r.why)}</p>
+  ${DEMOS[r.id] ? DEMOS[r.id]() : ''}
   ${see || checked ? `<p class="rl-links">${see ? `<span class="rl-label">See</span>${see}` : ''}${checked ? `<span class="rl-label">Checked by</span>${checked}` : ''}</p>` : ''}
 </article>`;
 }
@@ -60,6 +82,7 @@ function rulesPage({ proposals = [], owner = false, notice = null, error = null 
         active: '/system',
         styles: ['css/rules.css'],
         scripts: ['js/rules.js'],
+        shared: ['ov-scroll.js'],
         jsonLd,
         body: `<article class="rl" style="${indexRows}">${hero}${noticeBar}${door}${proposed}${index}${latestBlock}${sections}${data}</article>`,
     });

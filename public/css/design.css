@@ -186,7 +186,8 @@ html, body { margin: 0; background: var(--bg-primary, #0a0f1c); color: var(--tex
 .ar-shot-label { margin: 4px 0 0; font-size: .75rem; color: var(--text-muted, #7386a3); }
 .ar-reveal { display: grid; gap: 14px; margin-top: 18px; }
 @media (min-width: 760px) { .ar-reveal { grid-template-columns: 1fr 1fr; } }
-.ar-reveal-side { padding: 14px; border: 1px solid var(--border, #26344d); border-radius: 14px; background: var(--bg-card, #0f1729); }
+/* The revealed side keeps the pair's 12 px padding, so the drawings do not shrink and shift the moment a vote lands */
+.ar-reveal-side { padding: 12px; border: 1px solid var(--border, #26344d); border-radius: 14px; background: var(--bg-card, #0f1729); }
 .ar-reveal-side h2 { margin: 0 0 6px; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted, #7386a3); }
 
 /* Arena design pass. A pair is compared one viewport at a time (the switch); arena.js scales each 1280 or 390 px
@@ -968,6 +969,12 @@ html[data-ov-motion=off] .ds-sys:hover{transform: none}
 /* A page pair drawn as two handsets side by side leaves little room: the cards hug them */
 .ar-page:has(#ar-view-phone:checked) .ar-vote-side, .ar-vote-pair .ar-shot--phone:only-child { padding: 8px; }
 @media (max-width: 759px) { .ar-page:not(:has(.ar-view input:checked)) .ar-vote-side:has(.ar-shot--phone) { padding: 8px; } }
+/* On a touch screen every vote control is a 44 px target (at 390 px they measured: Try it 30 tall, Desktop/Phone 34
+   tall, Tie 39 wide); a mouse keeps the slimmer chips */
+@media (pointer: coarse) {
+  .ar-try, .ar-view label { min-height: 44px; }
+  .ar-arena :is(#ar-vote-actions, #ar-next) .ovk-btn { min-width: 44px; }
+}
 
 /* Moving between kinds, votes and pairs: the pair and the boards cross over in place, the rail stays put */
 .ar-arena #ar-pair { view-transition-name: ar-pair; }
