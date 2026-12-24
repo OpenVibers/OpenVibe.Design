@@ -44,6 +44,12 @@ const { send } = require('../render/layout');
 const { ArenaError } = require('../arena/store');
 const { writeAllowed, sameOrigin } = require('./same-origin');
 const arenaKinds = require('../arena/kinds');
+const { LIMITS: CREATE_LIMITS } = require('../create/limits');
+
+// The no-script create form's body: room for the longest prompt the server takes (one UTF-16 unit is at most nine
+// bytes once form-encoded, %E2%82%AC) and the few short fields beside it, so the form never refuses a prompt the
+// page's limits table allows.
+const CREATE_FORM_BYTES = CREATE_LIMITS.prompt * 9 + 4096;
 
 function meOf(viewer) {
     if (!viewer || viewer.kind !== 'user') return { signedIn: false, user: null };
@@ -240,10 +246,12 @@ function createPageRoutes(ctx) {
         }
         return page(res, 200, require('../views/deepdive').researchPage({ research, viewer: req.viewer }), req.viewer, { cacheControl: 'private, no-store' });
     });
-    r.post('/create', express.urlencoded({ extended: false, limit: '8kb' }), async (req, res) => {
+    r.post('/create', express.urlencoded({ extended: false, limit: CREATE_FORM_BYTES }), async (req, res) => {
         if (!writeAllowed(req, config)) return res.status(403).send('Open this form on openvibe.design.');
         try {
-            const out = await ctx.designs.create({ prompt: req.body.prompt, kind: req.body.kind || 'page',
+            // A browser sends a textarea's line breaks as CRLF; its maxlength counted each as one character.
+            const prompt = String(req.body.prompt == null ? '' : req.body.prompt).replace(/\r\n?/g, '\n');
+            const out = await ctx.designs.create({ prompt, kind: req.body.kind || 'page',
                 themeId: req.body.themeId || (req.body.look && req.body.look !== 'system' ? req.body.look : undefined), owner: subjectOf(req), ip: req.ip, who: req.body.who });
             if (out.editKey) {
                 let links = [];

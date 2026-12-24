@@ -286,6 +286,7 @@ function developers() {
         ['POST /api/v1/designs/:id/edit', 'Chat edit the working frame with {instruction}; one paid AI run and a small per-design budget.'],
         ['POST /api/v1/designs/:id/click', 'Apply {path, text?, color?, spacing?, align?} to one element; validated paths and theme tokens only.'],
         ['GET /api/v1/designs/:id/versions', 'Every saved version with its model/provider provenance; POST /undo and /redo move the pointer.'],
+        ['GET /api/v1/designs/:id/export.html', 'The working frame as one plain HTML file to keep; ?seq=N for an earlier version.'],
         ['GET /api/v1/tokens/:theme?format=', 'A theme as code (OpenVibe Tokens): css, tailwind, compose (Android), swiftui (iOS), flutter, figma or json (W3C DTCG). Its other half comes along unless both=0; download=1 names a file.'],
         ['GET /api/v1/tokens', 'The export targets.'],
         ['GET /fonts', 'Every self-hosted open font family in its own face, with its weights, licence and CSS.'],
