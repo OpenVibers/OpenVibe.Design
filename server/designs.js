@@ -60,6 +60,12 @@ function tokenizeColors(html, variables) {
         .replace(/\sstyle=(['"])(.*?)\1/gi, (match, quote, css) => ` style=${quote}${replace(css)}${quote}`);
 }
 
+/**
+ * The downloaded file's policy: the canvas's own (views/design.js framePolicy) without its overlay script. A form
+ * or a <base> may not send anything either, since `default-src` does not cover form-action or base-uri.
+ */
+const FILE_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+
 function wrap(html, variables) {
     let clean = sanitizeHtml(html, { maxBytes: MAX_BYTES - 4096 })
         .replace(/<style\b[^>]*id=["']design-tokens["'][^>]*>[\s\S]*?<\/style>/gi, '')
@@ -643,6 +649,37 @@ function createDesigns({ s, ai, bench = null, catalog, config = {}, log = consol
         return { changed: true, ...(await read(id, owner, key, viewer)) };
     }
 
+    /**
+     * The person's own file: one version of the working frame as a plain HTML document, in the look the canvas
+     * shows. Whoever may edit the design gets it (its owner, the guest's secret key, a share editor); a read-only
+     * share does not. The version the canvas shows now is the default; `seq` picks any earlier one, since nothing
+     * is deleted. The file carries the canvas's own CSP, so opened anywhere it makes no request.
+     */
+    async function exportHtml({ id, owner, key, viewer = null, seq = null }) {
+        const d = await row(id, owner, key, viewer, true);
+        if (d.kind === 'element') throw fail(409, 'design.element_not_html', 'An element is a recipe, not a page; open the element preview instead.');
+        const p = await pickRow(id);
+        if (!p) throw fail(409, 'design.no_pick', 'Pick a frame first: the working frame is what you download.');
+        const asked = seq != null && seq !== '';
+        if (asked && !/^[1-9]\d{0,5}$/.test(String(seq))) throw fail(422, 'design.invalid_version', 'Ask for a version by its number.');
+        const want = asked ? Number(seq) : Number(p.current_seq);
+        const version = await versionRow(id, want);
+        let html = version ? version.html : null;
+        // A pick saved before versions were kept has no version 1 row yet; its working frame is the variant itself.
+        if (html == null && !asked) {
+            const variant = d.variants[Number(p.variant_index)];
+            if (variant && variant.status === 'done') html = variant.html || '';
+        }
+        if (html == null) throw fail(404, 'design.version_not_found', 'That version is not part of this design.');
+        const selected = await lookTheme(d);
+        // The charset and the policy come first, before any tag of the frame: a browser starts <head> for them there,
+        // whereas after the frame's own <head> tag they could land in <body> (text before it), where a CSP meta is ignored.
+        const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${FILE_CSP}">`;
+        const body = wrap(html, selected.variables || {}).replace(/<meta\b[^>]*charset[^>]*>/gi, '').replace(/^<!doctype html>/i, '');
+        const file = `<!doctype html>${head}${body}`;
+        return { html: file, seq: want, filename: `openvibe-design-${String(d.id).replace(/[^A-Za-z0-9_-]/g, '')}-v${want}.html` };
+    }
+
     async function setTheme(id, themeId, owner, key, viewer = null) {
         await row(id, owner, key, viewer, true);
         const selected = await theme(themeId);
@@ -794,8 +831,8 @@ function createDesigns({ s, ai, bench = null, catalog, config = {}, log = consol
         return out;
     }
 
-    return { create, read, setTheme, recent, thumbnail, resume, theme, pick, chatEdit, clickEdit, versions, undo, redo, chatEditLimit, publish,
+    return { create, read, setTheme, recent, thumbnail, resume, theme, pick, chatEdit, clickEdit, versions, undo, redo, chatEditLimit, publish, exportHtml,
         elementDraft, tweakElement, elementOf, simulate, rememberHandoff, importElement };
 }
 
-module.exports = { createDesigns, wrap, tokenCss, themeCss, themePrompt, editPrompt };
+module.exports = { createDesigns, wrap, tokenCss, themeCss, themePrompt, editPrompt, FILE_CSP };
