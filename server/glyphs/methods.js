@@ -23,6 +23,7 @@
  *                                with the person's token, their own keys and machines join draw and image (AI's choices)
  *   shapesFor(name, sentence)    → exact drawings when the words name a regular shape, else []
  *   available(options)          → the same options, each way marked available or not by what it can run on
+ *   unreadOptions()              → the options when the lists cannot be read at all: the drawing ways stay offered
  *   METHODS, METHOD_IDS
  */
 const shapes = require('./shapes');
@@ -85,11 +86,16 @@ async function personal({ ai, token, log = console }) {
             const body = await ai.choices({ token, task });
             const o = (body && body.options) || {};
             return ['keys', 'machines'].flatMap((src) => (Array.isArray(o[src]) ? o[src] : []).map((c) => choiceEntry(c, src))).filter(Boolean).slice(0, 60);
-        } catch (err) { log.warn(`[OpenVibe.Design] your models (${task}) unavailable:`, (err && err.message) || err); return []; }
+        } catch (err) { log.warn(`[OpenVibe.Design] your models (${task}) unavailable:`, (err && err.message) || err); return null; }
     };
     const [draw, image] = await Promise.all([read('design.icon'), read('image.generate')]);
-    return { draw, image };
+    return { draw: draw || [], image: image || [], unread: [...(draw ? [] : ['draw']), ...(image ? [] : ['image'])] };
 }
+
+// The kinds whose list could not be read (an error, a timeout, an answer that is not a list): unknown, not none, so
+// a way that runs without a pick (AI picks the model for the task) stays offered. Kept off the JSON answer.
+const UNREAD = Symbol('unread');
+const unreadOf = (o) => (o && Array.isArray(o[UNREAD]) ? o[UNREAD] : []);
 
 const TTL_MS = 5 * 60_000;
 let cache = { at: 0, value: null };
@@ -99,17 +105,20 @@ async function options({ ai = null, codes = null, log = console, now = () => Dat
     const pub = await publicOptions({ ai, codes, log, now });
     if (!token) return available(pub);
     const mine = await personal({ ai, token, log });
-    return available({ ...pub, models: { ...pub.models, draw: mine.draw.concat(pub.models.draw), image: mine.image.concat(pub.models.image) } });
+    return available({ ...pub, models: { ...pub.models, draw: mine.draw.concat(pub.models.draw), image: mine.image.concat(pub.models.image) },
+        [UNREAD]: [...new Set(unreadOf(pub).concat(mine.unread))] });
 }
 
 /** A way that has nothing to run on says so (available: false) and the page leaves it out: Draw and Draw, measure,
  *  fix need a drawing model, a picture needs an image model (OpenVibe's or the person's own key), a coding agent
- *  needs Codes' agents. With no drawing model, Auto says it only makes the exact shapes. */
+ *  needs Codes' agents. With no drawing model, Auto says it only makes the exact shapes. A list that could not be
+ *  read is not an empty one: Draw and a picture run without a pick, so they stay offered (a coding agent needs one). */
 const AUTO_SHAPES_ONLY = 'An exact shape when the name is one (a gear, a star, a heart). No model can draw other icons here right now.';
 function available(o) {
     const models = (o && o.models) || {};
     const list = (x) => (Array.isArray(x) ? x : []);
-    const can = { draw: list(models.draw).length > 0, image: list(models.image).length > 0, harness: list(o && o.harnesses).length > 0 };
+    const unread = unreadOf(o);
+    const can = { draw: list(models.draw).length > 0 || unread.includes('draw'), image: list(models.image).length > 0 || unread.includes('image'), harness: list(o && o.harnesses).length > 0 };
     return {
         ...o,
         methods: list(o && o.methods).map((m) => ({
@@ -120,13 +129,22 @@ function available(o) {
     };
 }
 
+/** The page's answer when the options cannot be built at all: nothing is known, so nothing that could run is hidden. */
+function unreadOptions() {
+    return available({ methods: METHODS, models: { draw: [], image: [], vision: [] }, harnesses: [], [UNREAD]: ['draw', 'image'] });
+}
+
 /** What anyone can draw with: Exchange's resold models by kind and Codes' agents (cached five minutes). */
 async function publicOptions({ ai, codes, log, now }) {
     if (cache.value && now() - cache.at < TTL_MS) return cache.value;
+    const unread = [];
     const read = async (kind) => {
         if (!ai || typeof ai.exchangeCatalog !== 'function') return [];
-        try { const c = await ai.exchangeCatalog({ kind }); return Array.isArray(c && c.models) ? c.models : []; }
-        catch (err) { log.warn(`[OpenVibe.Design] icon models (${kind}) unavailable:`, (err && err.message) || err); return []; }
+        try {
+            const c = await ai.exchangeCatalog({ kind });
+            if (Array.isArray(c && c.models)) return c.models;
+            throw new Error('the catalogue answered no list of models');
+        } catch (err) { log.warn(`[OpenVibe.Design] icon models (${kind}) unavailable:`, (err && err.message) || err); unread.push(kind === 'chat' ? 'draw' : 'image'); return []; }
     };
     const [chat, image] = await Promise.all([read('chat'), read('image')]);
     const draw = chat.map(entryOf).filter(Boolean).slice(0, 200);
@@ -141,10 +159,10 @@ async function publicOptions({ ai, codes, log, now }) {
                 .map((h) => ({ id: h.id, name: String(h.name || h.id).slice(0, 60), provider: h.provider || null })).slice(0, 60);
         } catch (err) { log.warn('[OpenVibe.Design] Codes harnesses unavailable:', (err && err.message) || err); }
     }
-    const value = { methods: METHODS, models: { draw, image: images, vision }, harnesses };
+    const value = { methods: METHODS, models: { draw, image: images, vision }, harnesses, [UNREAD]: unread };
     cache = { at: now(), value };
     return value;
 }
 options.reset = () => { cache = { at: 0, value: null }; };
 
-module.exports = { METHODS, METHOD_IDS, shapesFor, options, available, entryOf, choiceEntry };
+module.exports = { METHODS, METHOD_IDS, shapesFor, options, available, unreadOptions, entryOf, choiceEntry };

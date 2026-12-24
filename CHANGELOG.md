@@ -28,8 +28,10 @@
 - **Icons: no drawing model, no Draw** (plan 147): when there is no model to draw with (none on Exchange and none of
   the person's own keys or machines), Draw and Draw, measure, fix are marked `available: false` in
   `GET /api/v1/glyphs/methods` and left off the /icons page, the same as a picture with no image model and a coding
-  agent with no Codes. Auto then says it makes only the exact shapes. If the lists cannot be read at all, the page now
-  marks the ways the same way instead of offering all of them.
+  agent with no Codes. Auto then says it makes only the exact shapes. A list that could not be read (Exchange or AI
+  answering an error, timing out or answering something that is not a list) is not an empty one: Draw, Draw, measure,
+  fix and a picture stay offered, since AI picks the model for the task, and Auto still says it draws. The same holds
+  when the lists cannot be read at all; only a coding agent, which needs one to be picked, is left out.
 - **The corner of a ground is a choice now** (plan AB.29): one corner scale for the marks, the app icons and the PNG
   maker, in one module (`server/glyphs/rounding.js`) — none, soft (a 12 % corner), round (the corner the app icons
   use) or squircle (a superellipse). `ground` still picks the shape (none, circle, square, squircle); `rounding`
