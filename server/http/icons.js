@@ -88,8 +88,11 @@ function createIconRoutes(ctx) {
             raw = nodeCrypto.randomBytes(16).toString('hex');
             res.cookie(GUEST_COOKIE, raw, { httpOnly: true, sameSite: 'lax', secure: /^https:/.test(String(config.baseUrl || '')), maxAge: 365 * 86400 * 1000, path: '/icons' });
         }
-        const day = new Date().toISOString().slice(0, 10);
-        return { id: keyed(raw), ipHash: keyed(`${day}|${req.ip || ''}`) };
+        // The caps count the last 24 hours, so the address counts under today's hash and yesterday's: with today's
+        // alone, a connection's count went back to 0 at midnight UTC (main went red on a run that crossed it, 12-23).
+        const t = Number((ctx.now || Date.now)());
+        const at = (ms) => keyed(`${new Date(ms).toISOString().slice(0, 10)}|${req.ip || ''}`);
+        return { id: keyed(raw), ipHash: at(t), ipHashes: [at(t), at(t - 86400000)] };
     };
     // Cloudflare Turnstile, when both keys are set: the guest form carries its widget and the token is checked here.
     const turnstileOn = !!(guestCaps.turnstileSiteKey && guestCaps.turnstileSecret);

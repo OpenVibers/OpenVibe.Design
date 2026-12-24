@@ -10,7 +10,8 @@
  * drawing kept without one (solid_svg null), so a weak solid never costs a good drawing.
  *
  *   draft({ subject, name, sentence, guest }) → { kept: [draft…], refused: [why…] }   (at most PER_DAY a person per day)
- *       guest: { id, ipHash } for someone not signed in (L50 step 5): subject is then guest:<id>, and the guest caps
+ *       guest: { id, ipHash, ipHashes } for someone not signed in (L50 step 5; ipHashes: the address under today's and
+ *       yesterday's day salt, all counted for the per-address cap): subject is then guest:<id>, and the guest caps
  *       (per guest, per address, all guests, a day; config.glyphGuests) are checked and the attempt recorded first.
  *   list({ status, subject, limit })    → drafts, newest first
  *   review({ id, action: 'approve' | 'reject', reviewer })
@@ -81,7 +82,8 @@ function createGlyphDrafts({ db, ai, clock = { now: () => Date.now() }, guests =
         const count = async (where, args) => Number(((await db.maybe(`SELECT count(*)::int AS n FROM glyph_guest_draws WHERE ${where} AND created_at > now() - interval '1 day'`, args)) || {}).n || 0);
         const busy = (msg) => Object.assign(new Error(msg), { status: 429 });
         if (!guests.daily || await count('true', []) >= guests.daily) throw busy('Guests have drawn all the icons they can today. Sign in to draw more, or come back tomorrow.');
-        if (!guests.perAddress || await count('ip_hash = $1', [guest.ipHash]) >= guests.perAddress) throw busy('That is all the icons this connection can draw today without signing in. Sign in to draw more.');
+        const hashes = [...new Set([guest.ipHash, ...(Array.isArray(guest.ipHashes) ? guest.ipHashes : [])].filter(Boolean))];
+        if (!guests.perAddress || await count(`ip_hash IN (${hashes.map((_, i) => `$${i + 1}`).join(', ')})`, hashes) >= guests.perAddress) throw busy('That is all the icons this connection can draw today without signing in. Sign in to draw more.');
         if (!guests.perGuest || await count('guest = $1', [guest.id]) >= guests.perGuest) throw busy(`Without signing in you can draw ${guests.perGuest} icon${guests.perGuest === 1 ? '' : 's'} a day. Sign in to draw more.`);
         await db.exec('INSERT INTO glyph_guest_draws (guest, ip_hash) VALUES ($1, $2)', [guest.id, guest.ipHash]);
         // Two days is enough to count a day; older rows go.

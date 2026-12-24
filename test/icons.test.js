@@ -164,6 +164,29 @@ const form = (fields) => ({ body: new URLSearchParams(fields).toString(), header
             asked.length = 0;
         });
 
+        await check('the address cap holds across midnight UTC: the day in its hash does not hand out a new four', async () => {
+            // Main went red (12-23) on a run from 23:59:29 to 00:00:29 UTC: the fifth draw from one address came after
+            // midnight, under the new day's hash, and was let through.
+            answer = JSON.stringify({ candidates: ['<rect x="4" y="10" width="16" height="8" rx="2"/><line x1="8" y1="4" x2="8" y2="7"/>'] });
+            const said = (r) => decodeURIComponent(String(r.headers.get('location') || '').replace(/\+/g, ' '));
+            const fresh = () => t.get('/icons/draft', { method: 'POST', ...form({ name: 'cups' }), origin: ORIGIN });
+            const was = t.ctx.now;
+            try {
+                t.ctx.now = () => Date.parse('2026-12-23T23:59:30Z');
+                for (let i = 0; i < 4; i++) assert.match(said(await fresh()), /drafted=/, `draw ${i + 1} before midnight`);
+                t.ctx.now = () => Date.parse('2026-12-24T00:00:30Z');
+                assert.match(said(await fresh()), /this connection can draw today/, 'the fifth, a minute later, is refused');
+                // Two days on, neither hash it is counted under is that day's: the old day is not held against it.
+                t.ctx.now = () => Date.parse('2026-12-25T00:00:30Z');
+                assert.match(said(await fresh()), /drafted=/, 'two days on, the old day is not counted');
+            } finally {
+                t.ctx.now = was;
+                await t.store.db.exec('DELETE FROM glyph_guest_draws');
+                await t.store.db.exec("DELETE FROM glyph_drafts WHERE subject LIKE 'guest:%'");
+                asked.length = 0;
+            }
+        });
+
         await check('OpenVibe.AI drafts candidates; the checked ones are kept, the rest refused', async () => {
             answer = '```json\n' + JSON.stringify({ candidates: [
                 { line: '<path d="M5 10h14v8H5z"/><path d="M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/>', solid: '<path d="M4.5 9.5h15v9h-15Z"/><path class="ln" d="M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/>' },
