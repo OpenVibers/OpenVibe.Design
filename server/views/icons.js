@@ -17,6 +17,7 @@ const { layout, esc } = require('../render/layout');
 const usage = require('../glyphs/fa-usage.json');
 const ex = require('../glyphs/export');
 const parity = require('../glyphs/parity');
+const { rightsOf } = require('../glyphs/references');
 
 const BRANDS = new Set(['youtube', 'twitch', 'github', 'discord', 'twitter', 'x-twitter', 'facebook', 'instagram', 'tiktok', 'reddit', 'google', 'apple', 'android', 'windows', 'linux', 'steam', 'spotify', 'kickstarter', 'patreon', 'paypal', 'stripe', 'bitcoin', 'ethereum', 'telegram', 'whatsapp', 'slack', 'linkedin', 'mastodon', 'bluesky', 'vimeo', 'soundcloud', 'itch-io', 'npm', 'node-js', 'docker', 'cloudflare', 'chrome', 'firefox', 'safari', 'edge', 'opera', 'gitlab', 'bitbucket', 'figma', 'openai', 'markdown', 'kick', 'rumble', 'trello']);
 
@@ -115,7 +116,31 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
             const path = candidate ? (style === 'solid' && d.solid_svg ? d.solid_svg : d.svg) : (glyphs.path(name) || '');
             return sample(path, size, width, style);
         };
-        return `<details class="ic-compare"><summary>Compare styles with four neighbours</summary>${styles.map(([style, width]) => `<div class="ic-compare-row"><b>${style}</b>${[16, 20, 32].map((size) => `<div class="ic-compare-size"><small>${size}px</small><div>${samples(d.name, size, width, style, true)}${neighbours.map((n) => samples(n, size, width, style, false)).join('')}</div></div>`).join('')}</div>`).join('')}${(d.references_json || d.references || []).length ? `<p class="ic-compare-refs">References: ${(d.references_json || d.references).map((r) => `<a href="${esc(r.preview)}" target="_blank" rel="noopener">${esc(r.setName)} · ${esc(r.name)} · ${esc(r.license)}${r.source ? ` · via ${esc(r.source)}` : ''}</a>`).join(' · ')}</p>` : ''}</details>`;
+        return `<details class="ic-compare"><summary>Compare styles with four neighbours</summary>${styles.map(([style, width]) => `<div class="ic-compare-row"><b>${style}</b>${[16, 20, 32].map((size) => `<div class="ic-compare-size"><small>${size}px</small><div>${samples(d.name, size, width, style, true)}${neighbours.map((n) => samples(n, size, width, style, false)).join('')}</div></div>`).join('')}</div>`).join('')}</details>${referencesLine(d)}`;
+    };
+    // What each reference's licence allows, and how the lookup went (plan 291): a failed search, an empty one and
+    // results without a licence each say so; a draft made before the lookup was recorded shows its references alone.
+    const rightsWords = (r) => {
+        const x = rightsOf(r.license);
+        if (!x.known) return 'rights unknown: look only';
+        if (x.informs) return x.credit === 'required' ? 'credit the author' : 'no credit needed';
+        if (x.commercial !== 'allowed') return 'no commercial use: look only';
+        return x.changes === 'not allowed' ? 'no changes allowed: look only' : 'keeps its own licence: look only';
+    };
+    const lookupWords = (l, count) => {
+        if (!l || !l.status || l.status === 'not_asked') return '';
+        const withheld = Number(l.withheld) || 0;
+        const said = { unavailable: 'The reference search did not answer, so this was drawn without references.',
+            empty: 'The reference search found none.',
+            withheld: `The reference search found ${withheld}, but none named its licence, so none was kept.` }[l.status]
+            || (withheld ? `${withheld} more left out: no licence named.` : '');
+        return [said, l.fallback && count ? 'Exchange did not answer; Iconify did.' : ''].filter(Boolean).join(' ');
+    };
+    const referencesLine = (d) => {
+        const refs = d.references_json || d.references || [];
+        const note = lookupWords(d.references_lookup, refs.length);
+        if (!refs.length && !note) return '';
+        return `<p class="ic-compare-refs ic-draft-refs" data-lookup="${esc((d.references_lookup && d.references_lookup.status) || 'not_recorded')}">${refs.length ? `References: ${refs.map((r) => `<a href="${esc(r.preview)}" target="_blank" rel="noopener">${esc(r.setName)} · ${esc(r.name)} · ${esc(r.license)} · ${esc(rightsWords(r))}${r.source ? ` · via ${esc(r.source)}` : ''}</a>`).join(' · ')}` : ''}${note ? `<span>${esc(note)}</span>` : ''}</p>`;
     };
     const draftCard = (d, actions = '') => `<li class="ic-draft is-${esc(d.status)}"><div class="ic-draft-art"${d.solid_svg ? ' title="The line drawing, and its solid twin as the sites show it at 18 px and under"' : ''}>${svg(d.svg, 40)}${d.solid_svg ? solidSvg(d.solid_svg, 20) : svg(d.svg, 20)}</div><div class="ic-draft-t"><b>${esc(d.name)}</b>${actions && d.sentence ? `<span>${esc(d.sentence)}</span>` : ''}<small>${esc(d.status === 'draft' ? 'waiting for review' : d.status)}${d.model ? ` · ${esc(d.model)}` : ''}</small></div>${actions}${actions ? compare(d) : ''}</li>`;
     const reviewForm = (d) => `<div class="ic-draft-acts">${['approve', 'reject'].map((a) => `<form method="post" action="/icons/drafts/${esc(d.id)}/review"><input type="hidden" name="action" value="${a}"><button type="submit" class="ic-btn${a === 'approve' ? ' is-go' : ''}">${a === 'approve' ? 'Approve' : 'Reject'}</button></form>`).join('')}</div>`;

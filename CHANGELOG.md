@@ -38,6 +38,14 @@
   (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
   the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,
   44 px targets, "Download all" is the ZIP family.json names, and every card downloads.
+- **Icon references say what their licence allows** (plan 291). Each reference the glyph drafter finds is labelled
+  from its licence: credit the author, no credit needed, no commercial use, keeps its own licence, no changes allowed,
+  or rights unknown. Only a reference whose licence lets a changed copy become MIT is named to the model; the others
+  stay on the review list as look-only, and a licence nobody listed is never read as an open one. Each draft keeps how
+  the lookup went (`references_lookup`: found, empty, withheld, unavailable or not asked), so the review list says
+  when the search did not answer, found none, or found icons that named no licence, instead of showing nothing for
+  all three. `GET /api/v1/glyphs/drafts` carries each reference's `rights` and the lookup; drafts from before show
+  their references alone.
 - **The brand is one versioned family** (plan 149): `GET /brand/family.json` lists every file /brand offers (the
   mark's SVGs, the kit's pictures, the motion, the brand face and the app icon) with its revision, its size and an
   address that carries the revision, plus one version for the whole family and the openvibe-shared release it came
@@ -49,6 +57,16 @@
   family.json says about the mark and the type); the server's openvibe-shared release is left out of the ZIP, so a
   Shared release that changes no brand file keeps the name and its bytes. The name is kept for good; an old version answers 404 with the current name, and
   `/brand/openvibe-brand.zip` always leads to the current one.
+- **A typeface starts from an open font, keeps its licence and gets its own name** (plan 289). When the maker draws a
+  typeface (the form, `POST /api/v1/typefaces` and the MCP tool), a base font the open library does not carry (such as
+  "Helvetica") is refused before a model run is spent; it was taken and labelled OFL. The face is offered under the
+  base's own licence (OFL, UFL or Apache), in the row and in the font file's name table; with no base it stays OFL. It
+  may not be called by the base's name or another library font's name, and a name made from the description leaves
+  the base's name out (`server/typefaces/source.js`). The maker lists each base's licence and says this under the
+  choice. `test/typeface-source.test.js` checks all three paths. A font library that cannot be read answers 503 and
+  spends no run (it was read as empty, so any name passed); a name that joins the base's words ("RobotoSlab",
+  "InterRounded") is the base's name; the API refuses a base or name that is not text, as MCP does; and redrawing a
+  letter of an older face runs the same base check and takes the base's licence.
 - **Your look: the Icons choice shows what you chose and what it really does** (plan 148). The three choices now
   follow your account's choice when it arrives after the page has loaded (they kept showing this device's old one, over
   a page already drawn the account's way). Each sample screen now sets the choice the way a real page does instead of
