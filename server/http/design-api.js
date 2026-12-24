@@ -19,7 +19,7 @@
 const { http } = require('openvibe-contracts');
 const { asyncRouter } = require('./router');
 const { requireSameOrigin } = require('./same-origin');
-const { CSP } = require('../arena/sanitize');
+const { FILE_CSP } = require('../designs');
 
 const owner = req => req.viewer && req.viewer.kind === 'user' ? req.viewer.subject : null;
 /** The session viewer the share check reads (`kind`, `subject`), never a token. */
@@ -124,7 +124,7 @@ function createDesignApi(ctx) {
         const out = await ctx.designs.exportHtml({ id: req.params.id, owner: owner(req), key: keyOf(req), viewer: viewer(req), seq: req.query.seq });
         return res.status(200).set({
             'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
-            'Content-Security-Policy': `sandbox; ${CSP}`, 'Content-Disposition': `attachment; filename="${out.filename}"`,
+            'Content-Security-Policy': `sandbox; ${FILE_CSP}`, 'Content-Disposition': `attachment; filename="${out.filename}"`,
         }).type('text/html; charset=utf-8').send(out.html);
     }));
     routes.post('/:id/undo', sameOrigin, safe(async (req, res) => priv(res, 200,

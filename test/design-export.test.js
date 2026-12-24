@@ -10,9 +10,14 @@ const { boot, check, done } = require('./helpers/boot');
 
 const slots = [{ provider: 'alpha', model: 'one' }, { provider: 'beta', model: 'two' }, { provider: 'gamma', model: 'three' }];
 const page = (title) => `<!doctype html><html><head><meta charset="windows-1252"><style>body{background:#ffffff;color:#222222}</style></head><body><section><h1>${title}</h1><p>Body copy é</p><script>alert(1)</script></section></body></html>`;
+// A frame with text before its own <head> tag, a remote image and a form that posts to another server.
+const beforeHead = '<!doctype html><html lang="en"><p>A note first</p><head><title>T</title></head><body><img src="https://tracker.example/p.gif">'
+    + '<form action="https://collect.example/join" method="post"><input name="email"><button>Join</button></form></body></html>';
+const FILE_POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 const ai = {
     slotPlan: async () => ({ slots }),
-    generate: async ({ slot }) => ({ html: page('Generated'), provider: slot.provider, model: slot.model, cost_usd: 0.001, ms: 50 }),
+    generate: async ({ slot, prompt }) => ({ html: String(prompt).startsWith('Text before the head') ? beforeHead : page('Generated'),
+        provider: slot.provider, model: slot.model, cost_usd: 0.001, ms: 50 }),
 };
 const pause = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const H1 = 'body > section:nth-of-type(1) > h1:nth-of-type(1)';
@@ -59,18 +64,34 @@ const H1 = 'body > section:nth-of-type(1) > h1:nth-of-type(1)';
             assert.equal(r.headers.get('content-disposition'), `attachment; filename="openvibe-design-${id}-v1.html"`);
             assert.equal(r.headers.get('cache-control'), 'private, no-store');
             assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
-            assert.match(r.headers.get('content-security-policy'), /^sandbox; default-src 'none'/);
+            assert.equal(r.headers.get('content-security-policy'), `sandbox; ${FILE_POLICY}`);
             const file = r.text;
             assert.match(file, /^<!doctype html>/);
             assert.match(file, /<h1>Generated<\/h1>/);
             assert.match(file, /<style id="design-tokens">:root\{--/, 'the look travels with the file');
-            assert.match(file, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">/);
+            assert.ok(file.startsWith(`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${FILE_POLICY}">`),
+                'the charset and the policy come before any tag of the frame');
             assert.equal((file.match(/<meta charset/gi) || []).length, 1, 'one charset, and it is utf-8');
-            assert.match(file, /<head><meta charset="utf-8">/);
+            assert.equal((file.match(/http-equiv="Content-Security-Policy"/gi) || []).length, 1, 'one policy');
             assert.doesNotMatch(file, /<script\b/i);
 
             const canvas = await t.get(`/d/${id}?key=${encodeURIComponent(key)}`);
             assert.match(canvas.text, new RegExp(`href="/api/v1/designs/${id}/export\\.html\\?key=${encodeURIComponent(key)}" download>Download HTML</a>`));
+        });
+
+        await check('text before the frame\'s own <head> cannot push the policy out of <head>, and a form cannot post anywhere', async () => {
+            // A browser starts <body> at the text, so a meta written after the frame's <head> tag would sit in <body>,
+            // where a CSP meta is ignored and the remote image loads. Before any tag, the parser puts it in <head>.
+            const { id, key } = await make('Text before the head, please');
+            assert.equal((await pick(id, { key })).status, 201);
+            const r = await download(id, { key });
+            assert.equal(r.status, 200, r.text);
+            const file = r.text;
+            const policy = `<meta http-equiv="Content-Security-Policy" content="${FILE_POLICY}">`;
+            assert.ok(file.startsWith(`<!doctype html><meta charset="utf-8">${policy}`), file.slice(0, 200));
+            assert.ok(file.indexOf(policy) < file.indexOf('<p>A note first</p>'), 'the policy is read before the first content');
+            assert.match(file, /<html lang="en">/, 'the frame\'s own document follows unchanged');
+            assert.match(file, /form-action 'none'/, 'a form in the file posts nowhere, as on the canvas');
         });
 
         await check('it follows edits and undo, and any kept version can be asked for by number', async () => {

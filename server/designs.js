@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const { sanitizeHtml, MAX_BYTES, CSP } = require('./arena/sanitize');
+const { sanitizeHtml, MAX_BYTES } = require('./arena/sanitize');
 const { validateChange, applyChange } = require('./design-edit');
 const { vocabulary } = require('./components/registry');
 const { kindOf, instructionFor, categoryFor } = require('./create/kinds');
@@ -59,6 +59,12 @@ function tokenizeColors(html, variables) {
     return html.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (match, css) => match.replace(css, replace(css)))
         .replace(/\sstyle=(['"])(.*?)\1/gi, (match, quote, css) => ` style=${quote}${replace(css)}${quote}`);
 }
+
+/**
+ * The downloaded file's policy: the canvas's own (views/design.js framePolicy) without its overlay script. A form
+ * or a <base> may not send anything either, since `default-src` does not cover form-action or base-uri.
+ */
+const FILE_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 
 function wrap(html, variables) {
     let clean = sanitizeHtml(html, { maxBytes: MAX_BYTES - 4096 })
@@ -666,8 +672,11 @@ function createDesigns({ s, ai, bench = null, catalog, config = {}, log = consol
         }
         if (html == null) throw fail(404, 'design.version_not_found', 'That version is not part of this design.');
         const selected = await lookTheme(d);
-        const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">`;
-        const file = wrap(html, selected.variables || {}).replace(/<meta\b[^>]*charset[^>]*>/gi, '').replace(/<head\b[^>]*>/i, `$&${head}`);
+        // The charset and the policy come first, before any tag of the frame: a browser starts <head> for them there,
+        // whereas after the frame's own <head> tag they could land in <body> (text before it), where a CSP meta is ignored.
+        const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${FILE_CSP}">`;
+        const body = wrap(html, selected.variables || {}).replace(/<meta\b[^>]*charset[^>]*>/gi, '').replace(/^<!doctype html>/i, '');
+        const file = `<!doctype html>${head}${body}`;
         return { html: file, seq: want, filename: `openvibe-design-${String(d.id).replace(/[^A-Za-z0-9_-]/g, '')}-v${want}.html` };
     }
 
@@ -826,4 +835,4 @@ function createDesigns({ s, ai, bench = null, catalog, config = {}, log = consol
         elementDraft, tweakElement, elementOf, simulate, rememberHandoff, importElement };
 }
 
-module.exports = { createDesigns, wrap, tokenCss, themeCss, themePrompt, editPrompt };
+module.exports = { createDesigns, wrap, tokenCss, themeCss, themePrompt, editPrompt, FILE_CSP };
