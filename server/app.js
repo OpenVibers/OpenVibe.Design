@@ -160,7 +160,7 @@ async function createApp(opts = {}) {
 
     const ctx = {
         config, s, store: s, keys, sso, settings, stageArt, catalog, searchIndex, arena, bench, ai, jobs, designs, sharing, publisher, accountData, accountSend, elementHandoff, gallery, log, picks, fonts, watch, aiStore, maker, registry, createOptions, balance, deepDive, deepDiveStore, deepDiveAi, proposals, rulePr,
-        random: opts.random || Math.random,
+        random: opts.random || Math.random, now,
     };
 
     const release = opts.release || releaseLib.createRelease({ service: 'design', root: path.join(__dirname, '..') });
