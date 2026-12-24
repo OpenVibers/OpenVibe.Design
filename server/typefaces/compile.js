@@ -111,13 +111,14 @@ async function compile({ familyName, styleName = 'Regular', glyphs, license = 'O
         const segments = path.parse(g.d);
         if (!segments.ok) continue;
         const p = path.pathOf(segments.segments);
-        // The outline is moved so the ink sits where the advance width says it does.
+        // The outline is moved so the ink sits where the advance width says it does, in whole font units: a CFF font
+        // keeps whole units, and opentype.js rounds each step from the last point it rounded, so fractions left in
+        // would add up along a contour and move the letter's later points off the drawing.
         const moved = new opentype.Path();
         for (const c of p.commands) {
             const cmd = { ...c };
-            if (cmd.x !== undefined) cmd.x += g.left;
-            if (cmd.x1 !== undefined) cmd.x1 += g.left;
-            if (cmd.x2 !== undefined) cmd.x2 += g.left;
+            for (const k of ['x', 'x1', 'x2']) if (cmd[k] !== undefined) cmd[k] = Math.round(cmd[k] + g.left);
+            for (const k of ['y', 'y1', 'y2']) if (cmd[k] !== undefined) cmd[k] = Math.round(cmd[k]);
             moved.commands.push(cmd);
         }
         const cp = g.char.codePointAt(0);

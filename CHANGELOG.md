@@ -11,6 +11,8 @@
   pass; an unreadable catalog, a base that changed or left it, or one never recorded is unknown; an OFL base's name
   is not reused, matched word for word); and an OTF and a WOFF2 that both decode as this face, Regular, this drawing
   (a revision in the version string) with the outlines drawn. It also says the maker draws one style (Regular) only.
+  The compiler now places each outline in whole font units, so a face drawn with decimals no longer drifts by a few
+  units along each contour in its files; a digit beside a base's name (Inter2, Fira9 Sans) counts as reusing it.
 - **/brand's Files row, checked in a browser** (plan 149): at 1280 px the file cards in one row are now one height
   (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
   the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,

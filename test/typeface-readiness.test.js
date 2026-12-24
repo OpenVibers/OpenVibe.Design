@@ -15,7 +15,10 @@
  *     a bold's files all fail
  *   - provenance-name: the base recorded when it was drawn must still be the catalog's; a catalog that cannot be
  *     read, a base that changed or left, or one never recorded is unknown, not passed (and not called "not in the
- *     library"); a base's name is matched word for word, so an ordinary name that contains it passes
+ *     library"); a base's name is matched word for word, so an ordinary name that contains it passes, and a digit
+ *     beside it (Inter2, Fira9 Sans) does not make it another name
+ *   - fractional-curves: a face drawn with decimals compiles to files whose points are the drawn ones rounded once, so
+ *     its fresh files pass the export check
  *   - migration-number: the migration adding ai_typefaces.base_source has a number no other migration uses, after
  *     main's stage-art 0031 and 0032 (the SDK refuses two migrations with one number), and the column lands
  */
@@ -177,7 +180,9 @@ const fakeAi = () => ({
         // An ordinary name that contains the base's name passes; the base's name as a word, or run together, does not.
         const inter = { id: 'inter', family: 'Inter', license: 'OFL-1.1', version: 'v20' };
         for (const [name, base, ok] of [['Safira', FIRA, true], ['Winter Grotesk', inter, true], ['Interval', inter, true], ['Sans Fira', FIRA, false],
-            ['Fira Round', FIRA, false], ['FiraRound', FIRA, false], ['Firasans Text', FIRA, false], ['Inter Display', inter, false]]) {
+            ['Fira Round', FIRA, false], ['FiraRound', FIRA, false], ['Firasans Text', FIRA, false], ['Inter Display', inter, false],
+            // name-digits: a digit beside the base's name does not make it another name.
+            ['Inter2', inter, false], ['2Inter', inter, false], ['Fira9 Sans', FIRA, false], ['Firasans3', FIRA, false], ['X2Inter', inter, false], ['Pebble 2', inter, true]]) {
             const got = await checkOf({ face: face({ name, baseFamily: base.family, baseSource: base }), base }, 'licence');
             assert.equal(got.ok, ok, name + ' from ' + base.family + ': ' + got.words);
         }
@@ -227,6 +232,49 @@ const fakeAi = () => ({
         assert.equal(mixed.ok, false);
         assert.doesNotMatch(mixed.words, /OTF/);
         assert.match(mixed.words, /WOFF2 was built from another drawing/);
+    });
+
+    await check('fractional-curves: a face drawn with decimals compiles to files that keep its points, and its fresh files pass', async () => {
+        // Outlines the way a model writes them: many curves, two decimals. opentype.js rounds each step of a curve from
+        // the last point it rounded, so fractions left in add up along a contour and move the later points.
+        let seed = 11;
+        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        const blob = () => {
+            const pts = [];
+            for (let k = 0; k < 24; k++) {
+                const a = (k / 24) * Math.PI * 2, r = 200 + rnd() * 80;
+                pts.push([300 + r * Math.cos(a), 350 + r * Math.sin(a) * 1.4]);
+            }
+            const f = (v) => v.toFixed(2);
+            let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+            for (let k = 1; k <= 24; k++) {
+                const p = pts[k % 24], q = pts[k - 1];
+                d += ` C${f(q[0] + (p[0] - q[0]) / 3 + 7.3)} ${f(q[1] + (p[1] - q[1]) / 3 - 4.1)} ${f(q[0] + 2 * (p[0] - q[0]) / 3 - 5.7)} ${f(q[1] + 2 * (p[1] - q[1]) / 3 + 3.3)} ${f(p[0])} ${f(p[1])}`;
+            }
+            return d + ' Z';
+        };
+        const glyphs = [...CHARSET].map((char) => ({ char, d: blob() }));
+        const curvy = face({ glyphs });
+        const files = await compile({ familyName: 'Pebble', glyphs });
+        assert.equal(files.ok, true);
+        // The OTF's points are the drawn points, placed and rounded once: no drift along the contour.
+        const font = opentype.parse(files.otf.buffer.slice(files.otf.byteOffset, files.otf.byteOffset + files.otf.byteLength));
+        const { metrics, checkedGlyphs } = require('../server/typefaces/compile');
+        const path = require('../server/typefaces/path');
+        let worst = 0;
+        for (const g of metrics(checkedGlyphs(glyphs)).glyphs) {
+            const want = path.pathOf(path.parse(g.d).segments).commands;
+            const got = font.glyphs.get(font.charToGlyphIndex(g.char)).path.commands.filter((c) => c.type !== 'Z');
+            const drawn = want.filter((c) => c.type !== 'Z');
+            assert.equal(got.length, drawn.length, g.char);
+            drawn.forEach((c, i) => {
+                for (const k of ['x', 'x1', 'x2']) if (c[k] !== undefined) worst = Math.max(worst, Math.abs(got[i][k] - Math.round(c[k] + g.left)));
+                for (const k of ['y', 'y1', 'y2']) if (c[k] !== undefined) worst = Math.max(worst, Math.abs(got[i][k] - Math.round(c[k])));
+            });
+        }
+        assert.equal(worst, 0, 'the OTF moved a point by ' + worst + ' units');
+        const exp = await checkOf({ face: curvy, compiled: files }, 'export');
+        assert.equal(exp.ok, true, exp.words);
     });
 
     await check('migration-number: base_source has a number of its own, after the stage-art migrations already applied', async () => {

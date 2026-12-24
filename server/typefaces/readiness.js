@@ -130,8 +130,12 @@ function consistent(glyphs) {
         : { ok: true, words: 'Capitals share one height and baseline; small letters share one x-height.' };
 }
 
-/** A name's words: split at spaces, marks and a small letter followed by a capital (FiraRound is Fira Round). */
-const nameWords = (s) => String(s || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/**
+ * A name's words: split at spaces, marks, a small letter followed by a capital (FiraRound is Fira Round) and where
+ * letters meet digits (Lato2 is Lato 2, Fira9 Sans is Fira 9 Sans).
+ */
+const nameWords = (s) => String(s || '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])/g, ' ')
+    .toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
 /**
  * Does a face's name carry its base's name: one of the base's own words as a whole word, or the base's whole name
