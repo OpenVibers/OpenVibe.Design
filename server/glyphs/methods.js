@@ -19,11 +19,14 @@
  * shape (geometry.EXPECTED) and is not exact is refused. A vision model may judge the survivors (judge), else they are
  * kept best geometry first.
  *
- *   options({ ai, codes, log, token })  → { methods, models: { draw, image, vision }, harnesses }   for the page and the API;
- *                                with the person's token, their own keys and machines join draw and image (AI's choices)
+ *   options({ ai, codes, log, token })  → { methods, models: { draw, image, vision }, harnesses, unread? }   for the page
+ *                                and the API; with the person's token, their own keys and machines join draw and image
+ *                                (AI's choices); unread names a model list (draw, image) that could not be read this time
  *   shapesFor(name, sentence)    → exact drawings when the words name a regular shape, else []
- *   available(options)          → the same options, each way marked available or not by what it can run on
+ *   available(options)           → the same options, each way marked available or not by what it can run on
  *   unreadOptions()              → the options when the lists cannot be read at all: the drawing ways stay offered
+ *   refusal(options, way)        → null when the way can run on these lists, else the plain reason it cannot (the
+ *                                server refuses a draft by the same lists the page offers from; drafts.js)
  *   METHODS, METHOD_IDS
  */
 const shapes = require('./shapes');
@@ -33,7 +36,7 @@ const METHODS = [
     { id: 'shape', name: 'Exact shape', what: 'Computed point by point. Gears, stars, polygons and hearts; no model, never lopsided.' },
     { id: 'refine', name: 'Draw, measure, fix', what: 'A model draws; every drawing is measured and what is off goes back to it, up to three rounds.', needs: 'draw', signedIn: true },
     { id: 'write', name: 'Draw', what: 'A model writes the drawing in one go.', needs: 'draw' },
-    { id: 'trace', name: 'Picture, then trace', what: 'An image model paints it; the picture is traced into the solid drawing, and a model draws the line twin.', needs: 'image', signedIn: true },
+    { id: 'trace', name: 'Picture, then trace', what: 'An image model paints it; the picture is traced into the solid drawing, and a model draws the line twin.', needs: 'image', signedIn: true, alsoNeeds: 'draw' },
     { id: 'harness', name: 'Coding agent', what: 'A coding agent draws it in Codes, with the whole set and the geometry check at hand. It takes a few minutes.', needs: 'harness', signedIn: true },
 ];
 const METHOD_IDS = METHODS.map((m) => m.id);
@@ -80,22 +83,18 @@ function choiceEntry(c, source) {
 
 /** The person's own keys and machines for drawing (design.icon) and for pictures (image.generate). Never cached. */
 async function personal({ ai, token, log = console }) {
-    if (!token || !ai || typeof ai.choices !== 'function') return { draw: [], image: [] };
+    if (!token || !ai || typeof ai.choices !== 'function') return { draw: [], image: [], unread: [] };
     const read = async (task) => {
         try {
             const body = await ai.choices({ token, task });
             const o = (body && body.options) || {};
             return ['keys', 'machines'].flatMap((src) => (Array.isArray(o[src]) ? o[src] : []).map((c) => choiceEntry(c, src))).filter(Boolean).slice(0, 60);
-        } catch (err) { log.warn(`[OpenVibe.Design] your models (${task}) unavailable:`, (err && err.message) || err); return null; }
+        } catch (err) { unread.push(task === 'design.icon' ? 'draw' : 'image'); log.warn(`[OpenVibe.Design] your models (${task}) unavailable:`, (err && err.message) || err); return []; }
     };
+    const unread = [];
     const [draw, image] = await Promise.all([read('design.icon'), read('image.generate')]);
-    return { draw: draw || [], image: image || [], unread: [...(draw ? [] : ['draw']), ...(image ? [] : ['image'])] };
+    return { draw, image, unread };
 }
-
-// The kinds whose list could not be read (an error, a timeout, an answer that is not a list): unknown, not none, so
-// a way that runs without a pick (AI picks the model for the task) stays offered. Kept off the JSON answer.
-const UNREAD = Symbol('unread');
-const unreadOf = (o) => (o && Array.isArray(o[UNREAD]) ? o[UNREAD] : []);
 
 const TTL_MS = 5 * 60_000;
 let cache = { at: 0, value: null };
@@ -105,48 +104,73 @@ async function options({ ai = null, codes = null, log = console, now = () => Dat
     const pub = await publicOptions({ ai, codes, log, now });
     if (!token) return available(pub);
     const mine = await personal({ ai, token, log });
-    return available({ ...pub, models: { ...pub.models, draw: mine.draw.concat(pub.models.draw), image: mine.image.concat(pub.models.image) },
-        [UNREAD]: [...new Set(unreadOf(pub).concat(mine.unread))] });
+    const unread = [...new Set([...(pub.unread || []), ...mine.unread])];
+    return available({ ...pub, models: { ...pub.models, draw: mine.draw.concat(pub.models.draw), image: mine.image.concat(pub.models.image) }, ...(unread.length ? { unread } : {}) });
 }
 
-/** A way that has nothing to run on says so (available: false) and the page leaves it out: Draw and Draw, measure,
- *  fix need a drawing model, a picture needs an image model (OpenVibe's or the person's own key), a coding agent
- *  needs Codes' agents. With no drawing model, Auto says it only makes the exact shapes. A list that could not be
- *  read is not an empty one: Draw and a picture run without a pick, so they stay offered (a coding agent needs one). */
+/** What each way runs on, from the lists: a drawing model (Exchange's or the person's own key or machine), an image
+ *  model, Codes' agents. A model list that could not be read (unread) is not known to be empty: the way stays, and AI's
+ *  own route for the task (design.icon, image.generate) runs it or says why not. A coding agent is only ever one picked
+ *  from Codes' list, so without that list there is none to run. */
+function canOf(o) {
+    const n = (x) => (Array.isArray(x) ? x.length : 0);
+    const models = (o && o.models) || {};
+    const unread = new Set(Array.isArray(o && o.unread) ? o.unread : []);
+    return { draw: n(models.draw) > 0 || unread.has('draw'), image: n(models.image) > 0 || unread.has('image'), harness: n(o && o.harnesses) > 0 };
+}
+const missingFor = (m, can) => [m.needs, m.alsoNeeds].find((k) => k && k in can && !can[k]) || null;
+
+/** A way that has nothing to run on says so (available: false) and the page leaves it out: Draw and Draw, measure, fix
+ *  need a drawing model, a picture needs an image model and a drawing model for its line twin, a coding agent needs
+ *  Codes' agents. With no drawing model, Auto says it only makes the exact shapes. */
 const AUTO_SHAPES_ONLY = 'An exact shape when the name is one (a gear, a star, a heart). No model can draw other icons here right now.';
 function available(o) {
-    const models = (o && o.models) || {};
-    const list = (x) => (Array.isArray(x) ? x : []);
-    const unread = unreadOf(o);
-    const can = { draw: list(models.draw).length > 0 || unread.includes('draw'), image: list(models.image).length > 0 || unread.includes('image'), harness: list(o && o.harnesses).length > 0 };
-    return {
-        ...o,
-        methods: list(o && o.methods).map((m) => ({
-            ...m,
-            ...(m.id === 'auto' && !can.draw ? { what: AUTO_SHAPES_ONLY } : {}),
-            available: m.needs && m.needs in can ? can[m.needs] : true,
-        })),
-    };
+    const can = canOf(o);
+    return { ...o, methods: ((o && o.methods) || METHODS).map((m) => ({
+        ...m,
+        ...(m.id === 'auto' && !can.draw ? { what: AUTO_SHAPES_ONLY } : {}),
+        available: !missingFor(m, can),
+    })) };
 }
 
-/** The page's answer when the options cannot be built at all: nothing is known, so nothing that could run is hidden. */
+/** The page's answer when the options cannot be built at all: nothing is known (both model lists unread), so nothing
+ *  that could run without a pick is hidden; a coding agent needs one picked from Codes' list, so it is left out. */
 function unreadOptions() {
-    return available({ methods: METHODS, models: { draw: [], image: [], vision: [] }, harnesses: [], [UNREAD]: ['draw', 'image'] });
+    return available({ methods: METHODS, models: { draw: [], image: [], vision: [] }, harnesses: [], unread: ['draw', 'image'] });
+}
+
+// The plain reason a way cannot run, by what it is missing.
+const NONE = {
+    draw: 'No model can draw icons here right now, so only exact shapes can be made: gears, stars, hearts and polygons.',
+    image: 'No picture model is set up here right now. Pick another way to draw it.',
+    harness: 'No coding agent is set up here right now. Pick another way to draw it.',
+};
+/** null when the way (after Auto has chosen: shape, write, refine, trace or harness) can run on these lists, else why
+ *  not. The lists are options()'s, the same the page and GET /api/v1/glyphs/methods are made from. */
+function refusal(o, way) {
+    const m = METHODS.find((x) => x.id === way);
+    const missing = m ? missingFor(m, canOf(o)) : null;
+    return missing ? NONE[missing] : null;
 }
 
 /** What anyone can draw with: Exchange's resold models by kind and Codes' agents (cached five minutes). */
 async function publicOptions({ ai, codes, log, now }) {
     if (cache.value && now() - cache.at < TTL_MS) return cache.value;
+    // A list that could not be read (an error, a timeout, an answer without a models list) is not an empty one: it is
+    // named in unread, so no way is refused for it, and it is not kept: the next request reads again.
+    let failed = false;
     const unread = [];
-    const read = async (kind) => {
+    const read = async (kind, list) => {
         if (!ai || typeof ai.exchangeCatalog !== 'function') return [];
         try {
             const c = await ai.exchangeCatalog({ kind });
             if (Array.isArray(c && c.models)) return c.models;
-            throw new Error('the catalogue answered no list of models');
-        } catch (err) { log.warn(`[OpenVibe.Design] icon models (${kind}) unavailable:`, (err && err.message) || err); unread.push(kind === 'chat' ? 'draw' : 'image'); return []; }
+            log.warn(`[OpenVibe.Design] icon models (${kind}): the catalogue answered no models list`);
+        } catch (err) { log.warn(`[OpenVibe.Design] icon models (${kind}) unavailable:`, (err && err.message) || err); }
+        failed = true; unread.push(list);
+        return [];
     };
-    const [chat, image] = await Promise.all([read('chat'), read('image')]);
+    const [chat, image] = await Promise.all([read('chat', 'draw'), read('image', 'image')]);
     const draw = chat.map(entryOf).filter(Boolean).slice(0, 200);
     const vision = chat.filter((m) => m.capabilities && m.capabilities.vision).map(entryOf).filter(Boolean).slice(0, 100);
     const images = image.map(entryOf).filter(Boolean).slice(0, 100);
@@ -154,15 +178,16 @@ async function publicOptions({ ai, codes, log, now }) {
     if (codes && codes.url) {
         try {
             const res = await (codes.fetch || globalThis.fetch)(`${String(codes.url).replace(/\/+$/, '')}/api/v1/harnesses`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4000) });
+            if (!res.ok) failed = true;
             const body = res.ok ? await res.json() : null;
             harnesses = (body && Array.isArray(body.harnesses) ? body.harnesses : []).filter((h) => h && /^[a-z][a-z0-9-]{1,40}$/.test(String(h.id || '')) && !h.off)
                 .map((h) => ({ id: h.id, name: String(h.name || h.id).slice(0, 60), provider: h.provider || null })).slice(0, 60);
-        } catch (err) { log.warn('[OpenVibe.Design] Codes harnesses unavailable:', (err && err.message) || err); }
+        } catch (err) { failed = true; log.warn('[OpenVibe.Design] Codes harnesses unavailable:', (err && err.message) || err); }
     }
-    const value = { methods: METHODS, models: { draw, image: images, vision }, harnesses, [UNREAD]: unread };
-    cache = { at: now(), value };
+    const value = { methods: METHODS, models: { draw, image: images, vision }, harnesses, ...(unread.length ? { unread } : {}) };
+    if (!failed) cache = { at: now(), value };
     return value;
 }
 options.reset = () => { cache = { at: 0, value: null }; };
 
-module.exports = { METHODS, METHOD_IDS, shapesFor, options, available, unreadOptions, entryOf, choiceEntry };
+module.exports = { METHODS, METHOD_IDS, shapesFor, options, available, unreadOptions, refusal, entryOf, choiceEntry };

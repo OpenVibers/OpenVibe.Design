@@ -146,6 +146,7 @@ a Bearer write is not cookie-authenticated and is unaffected.
 | `POST /api/v1/designs/:id/click` | owner key or cookie + same-origin | `{ path, text?, color?, spacing?, align? }`, validated, saves a version |
 | `GET /api/v1/designs/:id/versions` | owner key or cookie | the version list with model/provider provenance |
 | `POST /api/v1/designs/:id/undo`, `/redo` | owner key or cookie + same-origin | move the working-frame pointer; history stays |
+| `GET /api/v1/designs/:id/export.html[?seq=N]` | owner key or cookie | the working frame (or version N) as one plain HTML file, in the design's look |
 | `POST /api/v1/arena/rounds` | cookie + same-origin | queue a round `{ category, prompt }` (subject to the two daily budgets) |
 | `GET /api/v1/arena/rounds/:id` | none | one round; entries are blind until Bench reveals them to this viewer |
 | `GET /api/v1/arena/vote[?category=logo]` | cookie | the next blind pair for this person (models hidden) |
@@ -232,8 +233,8 @@ Part of the [OpenVibe network](https://openvibe.network). Built in the open by
 [OpenVibers](https://github.com/OpenVibers).
 
 <!-- versions:start -->
-- openvibe-contracts: v0.493.0
-- openvibe-sdk: v0.240.0
-- openvibe-shared: v4.500.0
-- openvibe-publishing: v1.12.3
+- openvibe-contracts: v0.494.0
+- openvibe-sdk: v0.243.0
+- openvibe-shared: v4.511.0
+- openvibe-publishing: v1.16.0
 <!-- versions:end -->

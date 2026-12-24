@@ -10,7 +10,8 @@
  * drawing kept without one (solid_svg null), so a weak solid never costs a good drawing.
  *
  *   draft({ subject, name, sentence, guest }) → { kept: [draft…], refused: [why…] }   (at most PER_DAY a person per day)
- *       guest: { id, ipHash } for someone not signed in (L50 step 5): subject is then guest:<id>, and the guest caps
+ *       guest: { id, ipHash, ipHashes } for someone not signed in (L50 step 5; ipHashes: the address under today's and
+ *       yesterday's day salt, all counted for the per-address cap): subject is then guest:<id>, and the guest caps
  *       (per guest, per address, all guests, a day; config.glyphGuests) are checked and the attempt recorded first.
  *   list({ status, subject, limit })    → drafts, newest first
  *   review({ id, action: 'approve' | 'reject', reviewer })
@@ -80,10 +81,16 @@ function createGlyphDrafts({ db, ai, clock = { now: () => Date.now() }, guests =
     async function admitGuest(guest) {
         const count = async (where, args) => Number(((await db.maybe(`SELECT count(*)::int AS n FROM glyph_guest_draws WHERE ${where} AND created_at > now() - interval '1 day'`, args)) || {}).n || 0);
         const busy = (msg) => Object.assign(new Error(msg), { status: 429 });
-        if (!guests.daily || await count('true', []) >= guests.daily) throw busy('Guests have drawn all the icons they can today. Sign in to draw more, or come back tomorrow.');
-        if (!guests.perAddress || await count('ip_hash = $1', [guest.ipHash]) >= guests.perAddress) throw busy('That is all the icons this connection can draw today without signing in. Sign in to draw more.');
-        if (!guests.perGuest || await count('guest = $1', [guest.id]) >= guests.perGuest) throw busy(`Without signing in you can draw ${guests.perGuest} icon${guests.perGuest === 1 ? '' : 's'} a day. Sign in to draw more.`);
-        await db.exec('INSERT INTO glyph_guest_draws (guest, ip_hash) VALUES ($1, $2)', [guest.id, guest.ipHash]);
+        const hashes = [...new Set([guest.ipHash, ...(Array.isArray(guest.ipHashes) ? guest.ipHashes : [])].filter(Boolean))];
+        // The counts and the insert are one step: without the lock, draws sent at once all counted the same rows and
+        // all went in (six at once from one address against a cap of four, 12-23).
+        await db.tx(async () => {
+            await db.exec("SELECT pg_advisory_xact_lock(hashtext('design.glyph_guest_draws'))");
+            if (!guests.daily || await count('true', []) >= guests.daily) throw busy('Guests have drawn all the icons they can today. Sign in to draw more, or come back tomorrow.');
+            if (!guests.perAddress || await count(`ip_hash IN (${hashes.map((_, i) => `$${i + 1}`).join(', ')})`, hashes) >= guests.perAddress) throw busy('That is all the icons this connection can draw today without signing in. Sign in to draw more.');
+            if (!guests.perGuest || await count('guest = $1', [guest.id]) >= guests.perGuest) throw busy(`Without signing in you can draw ${guests.perGuest} icon${guests.perGuest === 1 ? '' : 's'} a day. Sign in to draw more.`);
+            await db.exec('INSERT INTO glyph_guest_draws (guest, ip_hash) VALUES ($1, $2)', [guest.id, guest.ipHash]);
+        });
         // Two days is enough to count a day; older rows go.
         db.exec("DELETE FROM glyph_guest_draws WHERE created_at < now() - interval '2 days'").catch(() => {});
     }
@@ -222,10 +229,12 @@ Your final answer is JSON only, nothing else: {"candidates": [{"line": "<path d=
     /**
      * Draw a glyph. method: auto | shape | write | refine | trace | harness (methods.js); model, image, judge: an Exchange
      * catalogue entry ({ prefer }) for the drawing, the picture and the judge; harness: a Codes coding agent's id (with
-     * the person's token, the task runs as them). → { kept, refused, method } or, for a harness, { pending }.
+     * the person's token, the task runs as them). ways: the lists the page offered from (methods.options); with them, a
+     * way that has nothing to run on, Auto's choice included, is refused (409) before any cap is counted or model asked.
+     * → { kept, refused, method } or, for a harness, { pending }.
      */
     async function draft({ subject, name, sentence = '', guest = null, service = false, styles = null, sourceSvg = '', choice = null,
-        method = 'auto', model = null, image: imageModel = null, judge = null, harness = null, token = null }) {
+        method = 'auto', model = null, image: imageModel = null, judge = null, harness = null, token = null, ways = null }) {
         if (!subject && !guest) throw Object.assign(new Error('sign in to draw an icon'), { status: 401 });
         if (guest && !/^[0-9a-f]{16,64}$/.test(String(guest.id || ''))) throw Object.assign(new Error('this browser cannot draw without signing in'), { status: 400 });
         const who = subject || `guest:${guest.id}`;
@@ -246,6 +255,8 @@ Your final answer is JSON only, nothing else: {"candidates": [{"line": "<path d=
         if (guest) { model = null; imageModel = null; judge = null; }
         if (way === 'harness' && (!subject || service)) throw Object.assign(new Error('sign in to have a coding agent draw it'), { status: 401 });
         if (way !== 'shape' && way !== 'harness' && (!ai || !ai.enabled)) throw Object.assign(new Error('drawing needs OpenVibe.AI, which is not configured here'), { status: 503 });
+        const cannot = ways ? methodsOf.refusal(ways, way) : null;
+        if (cannot) throw Object.assign(new Error(cannot), { status: 409, code: 'design.glyph_way_unavailable' });
         if (subject) {
             const today = await db.maybe("SELECT count(*)::int AS n FROM glyph_drafts WHERE subject = $1 AND created_at > now() - interval '1 day'", [subject]);
             if ((today && today.n) >= PER_DAY) throw Object.assign(new Error(`${PER_DAY} drafts a day: more tomorrow`), { status: 429 });

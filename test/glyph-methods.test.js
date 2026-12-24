@@ -18,7 +18,7 @@ const shapes = require('../server/glyphs/shapes');
 const geometry = require('../server/glyphs/geometry');
 
 const OLD_GEAR = '<circle cx="12" cy="12.1" r="2.3"/><path d="M17.6 14.3a1.3 1.3 0 0 0 0.2 1.5l0.1 0.1a1.5 1.5 0 1 1-2.4 2.4l-0.1-0.1a1.3 1.3 0 0 0-1.5-0.2a1.3 1.3 0 0 0-0.8 1.3V18.8a1.5 1.5 0 1 1-3.4 0v-0.1a1.3 1.3 0 0 0-0.9-1.3a1.3 1.3 0 0 0-1.5 0.2l-0.1 0.1a1.5 1.5 0 1 1-2.4-2.4l0.1-0.1a1.3 1.3 0 0 0 0.2-1.5a1.3 1.3 0 0 0-1.3-0.8H5.4a1.5 1.5 0 1 1 0-3.4h0.1a1.3 1.3 0 0 0 1.3-0.9a1.3 1.3 0 0 0-0.2-1.5l-0.1-0.1a1.5 1.5 0 1 1 2.4-2.4l0.1 0.1a1.3 1.3 0 0 0 1.5 0.2H9.8a1.3 1.3 0 0 0 0.8-1.3V5.4a1.5 1.5 0 1 1 3.4 0v0.1a1.3 1.3 0 0 0 0.8 1.3a1.3 1.3 0 0 0 1.5-0.2l0.1-0.1a1.5 1.5 0 1 1 2.4 2.4l-0.1 0.1a1.3 1.3 0 0 0-0.2 1.5V9.8a1.3 1.3 0 0 0 1.3 0.8H18.7a1.5 1.5 0 1 1 0 3.4h-0.1a1.3 1.3 0 0 0-1.3 0.8Z"/>';
-const fakeDb = () => { const rows = []; return { rows, async maybe() { return { n: 0 }; }, async exec(sql, args) { if (/INSERT INTO glyph_drafts/.test(sql)) rows.push(args); }, async many() { return []; } }; };
+const fakeDb = () => { const rows = []; return { rows, async maybe() { return { n: 0 }; }, async exec(sql, args) { if (/INSERT INTO glyph_drafts/.test(sql)) rows.push(args); }, async many() { return []; }, async tx(fn) { return fn(); } }; };
 const answer = (candidates) => ({ provider: 'stub', model: 'stub-model', text: JSON.stringify({ candidates }) });
 
 (async () => {
@@ -194,7 +194,7 @@ const answer = (candidates) => ({ provider: 'stub', model: 'stub-model', text: J
         assert.deepStrictEqual(drawing(failed), [true, true], 'a failed catalogue read is not "no drawing model"');
         assert.match(failed.methods.find((m) => m.id === 'auto').what, /draw, measure and fix/, 'Auto does not say no model can draw');
         assert.strictEqual(failed.methods.find((m) => m.id === 'trace').available, true, 'nor "no image model"');
-        assert.ok(!JSON.stringify(failed).includes('unread'), 'the marker stays off the answer');
+        assert.deepStrictEqual(failed.unread, ['draw', 'image'], 'the answer names the lists that could not be read (main\'s rule, #660)');
         methods.options.reset();
         const odd = await methods.options({ ai: { async exchangeCatalog() { return { error: 'maintenance' }; } }, log: quiet });
         assert.deepStrictEqual(drawing(odd), [true, true], 'an answer that is not a list is not an empty list');
