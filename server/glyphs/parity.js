@@ -372,6 +372,26 @@ const hex = (cp) => cp.toString(16).toUpperCase().padStart(4, '0');
 const PUA = (cp) => (cp >= 0xE000 && cp <= 0xF8FF) || (cp >= 0xF0000 && cp <= 0xFFFFD) || (cp >= 0x100000 && cp <= 0x10FFFD);
 
 /**
+ * The code-point rule every check shares (the fonts here, the other exports in export-parity.js): a glyph has a code
+ * point when glyph-codepoints.json gives it four to six hex digits, and two glyphs share one when the numbers are equal
+ * (E001, e001 and 0E001 are one character). missing: glyphs with none; owned: Map(code point → glyph, the last to
+ * claim it); reused: the glyphs whose code point an earlier glyph already holds; unique: none is reused.
+ */
+const VALID_CP = (cp) => /^[0-9A-F]{4,6}$/i.test(String(cp || ''));
+function codepointsOf(names, codepoints) {
+    const missing = names.filter((n) => !VALID_CP(codepoints[n]));
+    const owned = new Map();
+    const reused = [];
+    for (const n of names) {
+        if (missing.includes(n)) continue;
+        const cp = parseInt(codepoints[n], 16);
+        if (owned.has(cp)) reused.push(n);
+        owned.set(cp, n);
+    }
+    return { missing, owned, reused, unique: !reused.length };
+}
+
+/**
  * names: the glyph set; codepoints: { name: 'E001' }; fonts: [{ file, style, buffer }] (a buffer of null is a file
  * that is not there). The code points must cover every glyph, once each; each Unicode map of each font must map exactly
  * those code points (a private-use code point no glyph owns is a leftover), each to a glyph that draws something. The
@@ -382,9 +402,7 @@ const PUA = (cp) => (cp >= 0xE000 && cp <= 0xF8FF) || (cp >= 0xF0000 && cp <= 0x
  * a style is ok only when all its files are.
  */
 function check({ names, codepoints, fonts }) {
-    const missing = names.filter((n) => !/^[0-9A-F]{4,6}$/i.test(String(codepoints[n] || '')));
-    const owned = new Map(names.filter((n) => !missing.includes(n)).map((n) => [parseInt(codepoints[n], 16), n]));
-    const unique = owned.size === names.length - missing.length;
+    const { missing, owned, unique } = codepointsOf(names, codepoints);
     const files = fonts.map(({ file, style, buffer }) => {
         const none = { file, style, ok: false, mapped: 0, drawn: 0, missing: [], blank: [], extra: [] };
         if (!buffer) return { ...none, error: 'file missing' };
@@ -435,4 +453,4 @@ function report() {
     return cached;
 }
 
-module.exports = { cmapsOf, cmapOf, outlinesOf, check, served, load, report };
+module.exports = { cmapsOf, cmapOf, outlinesOf, check, codepointsOf, VALID_CP, served, load, report };

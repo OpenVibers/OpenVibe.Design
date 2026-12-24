@@ -106,6 +106,19 @@ const byId = (r) => Object.fromEntries(r.formats.map((f) => [f.id, f]));
         assert.equal(parity.report(fake({ codepoints: {} })).ok, false, 'an empty list proves nothing');
     });
 
+    await check('the list is read by the fonts\' rule: no real code point is none, and 0E001 is E001', async () => {
+        const codepoints = { alpha: 'E001', beta: '0E001', gamma: 'zz' };
+        const r = parity.report(fake({ codepoints }));
+        assert.equal(r.ok, false);
+        assert.deepEqual(r.list.withoutCodePoint, ['gamma']);
+        assert.deepEqual(r.list.reused, ['beta']);
+        assert.equal(r.list.codePoints, 2);
+        assert.ok(r.formats.every((f) => f.of === 2), 'a glyph with no code point is not held against the exports');
+        const fonts = require('../server/glyphs/parity').check({ names: Object.keys(DRAW), codepoints, fonts: [] }).codepoints;
+        assert.deepEqual(fonts.missing, r.list.withoutCodePoint, 'the same glyph has no code point for the fonts');
+        assert.equal(fonts.unique, !r.list.reused.length, 'the same reuse for the fonts');
+    });
+
     const t = await boot();
     try {
         await check('GET /api/v1/glyphs/parity/exports is open and cached, and /icons says what was checked', async () => {

@@ -15,6 +15,7 @@ const glyphs = require('openvibe-shared/glyphs');
 const ex = require('./export');
 const formats = require('./formats');
 const npm = require('./npm');
+const fontParity = require('./parity');
 
 const CAP = 50;   // names listed per problem; the counts stay exact
 const SHAPES = /<(path|circle|rect|ellipse|line|polyline|polygon)\b/g;
@@ -60,21 +61,18 @@ function row(id, label, file, list, has, differ, extra = []) {
 
 function report(deps = {}) {
     const d = { ...defaults(), ...deps };
-    const inList = new Set(Object.keys(d.codepoints));
+    // The list is read by the fonts' rule (parity.js codepointsOf): an entry counts only with a real code point (four to
+    // six hex digits), and E001, e001 and 0E001 are the same one.
+    const inList = new Set(Object.keys(d.codepoints).filter((n) => fontParity.VALID_CP(d.codepoints[n])));
     const list = [...inList].sort();
-    const seen = new Map();
-    const reused = [];
-    for (const [n, cp] of Object.entries(d.codepoints)) {
-        const k = String(cp).toUpperCase();
-        if (seen.has(k)) reused.push(n); else seen.set(k, n);
-    }
+    const { missing: withoutCodePoint, reused } = fontParity.codepointsOf(list.concat(d.names.filter((n) => !inList.has(n))), d.codepoints);
     const listCheck = {
         codePoints: list.length,
-        withoutCodePoint: d.names.filter((n) => !inList.has(n)).slice(0, CAP),
+        withoutCodePoint: withoutCodePoint.slice(0, CAP),
         withoutGlyph: list.filter((n) => !d.names.includes(n)).slice(0, CAP),
         reused: reused.slice(0, CAP),
     };
-    listCheck.ok = list.length > 0 && !listCheck.withoutCodePoint.length && !listCheck.withoutGlyph.length && !reused.length;
+    listCheck.ok = list.length > 0 && !withoutCodePoint.length && !listCheck.withoutGlyph.length && !reused.length;
 
     const out = [];
     for (const file of d.packages) {
