@@ -47,13 +47,17 @@ async function boot(opts = {}) {
     const configLib = require('../../server/config');
     const { createApp } = require('../../server/app');
     const { createStore } = require('../../server/db');
+    const { KEEP_ALIVE_MS } = require('../../server/index');
     const config = configLib.load(env);
     const testdb = opts.store ? null : await require('./db').testDb({ store: opts.testStore });
     const store = opts.store || createStore(testdb.db, { now: opts.now });
     const built = await createApp({ config, store, log, now: opts.now, accountSend: opts.accountSend, random: opts.random, ai: opts.ai, publisher: opts.publisher, balance: opts.balance, createOptions: opts.createOptions,
         deepDive: opts.deepDive, deepDiveStore: opts.deepDiveStore, deepDiveAi: opts.deepDiveAi, proposals: opts.proposals, rulePr: opts.rulePr });
     await built.ctx.keys.ensure();
-    const server = await new Promise((resolve) => { const s = http.createServer(built.app); s.listen(0, '127.0.0.1', () => resolve(s)); });
+    // Idle connections stay open as long as in production (server/index.js). With Node's 5 s default, a request sent
+    // after a test spent over 5 s off HTTP (PGlite blocks the event loop) could reuse a socket just as the server
+    // closed it, and fetch failed with ECONNRESET (icons.test.js on main, 12-24).
+    const server = await new Promise((resolve) => { const s = http.createServer(built.app); s.keepAliveTimeout = KEEP_ALIVE_MS; s.listen(0, '127.0.0.1', () => resolve(s)); });
     const base = `http://127.0.0.1:${server.address().port}`;
 
     const signIn = (user) => `design_at=${network.userToken(user)}`;

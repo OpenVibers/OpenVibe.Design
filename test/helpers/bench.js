@@ -586,6 +586,8 @@ async function startBench({ network } = {}) {
         });
     });
 
+    // The app's calls reuse idle connections: keep them as long as Design does (see helpers/boot.js).
+    server.keepAliveTimeout = require('../../server/index').KEEP_ALIVE_MS;
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
 

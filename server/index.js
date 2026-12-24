@@ -9,6 +9,11 @@ const { createApp } = require('./app');
 const { gracefulStop } = require('openvibe-sdk/service');
 const { seedOfficial } = require('./elements/official');
 
+// How long an idle keep-alive connection stays open: longer than a client's own idle limit, so the server
+// never closes a connection just as it is reused (Node's 5 s default answered such a request with a reset). The test
+// boot (test/helpers/boot.js) listens with the same value.
+const KEEP_ALIVE_MS = 65_000;
+
 /**
  * The process stop (openvibe-sdk/service): stop taking connections, drain the requests in flight, stop the Arena
  * loop, the JWKS refresher and the database, then exit. Exported so a test can inject `exit` and `signals: false`.
@@ -52,7 +57,7 @@ async function start() {
         ctx.designs.resume().catch((err) => console.warn('[OpenVibe.Design] resume designs:', err.message));
         if (ctx.deepDive) ctx.deepDive.resume().catch((err) => console.warn('[OpenVibe.Design] resume deep dives:', err.message));
     });
-    server.keepAliveTimeout = 65_000;
+    server.keepAliveTimeout = KEEP_ALIVE_MS;
     createLifecycle({ server, ctx });
     return { server, ctx };
 }
@@ -64,4 +69,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { start, createLifecycle };
+module.exports = { start, createLifecycle, KEEP_ALIVE_MS };
