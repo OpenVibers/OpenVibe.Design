@@ -277,7 +277,7 @@ const fakeAi = () => ({
         assert.equal(exp.ok, true, exp.words);
     });
 
-    await check('migration-number: base_source has a number of its own, after the stage-art migrations already applied', async () => {
+    await check('migration-number: base_source has a number of its own, after the stage-art and glyph-reference migrations already applied', async () => {
         const dir = require('path').join(__dirname, '..', 'migrations');
         const files = require('fs').readdirSync(dir).filter((f) => f.endsWith('.sql'));
         const numbers = files.map((f) => f.slice(0, 4));
@@ -286,7 +286,8 @@ const fakeAi = () => ({
         const mine = files.filter((f) => /ADD COLUMN IF NOT EXISTS base_source/.test(require('fs').readFileSync(require('path').join(dir, f), 'utf8')));
         assert.equal(mine.length, 1, 'one migration adds ai_typefaces.base_source');
         // A migration numbered before one a database has already applied is refused at boot.
-        for (const f of files.filter((x) => /^003[12]_stage_art_/.test(x))) assert.ok(mine[0] > f, mine[0] + ' must come after ' + f);
+        for (const f of files.filter((x) => /^003[12]_stage_art_|^0033_glyph_reference_lookup/.test(x))) assert.ok(mine[0] > f, mine[0] + ' must come after ' + f);
+        assert.ok(files.includes('0033_glyph_reference_lookup.sql'), 'main\'s 0033 is present, so this test sees the clash');
     });
 
     // ── The page and the API ──

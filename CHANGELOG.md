@@ -44,7 +44,7 @@
   on its page (`/fonts/made/:id`) and in `GET /api/v1/typefaces/:id` (`readiness`): every character drawn; every
   letter draws ink and no two fill the same shape, compared as the outlines the compiler places (a heuristic, and it
   says so); one cap height, baseline and x-height; a licence the open face it started from allows, from the catalog
-  entry recorded when it was drawn (`ai_typefaces.base_source`, migration 0033: a base outside the library cannot
+  entry recorded when it was drawn (`ai_typefaces.base_source`, migration 0034: a base outside the library cannot
   pass; an unreadable catalog, a base that changed or left it, or one never recorded is unknown; an OFL base's name
   is not reused, matched word for word); and an OTF and a WOFF2 that both decode as this face, Regular, this drawing
   (a revision in the version string) with the outlines drawn. It also says the maker draws one style (Regular) only.
