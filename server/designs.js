@@ -8,6 +8,7 @@ const { kindOf, instructionFor, categoryFor } = require('./create/kinds');
 const { makeThumbnail } = require('./create/thumbnail');
 const { publicStart, startPrompt } = require('./create/start');
 const elements = require('./create/element');
+const { LIMITS } = require('./create/limits');
 
 const random = () => crypto.randomBytes(24).toString('base64url');
 const hash = (key) => crypto.createHash('sha256').update(key).digest();
@@ -59,6 +60,12 @@ function tokenizeColors(html, variables) {
     return html.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (match, css) => match.replace(css, replace(css)))
         .replace(/\sstyle=(['"])(.*?)\1/gi, (match, quote, css) => ` style=${quote}${replace(css)}${quote}`);
 }
+
+/**
+ * The downloaded file's policy: the canvas's own (views/design.js framePolicy) without its overlay script. A form
+ * or a <base> may not send anything either, since `default-src` does not cover form-action or base-uri.
+ */
+const FILE_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 
 function wrap(html, variables) {
     let clean = sanitizeHtml(html, { maxBytes: MAX_BYTES - 4096 })
@@ -165,11 +172,15 @@ function createDesigns({ s, ai, bench = null, catalog, config = {}, log = consol
         owner = null, ip = '', who = 'claude' }) {
         prompt = String(prompt || '').trim();
         const kindEntry = kindOf(kind);
-        if (!prompt || prompt.length > 4000 || !kindEntry)
-            throw fail(422, 'design.invalid_input', 'Provide a prompt up to 4000 characters and a valid kind.');
-        const cutoff = new Date(now() - 86400000).toISOString();
-        const count = Number(await db.value(`SELECT COUNT(*) FROM designs WHERE ${owner ? 'owner' : 'guest_ip'}=$1 AND created_at >= $2::timestamptz`, [owner || ip, cutoff]));
-        if (count >= (owner ? 10 : 2)) throw fail(429, 'design.daily_limit', 'Daily design limit reached.');
+        if (!prompt || prompt.length > LIMITS.prompt || !kindEntry)
+            throw fail(422, 'design.invalid_input', `Provide a prompt up to ${LIMITS.prompt} characters and a valid kind.`);
+        // The designs a day (an account by account, a guest by address). Asked here to refuse early, and again under a
+        // lock with the INSERT below, so creates sent at once cannot all count the same day and all start runs.
+        const dailyMax = owner ? LIMITS.designs_per_day.account : LIMITS.designs_per_day.guest;
+        const usedToday = async (q) => Number(await q.value(`SELECT COUNT(*) FROM designs WHERE ${owner ? 'owner' : 'guest_ip'}=$1 AND created_at >= $2::timestamptz`,
+            [owner || ip, new Date(now() - 86400000).toISOString()]));
+        const overLimit = () => fail(429, 'design.daily_limit', 'Daily design limit reached.');
+        if (await usedToday(db) >= dailyMax) throw overLimit();
 
         // The look: the resolved theme variables when the caller read them from the theme centre or the
         // person's own themes, else the public theme (today's behaviour).
@@ -224,31 +235,44 @@ function createDesigns({ s, ai, bench = null, catalog, config = {}, log = consol
             paid_by: null, prefer: slot.prefer || null, pin: slot.pin === true,
             element: null, element_error: null, element_price: null, tweaks: null }));
         const id = s.newId('dsn'), editKey = owner ? null : random();
-        // "Research first": start the dive now, on the person's behalf, and point the design at it. The takes
-        // wait for the report in run(); an attached dive is not run or charged again.
+        // "Research first": start the dive on the person's behalf and point the design at it. The takes wait for the
+        // report in run(); an attached dive is not run or charged again. A new dive starts only once the design has
+        // its place in the day, so a create refused by the limit never starts one.
         let researchId = null;
+        let startDive = false;
         if (research) {
             if (!deepDive) throw fail(503, 'design.research_unavailable', 'Deep dives are not available here.');
-            if (research.mode === 'attach' && research.id) {
-                researchId = String(research.id);
-            } else if (owner) {
-                const started = await deepDive.create({ owner, question: research.question || prompt, depth: research.depth,
-                    sites: research.sites || [], targetId: id });
-                researchId = started.research.id;
-            } else {
-                throw fail(401, 'design.research_sign_in', 'Sign in to start a deep dive for this design.');
-            }
+            if (research.mode === 'attach' && research.id) researchId = String(research.id);
+            else if (owner) startDive = true;
+            else throw fail(401, 'design.research_sign_in', 'Sign in to start a deep dive for this design.');
         }
         const startRecord = start && typeof start === 'object' && !Array.isArray(start) ? start : {};
         const thumbnail = makeThumbnail({ kind, kindName: kindEntry.name, prompt,
             model: variants[0] ? (variants[0].name || variants[0].model) : null, variables: selected.variables || {} });
-        await db.exec(`INSERT INTO designs(id,prompt,kind,theme_id,variants,owner,guest_hash,guest_ip,created_at,updated_at,
-                frame,look,look_variables,models,start,source_design_id,estimate,thumbnail_svg,research_id)
-            VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9::timestamptz,$9::timestamptz,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15,$16::jsonb,$17,$18)`,
-        [id, prompt, kind, selected.id, JSON.stringify(variants), owner, editKey ? hash(editKey).toString('hex') : null,
-            owner ? null : ip, s.iso(), frame, lookId || selected.id, JSON.stringify(selected.variables || {}),
-            requested ? JSON.stringify(requested) : null, JSON.stringify(startRecord), sourceDesignId || null,
-            estimate ? JSON.stringify(estimate) : null, thumbnail, researchId]);
+        await db.tx(async (t) => {
+            // One create at a time per account or address: the next one waits here and then counts this design.
+            await t.value('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))::text', [`design.daily:${owner ? `owner:${owner}` : `guest:${ip}`}`]);
+            if (await usedToday(t) >= dailyMax) throw overLimit();
+            await t.exec(`INSERT INTO designs(id,prompt,kind,theme_id,variants,owner,guest_hash,guest_ip,created_at,updated_at,
+                    frame,look,look_variables,models,start,source_design_id,estimate,thumbnail_svg,research_id)
+                VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9::timestamptz,$9::timestamptz,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15,$16::jsonb,$17,$18)`,
+            [id, prompt, kind, selected.id, JSON.stringify(variants), owner, editKey ? hash(editKey).toString('hex') : null,
+                owner ? null : ip, s.iso(), frame, lookId || selected.id, JSON.stringify(selected.variables || {}),
+                requested ? JSON.stringify(requested) : null, JSON.stringify(startRecord), sourceDesignId || null,
+                estimate ? JSON.stringify(estimate) : null, thumbnail, researchId]);
+        });
+        if (startDive) {
+            try {
+                const started = await deepDive.create({ owner, question: research.question || prompt, depth: research.depth,
+                    sites: research.sites || [], targetId: id });
+                researchId = started.research.id;
+                await db.exec('UPDATE designs SET research_id=$2 WHERE id=$1', [id, researchId]);
+            } catch (err) {
+                // As before: no dive, no design (and the day's place is given back).
+                await db.exec('DELETE FROM designs WHERE id=$1', [id]).catch((e) => log.warn('[OpenVibe.Design] design without its dive not removed:', e.message));
+                throw err;
+            }
+        }
         // A signed-in maker's new design is Only me until its Share sheet says otherwise (a guest's is its key).
         if (sharing && owner) await sharing.register(id, owner).catch((err) => log.warn('[OpenVibe.Design] share row not registered:', err.message));
         run(id).catch(err => log.warn('[OpenVibe.Design] generation:', err.message));
@@ -643,6 +667,37 @@ function createDesigns({ s, ai, bench = null, catalog, config = {}, log = consol
         return { changed: true, ...(await read(id, owner, key, viewer)) };
     }
 
+    /**
+     * The person's own file: one version of the working frame as a plain HTML document, in the look the canvas
+     * shows. Whoever may edit the design gets it (its owner, the guest's secret key, a share editor); a read-only
+     * share does not. The version the canvas shows now is the default; `seq` picks any earlier one, since nothing
+     * is deleted. The file carries the canvas's own CSP, so opened anywhere it makes no request.
+     */
+    async function exportHtml({ id, owner, key, viewer = null, seq = null }) {
+        const d = await row(id, owner, key, viewer, true);
+        if (d.kind === 'element') throw fail(409, 'design.element_not_html', 'An element is a recipe, not a page; open the element preview instead.');
+        const p = await pickRow(id);
+        if (!p) throw fail(409, 'design.no_pick', 'Pick a frame first: the working frame is what you download.');
+        const asked = seq != null && seq !== '';
+        if (asked && !/^[1-9]\d{0,5}$/.test(String(seq))) throw fail(422, 'design.invalid_version', 'Ask for a version by its number.');
+        const want = asked ? Number(seq) : Number(p.current_seq);
+        const version = await versionRow(id, want);
+        let html = version ? version.html : null;
+        // A pick saved before versions were kept has no version 1 row yet; its working frame is the variant itself.
+        if (html == null && !asked) {
+            const variant = d.variants[Number(p.variant_index)];
+            if (variant && variant.status === 'done') html = variant.html || '';
+        }
+        if (html == null) throw fail(404, 'design.version_not_found', 'That version is not part of this design.');
+        const selected = await lookTheme(d);
+        // The charset and the policy come first, before any tag of the frame: a browser starts <head> for them there,
+        // whereas after the frame's own <head> tag they could land in <body> (text before it), where a CSP meta is ignored.
+        const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${FILE_CSP}">`;
+        const body = wrap(html, selected.variables || {}).replace(/<meta\b[^>]*charset[^>]*>/gi, '').replace(/^<!doctype html>/i, '');
+        const file = `<!doctype html>${head}${body}`;
+        return { html: file, seq: want, filename: `openvibe-design-${String(d.id).replace(/[^A-Za-z0-9_-]/g, '')}-v${want}.html` };
+    }
+
     async function setTheme(id, themeId, owner, key, viewer = null) {
         await row(id, owner, key, viewer, true);
         const selected = await theme(themeId);
@@ -794,8 +849,8 @@ function createDesigns({ s, ai, bench = null, catalog, config = {}, log = consol
         return out;
     }
 
-    return { create, read, setTheme, recent, thumbnail, resume, theme, pick, chatEdit, clickEdit, versions, undo, redo, chatEditLimit, publish,
+    return { create, read, setTheme, recent, thumbnail, resume, theme, pick, chatEdit, clickEdit, versions, undo, redo, chatEditLimit, publish, exportHtml,
         elementDraft, tweakElement, elementOf, simulate, rememberHandoff, importElement };
 }
 
-module.exports = { createDesigns, wrap, tokenCss, themeCss, themePrompt, editPrompt };
+module.exports = { createDesigns, wrap, tokenCss, themeCss, themePrompt, editPrompt, FILE_CSP };
