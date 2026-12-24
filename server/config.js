@@ -135,6 +135,15 @@ function load(env = process.env) {
         // OpenVibe.Bot: a crowd mixer's listing opens Bot to use it on a robot (its own replay, then the owner's pick).
         bot: { publicUrl: trim(env.OV_BOT_URL || 'https://openvibe.bot') },
 
+        // OpenVibe.Actor: the gallery's Agents read Actor's signed-out list of public blueprints, and each card opens that
+        // version on Actor. Off unless DESIGN_GALLERY_AGENTS=1 (plan 254).
+        actor: {
+            url: trim(env.OV_ACTOR_INTERNAL_URL || 'http://127.0.0.1:4950'),
+            publicUrl: trim(env.OV_ACTOR_URL || 'https://openvibe.actor'),
+            galleryAgents: env.DESIGN_GALLERY_AGENTS === '1',
+            timeoutMs: 3000,
+        },
+
         // OpenVibe.Bench: Design creates tasks with its service token. A round uses its creator's Network token
         // so Bench can enforce personal budgets and prevent voting on one's own round.
         bench: {

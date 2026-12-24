@@ -83,6 +83,25 @@ const components = require('openvibe-shared/components');
             assert.strictEqual((await call('openvibe_design_audit_page', { url: 'x' })).isError, true);
             delete t.ctx.readPage;
         });
+        await check('the page audit\'s description names every check the audit runs (plan 148: the stand-in marks)', async () => {
+            const { description } = (await send('tools/list')).json().result.tools.find(x => x.name === 'openvibe_design_audit_page');
+            // How the description says each check. A check the audit adds without a line here, or a description that drops
+            // one, fails. blank-glyphs is #621's check: it only counts once the audit runs it.
+            const says = {
+                'viewport': /the viewport/, 'native-controls': /native controls/, 'load-more': /Load more buttons/,
+                'img-alt': /pictures without alt/, 'unnamed-buttons': /unnamed buttons/, 'blank-glyphs': /icons that draw nothing/,
+                'icon-fonts': /icon fonts/, 'spinners': /spinners/, 'text-arrows': /typed arrows/,
+                'stand-in-marks': /product marks drawn as a generic stand-in \(the bare "V" or a plain shape/,
+                'fake-content': /filler content/, 'tiny-text': /text under 12 px/, 'literal-colours': /literal colours/,
+                'lang-title': /the language and the title/,
+            };
+            const { checked } = require('../server/review/page-audit').auditHtml('<html></html>');
+            assert.ok(checked.includes('stand-in-marks'));
+            for (const id of checked) {
+                assert.ok(says[id], `the test knows how the description says ${id}`);
+                assert.match(description, says[id], `the description names ${id}`);
+            }
+        });
         await check('the icon tools (plan L50 step 6): search by any word or set\'s name, an SVG, code to paste, a migration', async () => {
             const found = (await call('openvibe_design_icon_search', { query: 'settings', limit: 3 })).structuredContent;
             assert.strictEqual(found.icons[0].name, 'gear');
