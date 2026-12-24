@@ -9,6 +9,7 @@ const aliases = require('../glyphs/aliases');
 const ex = require('../glyphs/export');
 const formats = require('../glyphs/formats');
 const readiness = require('../typefaces/readiness');
+const { sourceFor } = require('../typefaces/source');
 
 const BASE = 'https://openvibe.design';
 const FORMATS = { svg: null, inline_svg: 'inlineSvg', jsx: 'jsx', data_uri: 'dataUri', css_mask: 'cssMask', android: 'vectorDrawable', esm: 'esModule' };
@@ -69,8 +70,8 @@ const TOOLS = [
     // not marked read only: they need a signed-in person, and the run is charged to that person's allowance.
     { name: 'openvibe_design_make_typeface', description: 'Draw a typeface from a description and return its glyph outlines, metrics and download links. Needs a signed-in person: the run is charged to their allowance.', inputSchema: schema(['prompt'], {
         prompt: { type: 'string', minLength: 3, maxLength: 600, description: 'The typeface you want, in words ("rounded geometric sans for a kids app").' },
-        baseFamily: { type: 'string', maxLength: 80, description: 'An open font family to start from, as in the font library.' },
-        name: { type: 'string', maxLength: 60, description: 'The name of the face.' },
+        baseFamily: { type: 'string', maxLength: 80, description: 'An open font family to start from, as in the font library (a family it does not carry is refused). The face takes its licence.' },
+        name: { type: 'string', maxLength: 60, description: 'The name of the face: not the base\'s name, nor another library font\'s.' },
     }) },
     { name: 'openvibe_design_make_vector', description: 'Draw one clean SVG from a prompt and return it, sanitised and ready to use. Needs a signed-in person: the run is charged to their allowance.', inputSchema: schema(['prompt'], {
         prompt: { type: 'string', minLength: 3, maxLength: 600, description: 'What to draw ("a paper plane folded from a single sheet").' },
@@ -180,12 +181,13 @@ async function callTool(name, args, ctx, req) {
             if (args.baseFamily !== undefined && (typeof args.baseFamily !== 'string' || args.baseFamily.length > 80)) return toolError('baseFamily is a string of at most 80 characters.');
             if (args.name !== undefined && (typeof args.name !== 'string' || args.name.length > 60)) return toolError('name is a string of at most 60 characters.');
             try {
+                const source = await sourceFor({ fonts, base: args.baseFamily || null, name: args.name || null, prompt: args.prompt.trim() });
                 const drawn = await ctx.maker.drawTypeface({ owner: person, prompt: args.prompt.trim(),
-                    baseFamily: args.baseFamily || null, name: args.name || null });
+                    baseFamily: source.baseFamily, baseNote: source.baseNote, name: source.name, license: source.license });
                 const id = ctx.s.newId('typ');
                 const saved = await ctx.aiStore.saveTypeface({
                     id, owner: person, name: drawn.name, prompt: args.prompt.trim(),
-                    baseFamily: args.baseFamily || null, baseSource: await readiness.catalogSource(fonts, args.baseFamily || null),
+                    baseFamily: source.baseFamily, baseSource: readiness.baseSourceOf(source.base),
                     styleNotes: args.prompt.trim(),
                     glyphs: drawn.glyphs, metrics: drawn.metrics, provider: drawn.provider, model: drawn.model,
                     license: drawn.license, state: 'ready',

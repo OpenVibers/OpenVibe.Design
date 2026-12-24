@@ -284,11 +284,4 @@ function baseSourceOf(entry) {
     return { id: entry.id ? String(entry.id) : null, family: String(entry.family), license: String(entry.license), version: String(entry.version) };
 }
 
-/** The catalog entry a typeface named only by its base's family is drawn from, recorded as baseSourceOf says; null if none. */
-async function catalogSource(fonts, family) {
-    if (!family || !fonts) return null;
-    const all = await fonts.list().catch(() => null);
-    return baseSourceOf(Array.isArray(all) ? all.find((f) => f.family === String(family)) : null);
-}
-
-module.exports = { evaluate, baseSourceOf, catalogSource, reusesName, OUTPUT_LICENCES, DRIFT, SAME };
+module.exports = { evaluate, baseSourceOf, reusesName, OUTPUT_LICENCES, DRIFT, SAME };

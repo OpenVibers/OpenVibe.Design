@@ -294,6 +294,8 @@ const fakeAi = () => ({
     try {
         const user = t.network.addUser('ada');
         const other = t.network.addUser('bob');
+        // Each face drawn spends runs of its own; this one has its own day's allowance.
+        const agent = t.network.addUser('cy');
 
         await check('migration-number: the migrated database has ai_typefaces.base_source', async () => {
             const rows = await t.store.db.many(`SELECT column_name FROM information_schema.columns WHERE table_name = 'ai_typefaces' AND column_name = 'base_source'`);
@@ -323,10 +325,34 @@ const fakeAi = () => ({
         });
 
         await check('a face said to be based on a font outside the open library cannot pass the licence check', async () => {
+            // A new one is refused before it is drawn (server/typefaces/source.js) ...
             const made = await t.get('/api/v1/typefaces', { as: user, method: 'POST', json: { prompt: 'like a famous grotesk', baseFamily: 'Helvetica', name: 'Grotty' } });
-            assert.equal(made.status, 201, made.text);
-            const r = (await t.get('/api/v1/typefaces/' + made.json().id, { as: user })).json().readiness;
-            assert.equal(r.checks.find((c) => c.id === 'licence').ok, false);
+            assert.equal(made.status, 422, made.text);
+            // ... and one drawn before that rule, still in the database, is not ready.
+            const old = await t.ctx.aiStore.saveTypeface({ id: 'typ_old_grotty', owner: user.subject, name: 'Grotty', prompt: 'like a famous grotesk',
+                baseFamily: 'Helvetica', glyphs: goodGlyphs(), license: 'OFL-1.1', state: 'ready' });
+            assert.equal(old.baseSource, null);
+            const r = (await t.get('/api/v1/typefaces/typ_old_grotty', { as: user })).json().readiness;
+            const licence = r.checks.find((c) => c.id === 'licence');
+            assert.equal(licence.ok, false);
+            assert.match(licence.words, /not in the open font library/);
+        });
+
+        await check('provenance-name: the base the library check found is recorded, however it was named, on the API and on MCP', async () => {
+            for (const [baseFamily, name] of [['fira-sans', 'Gravel'], ['fira sans', 'Shingle']]) {
+                const api = await t.get('/api/v1/typefaces', { as: agent, method: 'POST', json: { prompt: 'a rounder fira', baseFamily, name } });
+                assert.equal(api.status, 201, api.text);
+                assert.equal(api.json().baseFamily, 'Fira Sans');
+                assert.deepEqual(api.json().baseSource, FIRA, baseFamily);
+            }
+            const tool = await t.get('/mcp', { as: agent, method: 'POST', json: { jsonrpc: '2.0', id: 1, method: 'tools/call',
+                params: { name: 'openvibe_design_make_typeface', arguments: { prompt: 'a rounder fira', baseFamily: 'fira-sans', name: 'Flint' } } } });
+            const result = tool.json().result;
+            assert.notEqual(result.isError, true, JSON.stringify(result));
+            const row = (await t.get('/api/v1/typefaces/' + result.structuredContent.id, { as: agent })).json();
+            assert.equal(row.baseFamily, 'Fira Sans');
+            assert.deepEqual(row.baseSource, FIRA);
+            assert.equal(row.readiness.checks.find((c) => c.id === 'licence').ok, true);
         });
 
         await check('provenance-name: the base is recorded when a face is drawn, and a changed or unreadable catalog makes it unknown', async () => {

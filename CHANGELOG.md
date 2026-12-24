@@ -50,6 +50,8 @@
   (a revision in the version string) with the outlines drawn. It also says the maker draws one style (Regular) only.
   The compiler now places each outline in whole font units, so a face drawn with decimals no longer drifts by a few
   units along each contour in its files; a digit beside a base's name (Inter2, Fira9 Sans) counts as reusing it.
+  The base recorded is the library entry the base and name check (`server/typefaces/source.js`) found, by slug or by
+  family in any case, on the form, the API and the MCP tool alike.
 - **/brand's Files row, checked in a browser** (plan 149): at 1280 px the file cards in one row are now one height
   (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
   the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,
@@ -65,6 +67,16 @@
   family.json says about the mark and the type); the server's openvibe-shared release is left out of the ZIP, so a
   Shared release that changes no brand file keeps the name and its bytes. The name is kept for good; an old version answers 404 with the current name, and
   `/brand/openvibe-brand.zip` always leads to the current one.
+- **A typeface starts from an open font, keeps its licence and gets its own name** (plan 289). When the maker draws a
+  typeface (the form, `POST /api/v1/typefaces` and the MCP tool), a base font the open library does not carry (such as
+  "Helvetica") is refused before a model run is spent; it was taken and labelled OFL. The face is offered under the
+  base's own licence (OFL, UFL or Apache), in the row and in the font file's name table; with no base it stays OFL. It
+  may not be called by the base's name or another library font's name, and a name made from the description leaves
+  the base's name out (`server/typefaces/source.js`). The maker lists each base's licence and says this under the
+  choice. `test/typeface-source.test.js` checks all three paths. A font library that cannot be read answers 503 and
+  spends no run (it was read as empty, so any name passed); a name that joins the base's words ("RobotoSlab",
+  "InterRounded") is the base's name; the API refuses a base or name that is not text, as MCP does; and redrawing a
+  letter of an older face runs the same base check and takes the base's licence.
 - **Your look: the Icons choice shows what you chose and what it really does** (plan 148). The three choices now
   follow your account's choice when it arrives after the page has loaded (they kept showing this device's old one, over
   a page already drawn the account's way). Each sample screen now sets the choice the way a real page does instead of
