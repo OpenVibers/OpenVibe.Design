@@ -30,6 +30,7 @@ function listen(handler) {
                 Promise.resolve(handler(req, raw, json, res)).catch((err) => json(500, { error: String(err && err.message) }));
             });
         });
+        server.keepAliveTimeout = 0; // only the client closes an idle connection (test/helpers/boot.js says why)
         server.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
         server.listen(0, '127.0.0.1', () => resolve({
             server,

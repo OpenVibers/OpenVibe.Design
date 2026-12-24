@@ -53,7 +53,11 @@ async function boot(opts = {}) {
     const built = await createApp({ config, store, log, now: opts.now, accountSend: opts.accountSend, random: opts.random, ai: opts.ai, publisher: opts.publisher, balance: opts.balance, createOptions: opts.createOptions,
         deepDive: opts.deepDive, deepDiveStore: opts.deepDiveStore, deepDiveAi: opts.deepDiveAi, proposals: opts.proposals, rulePr: opts.rulePr });
     await built.ctx.keys.ensure();
-    const server = await new Promise((resolve) => { const s = http.createServer(built.app); s.listen(0, '127.0.0.1', () => resolve(s)); });
+    // The test servers never close an idle connection on their own clock (keepAliveTimeout 0): only the client does,
+    // before it sends. With Node's 5 s default, a test that keeps the process busy past 5 s without a request (icons.test.js
+    // draws six at once in-process) had its next POST written into a socket the server reset that same moment: "fetch
+    // failed", ECONNRESET, on CI's slower runners only (Design #626). server/index.js sets its own 65 s for nginx.
+    const server = await new Promise((resolve) => { const s = http.createServer(built.app); s.keepAliveTimeout = 0; s.listen(0, '127.0.0.1', () => resolve(s)); });
     const base = `http://127.0.0.1:${server.address().port}`;
 
     const signIn = (user) => `design_at=${network.userToken(user)}`;

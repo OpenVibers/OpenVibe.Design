@@ -586,6 +586,7 @@ async function startBench({ network } = {}) {
         });
     });
 
+    server.keepAliveTimeout = 0; // only the client closes an idle connection (test/helpers/boot.js says why)
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
 
