@@ -3,6 +3,16 @@
 
 ## Unreleased — a plain Stop
 
+- **Icons: a way with nothing to run on is refused on the server too** (plan 147): `POST /api/v1/glyphs/draft` and
+  the /icons form check the chosen way against the same lists `GET /api/v1/glyphs/methods` and the page come from.
+  With no drawing model, Draw, Draw, measure, fix and Auto's fallback to a model answer 409
+  `design.glyph_way_unavailable` ("No model can draw icons here right now, so only exact shapes can be made …"),
+  before a guest's attempt or a person's day is counted and before any model is asked; an exact shape still works.
+  A picture now needs a drawing model for its line twin as well as an image model, and the methods list marks Draw
+  and Draw, measure, fix `available: false` when no drawing model is listed. A list that could not be read is no
+  longer kept for five minutes, and it is not taken for an empty one: when Exchange's catalogue or the person's own
+  models answer an error, time out or answer no list, the methods say so (`unread`), no way is refused for it and
+  AI's own route for the task draws it, as before.
 - **The token files carry the spacing, tap size and type** (plan 293): every file at `/tokens/<theme>.<ext>` (the
   DTCG JSON, CSS, Tailwind, Style Dictionary, Swift, Kotlin and Android XML) now has the kit's `space.*`, `size.*`
   (`size.tap` is 44), `type.size.*` and `type.weight.*`, read from openvibe-shared/tokens' scales. They had only the

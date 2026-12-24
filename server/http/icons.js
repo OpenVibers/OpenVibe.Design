@@ -68,15 +68,16 @@ function createIconRoutes(ctx) {
     const drafts = ctx.glyphDrafts || createGlyphDrafts({ db: s.db, ai, guests: guestCaps, referenceSearch, codes: config.codes || null });
     // The ways to draw (methods.js) and what each runs on: Exchange's models by kind and Codes' coding agents.
     const iconMethods = require('../glyphs/methods');
-    const methodOptions = (token = null) => iconMethods.options({ ai, codes: config.codes || null, log, token }).catch(() => ({ methods: iconMethods.METHODS, models: { draw: [], image: [], vision: [] }, harnesses: [] }));
+    const methodOptions = (token = null) => iconMethods.options({ ai, codes: config.codes || null, log, token }).catch(() => iconMethods.available({ methods: iconMethods.METHODS, models: { draw: [], image: [], vision: [] }, harnesses: [], unread: ['draw', 'image'] }));
     const tokenOf = (req) => req.token || (req.viewer && req.viewer.token) || null;
-    /** A request's way and picks, by id: each pick is looked up in the lists, never taken as given. */
+    /** A request's way and picks, by id: each pick is looked up in the lists, never taken as given. The lists go with
+     *  them (ways), so the draft is refused by the same lists the page offered from. */
     async function picksOf(body = {}, token = null) {
         const o = await methodOptions(token);
         const pick = (list, id) => (id ? list.find((m) => m.id === String(id)) || null : null);
         const method = iconMethods.METHOD_IDS.includes(String(body.method || '')) ? String(body.method) : 'auto';
         const harness = body.harness && o.harnesses.some((h) => h.id === String(body.harness)) ? String(body.harness) : null;
-        return { method, model: pick(o.models.draw, body.model), image: pick(o.models.image, body.image), judge: pick(o.models.vision, body.judge), harness };
+        return { method, model: pick(o.models.draw, body.model), image: pick(o.models.image, body.image), judge: pick(o.models.vision, body.judge), harness, ways: o };
     }
     const glyphPrice = ctx.glyphPrice || createGlyphPrice({ ai, log });
     // A guest (L50 step 5): a random id in an httpOnly cookie, stored only as a keyed hash; the address only as a hash
@@ -155,6 +156,7 @@ function createIconRoutes(ctx) {
             const prior = await s.db.many("SELECT id,status FROM glyph_drafts WHERE subject=$1 AND name=$2 AND status IN ('draft','approved') ORDER BY created_at DESC LIMIT 8", [subject, name]);
             if (prior.length) return { name, status: prior.some((d) => d.status === 'approved') ? 'approved' : 'pending',
                 draft_ids: prior.map((d) => d.id).sort(), created: false };
+            // No ways passed: a service never picks one; Auto runs on AI's own route for design.icon (not on the page).
             const out = await drafts.draft({ subject, name, sentence, service: true });
             if (!out.kept.length) throw Object.assign(new Error('No candidate passed the glyph checks.'), { status: 503 });
             return { name, status: 'pending', draft_ids: out.kept.map((d) => d.id).sort(), created: true };
@@ -306,7 +308,7 @@ function createIconRoutes(ctx) {
             guest = guestOf(req, res, { make: true });
         }
         try {
-            const picks = subject ? await picksOf(req.body || {}, tokenOf(req)) : { method: iconMethods.METHOD_IDS.includes(String((req.body || {}).method || '')) ? String(req.body.method) : 'auto' };
+            const picks = subject ? await picksOf(req.body || {}, tokenOf(req)) : { method: iconMethods.METHOD_IDS.includes(String((req.body || {}).method || '')) ? String(req.body.method) : 'auto', ways: await methodOptions(null) };
             const out = await drafts.draft({ subject, guest, name: (req.body || {}).name, sentence: (req.body || {}).sentence, choice: req.body.choice ? JSON.parse(req.body.choice) : null, ...picks, token: subject ? (req.token || (req.viewer && req.viewer.token) || null) : null });
             if (out.pending) return back(res, { drawing: out.pending.task, draw: String((req.body || {}).name || '') });
             back(res, { drafted: String(out.kept.length), draw: String((req.body || {}).name || '') });
@@ -330,7 +332,7 @@ function createIconRoutes(ctx) {
             return res.status(201).set('Cache-Control', 'private, no-store').json({ method: out.method, kept: out.kept, refused: out.refused });
         } catch (err) {
             if (!err.status || err.status >= 500) log.warn('[OpenVibe.Design] glyph API draft failed:', err && err.message);
-            return problem(res, req, err.status || 500, 'design.glyph_draft_failed', err.status && err.status < 500 ? err.message : 'The glyph could not be drafted.');
+            return problem(res, req, err.status || 500, /^design\./.test(String(err.code || '')) ? err.code : 'design.glyph_draft_failed', err.status && err.status < 500 ? err.message : 'The glyph could not be drafted.');
         }
     });
 

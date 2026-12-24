@@ -17,6 +17,8 @@ const ai = {
     enabled: true,
     text: async (req) => { asked.push(req); return { text: answer, provider: 'fake', model: 'fake-draw-1', run_id: 'run_1' }; },
     slotPlan: async () => ({ slots: [] }),
+    // One drawing model on Exchange, so the ways that draw are offered (and not refused).
+    exchangeCatalog: async ({ kind }) => ({ models: kind === 'chat' ? [{ slug: 'fake-draw-1', name: 'Fake draw', offers: [{ provider: 'fake', model: 'fake-draw-1' }] }] : [] }),
 };
 const form = (fields) => ({ body: new URLSearchParams(fields).toString(), headers: { 'content-type': 'application/x-www-form-urlencoded' } });
 
