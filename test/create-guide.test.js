@@ -10,6 +10,7 @@ const assert = require('assert');
 const { boot, check, done } = require('./helpers/boot');
 const { LIMITS } = require('../server/create/limits');
 const designView = require('../server/views/design');
+const { createDesigns } = require('../server/designs');
 
 const html = '<!doctype html><html><head><style>body{background:#ffffff;color:#222222}</style></head><body><h1>Design</h1></body></html>';
 const ai = {
@@ -71,6 +72,59 @@ function row(page, label) {
             const over = await t.get('/api/v1/designs', { json: { prompt: 'One too many', kind: 'page' }, origin: 'https://openvibe.design' });
             assert.equal(over.status, 429, over.text);
             assert.equal(over.json().code, 'design.daily_limit');
+        });
+
+        // The no-script form (and the form when the options did not answer) posts to /create: it takes every prompt
+        // the table allows, whatever its letters, and counts a line break as the textarea did.
+        const form = (prompt, ip) => t.get('/create', { body: new URLSearchParams({ prompt, kind: 'page' }).toString(), origin: 'https://openvibe.design',
+            headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': ip } });
+        await check('the form takes a prompt of the full length in any letters', async () => {
+            const r = await form('é'.repeat(LIMITS.prompt), '10.20.0.1');
+            assert.equal(r.status, 303, r.text);
+            const id = /\/d\/([^?]+)/.exec(r.headers.get('location'))[1];
+            assert.equal((await t.store.db.value('SELECT prompt FROM designs WHERE id=$1', [id])).length, LIMITS.prompt);
+            const over = await form('é'.repeat(LIMITS.prompt + 1), '10.20.0.1');
+            assert.equal(over.status, 422, 'one character more is still refused by the check, not by the body size');
+        });
+        await check('the form counts a line break as one character, as the textarea does', async () => {
+            const lines = Array(40).fill('x'.repeat(99)).join('\n');   // 40 × 99 + 39 = 3999 in the textarea
+            assert.ok(lines.length <= LIMITS.prompt);
+            const r = await form(lines.replace(/\n/g, '\r\n'), '10.20.0.2');   // as a browser sends it
+            assert.equal(r.status, 303, r.text);
+        });
+
+        // Creates sent at once by one guest or one account, with a theme catalogue slow to answer between the count
+        // and the write: the day still holds exactly the designs the page promises.
+        const quiet = { warn() {}, info() {}, log() {}, error() {} };
+        const slowCatalog = { ...t.ctx.catalog, list: async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); return t.ctx.catalog.list(); } };
+        const status = (p) => p.then(() => 201, (err) => { if (!err.status) throw err; return err.status; });
+        await check('a guest\'s creates sent at once stop at the daily limit', async () => {
+            const d = createDesigns({ s: t.store, ai, catalog: slowCatalog, config: t.config, log: quiet });
+            const go = (prompt) => status(d.create({ prompt, kind: 'page', ip: '10.20.0.3' }));
+            assert.equal(await go('first'), 201);
+            const out = await Promise.all([go('a'), go('b'), go('c')]);
+            assert.deepEqual(out.sort(), [201, 429, 429], out.join(' '));
+            assert.equal(Number(await t.store.db.value("SELECT COUNT(*) FROM designs WHERE guest_ip='10.20.0.3'")), LIMITS.designs_per_day.guest);
+        });
+        await check('an account\'s creates sent at once stop at the limit, and a refused one starts no deep dive', async () => {
+            const dives = [];
+            const deepDive = { create: async ({ owner }) => { dives.push(owner); return { research: { id: `rsh_${dives.length}` } }; },
+                wait: async () => null, get: async () => null, summary: async () => null };
+            const d = createDesigns({ s: t.store, ai, catalog: slowCatalog, config: t.config, log: quiet, deepDive });
+            const go = (prompt, research = null) => status(d.create({ prompt, kind: 'page', owner: 'usr_race', research }));
+            for (let i = 0; i < LIMITS.designs_per_day.account - 1; i++) assert.equal(await go(`made ${i}`), 201);
+            const dive = { mode: 'new', depth: 'quick', question: 'q' };
+            const out = await Promise.all([go('a', dive), go('b', dive), go('c', dive)]);
+            assert.deepEqual(out.sort(), [201, 429, 429], out.join(' '));
+            assert.equal(dives.length, 1, 'only the accepted create started a dive');
+            assert.equal(Number(await t.store.db.value("SELECT COUNT(*) FROM designs WHERE owner='usr_race'")), LIMITS.designs_per_day.account);
+            assert.equal(Number(await t.store.db.value("SELECT COUNT(*) FROM designs WHERE owner='usr_race' AND research_id='rsh_1'")), 1);
+        });
+        await check('a deep dive that does not start leaves no design and gives the day\'s place back', async () => {
+            const deepDive = { create: async () => { throw Object.assign(new Error('down'), { status: 503, code: 'deep_dive.depths', detail: 'down' }); } };
+            const d = createDesigns({ s: t.store, ai, catalog: t.ctx.catalog, config: t.config, log: quiet, deepDive });
+            assert.equal(await status(d.create({ prompt: 'p', kind: 'page', owner: 'usr_dive', research: { mode: 'new', depth: 'quick' } })), 503);
+            assert.equal(Number(await t.store.db.value("SELECT COUNT(*) FROM designs WHERE owner='usr_dive'")), 0);
         });
 
         await check('without the options (the catalogue did not answer) the page still shows the enforced numbers', async () => {

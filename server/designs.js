@@ -168,9 +168,13 @@ function createDesigns({ s, ai, bench = null, catalog, config = {}, log = consol
         const kindEntry = kindOf(kind);
         if (!prompt || prompt.length > LIMITS.prompt || !kindEntry)
             throw fail(422, 'design.invalid_input', `Provide a prompt up to ${LIMITS.prompt} characters and a valid kind.`);
-        const cutoff = new Date(now() - 86400000).toISOString();
-        const count = Number(await db.value(`SELECT COUNT(*) FROM designs WHERE ${owner ? 'owner' : 'guest_ip'}=$1 AND created_at >= $2::timestamptz`, [owner || ip, cutoff]));
-        if (count >= (owner ? LIMITS.designs_per_day.account : LIMITS.designs_per_day.guest)) throw fail(429, 'design.daily_limit', 'Daily design limit reached.');
+        // The designs a day (an account by account, a guest by address). Asked here to refuse early, and again under a
+        // lock with the INSERT below, so creates sent at once cannot all count the same day and all start runs.
+        const dailyMax = owner ? LIMITS.designs_per_day.account : LIMITS.designs_per_day.guest;
+        const usedToday = async (q) => Number(await q.value(`SELECT COUNT(*) FROM designs WHERE ${owner ? 'owner' : 'guest_ip'}=$1 AND created_at >= $2::timestamptz`,
+            [owner || ip, new Date(now() - 86400000).toISOString()]));
+        const overLimit = () => fail(429, 'design.daily_limit', 'Daily design limit reached.');
+        if (await usedToday(db) >= dailyMax) throw overLimit();
 
         // The look: the resolved theme variables when the caller read them from the theme centre or the
         // person's own themes, else the public theme (today's behaviour).
@@ -225,31 +229,44 @@ function createDesigns({ s, ai, bench = null, catalog, config = {}, log = consol
             paid_by: null, prefer: slot.prefer || null, pin: slot.pin === true,
             element: null, element_error: null, element_price: null, tweaks: null }));
         const id = s.newId('dsn'), editKey = owner ? null : random();
-        // "Research first": start the dive now, on the person's behalf, and point the design at it. The takes
-        // wait for the report in run(); an attached dive is not run or charged again.
+        // "Research first": start the dive on the person's behalf and point the design at it. The takes wait for the
+        // report in run(); an attached dive is not run or charged again. A new dive starts only once the design has
+        // its place in the day, so a create refused by the limit never starts one.
         let researchId = null;
+        let startDive = false;
         if (research) {
             if (!deepDive) throw fail(503, 'design.research_unavailable', 'Deep dives are not available here.');
-            if (research.mode === 'attach' && research.id) {
-                researchId = String(research.id);
-            } else if (owner) {
-                const started = await deepDive.create({ owner, question: research.question || prompt, depth: research.depth,
-                    sites: research.sites || [], targetId: id });
-                researchId = started.research.id;
-            } else {
-                throw fail(401, 'design.research_sign_in', 'Sign in to start a deep dive for this design.');
-            }
+            if (research.mode === 'attach' && research.id) researchId = String(research.id);
+            else if (owner) startDive = true;
+            else throw fail(401, 'design.research_sign_in', 'Sign in to start a deep dive for this design.');
         }
         const startRecord = start && typeof start === 'object' && !Array.isArray(start) ? start : {};
         const thumbnail = makeThumbnail({ kind, kindName: kindEntry.name, prompt,
             model: variants[0] ? (variants[0].name || variants[0].model) : null, variables: selected.variables || {} });
-        await db.exec(`INSERT INTO designs(id,prompt,kind,theme_id,variants,owner,guest_hash,guest_ip,created_at,updated_at,
-                frame,look,look_variables,models,start,source_design_id,estimate,thumbnail_svg,research_id)
-            VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9::timestamptz,$9::timestamptz,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15,$16::jsonb,$17,$18)`,
-        [id, prompt, kind, selected.id, JSON.stringify(variants), owner, editKey ? hash(editKey).toString('hex') : null,
-            owner ? null : ip, s.iso(), frame, lookId || selected.id, JSON.stringify(selected.variables || {}),
-            requested ? JSON.stringify(requested) : null, JSON.stringify(startRecord), sourceDesignId || null,
-            estimate ? JSON.stringify(estimate) : null, thumbnail, researchId]);
+        await db.tx(async (t) => {
+            // One create at a time per account or address: the next one waits here and then counts this design.
+            await t.value('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))::text', [`design.daily:${owner ? `owner:${owner}` : `guest:${ip}`}`]);
+            if (await usedToday(t) >= dailyMax) throw overLimit();
+            await t.exec(`INSERT INTO designs(id,prompt,kind,theme_id,variants,owner,guest_hash,guest_ip,created_at,updated_at,
+                    frame,look,look_variables,models,start,source_design_id,estimate,thumbnail_svg,research_id)
+                VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9::timestamptz,$9::timestamptz,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15,$16::jsonb,$17,$18)`,
+            [id, prompt, kind, selected.id, JSON.stringify(variants), owner, editKey ? hash(editKey).toString('hex') : null,
+                owner ? null : ip, s.iso(), frame, lookId || selected.id, JSON.stringify(selected.variables || {}),
+                requested ? JSON.stringify(requested) : null, JSON.stringify(startRecord), sourceDesignId || null,
+                estimate ? JSON.stringify(estimate) : null, thumbnail, researchId]);
+        });
+        if (startDive) {
+            try {
+                const started = await deepDive.create({ owner, question: research.question || prompt, depth: research.depth,
+                    sites: research.sites || [], targetId: id });
+                researchId = started.research.id;
+                await db.exec('UPDATE designs SET research_id=$2 WHERE id=$1', [id, researchId]);
+            } catch (err) {
+                // As before: no dive, no design (and the day's place is given back).
+                await db.exec('DELETE FROM designs WHERE id=$1', [id]).catch((e) => log.warn('[OpenVibe.Design] design without its dive not removed:', e.message));
+                throw err;
+            }
+        }
         // A signed-in maker's new design is Only me until its Share sheet says otherwise (a guest's is its key).
         if (sharing && owner) await sharing.register(id, owner).catch((err) => log.warn('[OpenVibe.Design] share row not registered:', err.message));
         run(id).catch(err => log.warn('[OpenVibe.Design] generation:', err.message));
