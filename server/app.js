@@ -44,6 +44,7 @@ const { createDesignApi } = require('./http/design-api');
 const { createDesigns } = require('./designs');
 const { createElementHandoff } = require('./elements/handoff');
 const { createGallery } = require('./elements/gallery');
+const { createAgentGallery } = require('./elements/agents');
 const { createDeepDiveAi } = require('./deepdive/ai');
 const { createDeepDiveStore } = require('./deepdive/store');
 const { createDeepDiveService } = require('./deepdive/service');
@@ -144,6 +145,8 @@ async function createApp(opts = {}) {
     const elementHandoff = opts.elementHandoff || createElementHandoff({ config, fetchImpl, log });
     // Elements and packs: the free gallery beside /create (owner correction: it lives here, not on Exchange).
     const gallery = opts.gallery || createGallery({ s, now, log });
+    // Agents on the gallery: Actor's public blueprints, read from Actor (off unless DESIGN_GALLERY_AGENTS=1).
+    const agentGallery = createAgentGallery({ config, fetchImpl, log, now });
     const accountData = accountDataLib.create({ db: s.db, log });
     const picks = opts.picks || require('./brand-picks').createBrandPicks({ db: s.db, now });
     const fonts = opts.fonts || createFontCatalog({ db: s.db, fetchImpl, now, log });
@@ -159,7 +162,7 @@ async function createApp(opts = {}) {
         : async () => { throw new Error('OV_OAUTH_CLIENT_SECRET is not set: Design cannot answer account events'); });
 
     const ctx = {
-        config, s, store: s, keys, sso, settings, stageArt, catalog, searchIndex, arena, bench, ai, jobs, designs, sharing, publisher, accountData, accountSend, elementHandoff, gallery, log, picks, fonts, watch, aiStore, maker, registry, createOptions, balance, deepDive, deepDiveStore, deepDiveAi, proposals, rulePr,
+        config, s, store: s, keys, sso, settings, stageArt, catalog, searchIndex, arena, bench, ai, jobs, designs, sharing, publisher, accountData, accountSend, elementHandoff, gallery, agentGallery, log, picks, fonts, watch, aiStore, maker, registry, createOptions, balance, deepDive, deepDiveStore, deepDiveAi, proposals, rulePr,
         random: opts.random || Math.random, now,
     };
 
