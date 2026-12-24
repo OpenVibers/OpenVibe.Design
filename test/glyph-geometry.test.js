@@ -3,6 +3,7 @@
 // generation system even more improved … regenerate icons that look fucked up like this, even if it's slight").
 //   • the shapes (gear, star, polygon, heart) are exact: every symmetry they mean scores 1, their box on the middle;
 //   • the check catches a hand-rounded gear and a heart whose sides differ by a tenth;
+//   • the search for a best centre gives the full count's scores without counting every centre in full;
 //   • the snap makes that heart exact, and leaves an exact drawing alone;
 //   • a draft is snapped, checked and kept best first, with its report;
 //   • POST /api/v1/glyphs/check and GET /api/v1/glyphs/shapes/:shape answer.
@@ -35,6 +36,27 @@ const OLD_HEART = '<path d="M11.9 20.3s-8.1-5.1-8.1-11.6a4.6 4.6 0 0 1 8.1-3A4.6
     assert.ok(gear.scores['8-fold'] < 0.9, `its teeth are uneven (${gear.scores['8-fold']})`);
     const heart = geometry.check(OLD_HEART, { expect: ['mirror ↔'] });
     assert.ok(heart.scores['mirror ↔'] < 0.995 && heart.flags.length, `the old heart is a little off (${heart.scores['mirror ↔']})`);
+
+    // The search for each symmetry's best centre stops counting a centre that can no longer beat the best one found
+    // (12-24: icons.test.js spent a minute measuring drafts and ran into the suite's 90 s on CI). The scores are the
+    // ones every centre counted in full gave, to the thousandth; the work, counted as the pixels it maps, is under
+    // 0.6 of that full count (60,650,336 for the old gear, 39,289,120 for the old heart).
+    {
+        const mapped = (markup, expect) => {
+            const floor = Math.floor;
+            let n = 0;
+            Math.floor = (x) => { n++; return floor(x); };
+            try { return { r: geometry.check(markup, { expect }), n }; } finally { Math.floor = floor; }
+        };
+        const g = mapped(OLD_GEAR, geometry.expectFor('gear'));
+        assert.deepStrictEqual(g.r.scores, { 'mirror ↔': 0.757, 'mirror ↕': 0.778, 'half turn': 0.89, 'quarter turn': 0.924, '5-fold': 0.722, '6-fold': 0.727,
+            '7-fold': 0.816, '8-fold': 0.845, '9-fold': 0.812, '10-fold': 0.77, '12-fold': 0.722 }, 'the old gear scores as it always has');
+        assert.ok(g.n < 0.6 * 60650336, `the gear's centres are not all counted in full (${g.n} pixels mapped)`);
+        const h = mapped(OLD_HEART, ['mirror ↔']);
+        assert.deepStrictEqual(h.r.scores, { 'mirror ↔': 0.986, 'mirror ↕': 0.507, 'half turn': 0.468, 'quarter turn': 0.627, '5-fold': 0.525, '6-fold': 0.484,
+            '7-fold': 0.495, '8-fold': 0.513, '9-fold': 0.536, '10-fold': 0.56, '12-fold': 0.61 }, 'the old heart scores as it always has');
+        assert.ok(h.n < 0.6 * 39289120, `the heart's centres are not all counted in full (${h.n} pixels mapped)`);
+    }
 
     // The snap makes a heart whose right side is 0.3 wider exact, and leaves an exact drawing alone.
     const NEAR_HEART = '<path d="M12 21.6s-9.3-5.7-9.3-13a5.3 5.3 0 0 1 9.3-3.6a5.3 5.3 0 0 1 9.6 3.6c0 7.3-9.6 13-9.6 13Z"/>';

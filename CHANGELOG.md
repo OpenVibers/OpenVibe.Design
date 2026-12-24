@@ -3,6 +3,12 @@
 
 ## Unreleased — a plain Stop
 
+- **Icons: measuring a drawing's symmetry is five times faster, with the same scores**: the search for each
+  symmetry's best centre counted every ink pixel at every centre it tried, both ways, building a pair of numbers per
+  pixel. It now works the mirror or turn out in place and stops counting a centre once the ink left could not beat
+  the best centre found. The scores are the same to the last bit (412 drawings, the whole set and nudged copies);
+  `test/icons.test.js` went from 87 s to 27 s here, after it had run into the suite's 90 s on CI and failed main
+  and #626 with it.
 - **Icons: a way with nothing to run on is refused on the server too** (plan 147): `POST /api/v1/glyphs/draft` and
   the /icons form check the chosen way against the same lists `GET /api/v1/glyphs/methods` and the page come from.
   With no drawing model, Draw, Draw, measure, fix and Auto's fallback to a model answer 409

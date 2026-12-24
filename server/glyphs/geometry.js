@@ -48,33 +48,47 @@ function dilate(m) {
     }
     return d;
 }
-const rotate = (deg, cx, cy) => { const r = (deg * Math.PI) / 180, co = Math.cos(r), si = Math.sin(r); return (x, y) => [cx + (x - cx) * co - (y - cy) * si, cy + (x - cx) * si + (y - cy) * co]; };
 const turnOf = (k) => (k === 'half turn' ? 180 : k === 'quarter turn' ? 90 : 360 / Number(k.split('-')[0]));
-function maps(k, cx, cy) {
-    if (k === 'mirror ↔') { const f = (x, y) => [2 * cx - x, y]; return [f, f]; }
-    if (k === 'mirror ↕') { const f = (x, y) => [x, 2 * cy - y]; return [f, f]; }
-    return [rotate(turnOf(k), cx, cy), rotate(-turnOf(k), cx, cy)];
-}
-function share(ink, d, f) {
+/**
+ * The share of ink that a map lands on ink (`d`, dilated). The map is a mirror about x = cx or y = cy, or a turn of
+ * `deg` about (cx, cy), worked out in the order a mirror or a turn has always been, so a score is the same to the last bit.
+ * It stops counting, and answers no more than `above`, once the ink left could not lift it above `above`: the
+ * search wants only a better centre, and most centres it tries are far worse (icons.test.js spent a minute here).
+ */
+function shareOf(ink, d, k, cx, cy, deg, above = -1) {
+    const total = ink.length / 2;
+    if (!total) return 0;
+    const mirrorX = k === 'mirror ↔', mirrorY = k === 'mirror ↕';
+    let co = 1, si = 0;
+    if (!mirrorX && !mirrorY) { const r = (deg * Math.PI) / 180; co = Math.cos(r); si = Math.sin(r); }
     let n = 0;
     for (let i = 0; i < ink.length; i += 2) {
-        const [u, v] = f(ink[i], ink[i + 1]); const x = Math.floor(u), y = Math.floor(v);
+        const x0 = ink[i], y0 = ink[i + 1];
+        const u = mirrorX ? 2 * cx - x0 : mirrorY ? x0 : cx + (x0 - cx) * co - (y0 - cy) * si;
+        const v = mirrorX ? y0 : mirrorY ? 2 * cy - y0 : cy + (x0 - cx) * si + (y0 - cy) * co;
+        const x = Math.floor(u), y = Math.floor(v);
         if (x >= 0 && y >= 0 && x < SIZE && y < SIZE && d[y * SIZE + x]) n++;
+        else if ((n + (ink.length - i - 2) / 2) / total <= above) return above;
     }
-    return ink.length ? n / (ink.length / 2) : 0;
+    return n / total;
 }
 function bestScore(ink, d, k, c) {
     let top = 0, at = c;
     // The wide searches look at every fourth ink pixel; the last one at all of it.
     const sparse = ink.filter((_, i) => (i >> 1) % 4 === 0);
+    const mirror = k === 'mirror ↔' || k === 'mirror ↕';
+    const turn = mirror ? 0 : turnOf(k);
     const search = (x0, y0, span, step, pts) => {
         top = 0;
         const from = at;
         for (let dx = -span; dx <= span + 1e-9; dx += step) for (let dy = -span; dy <= span + 1e-9; dy += step) {
             if ((k === 'mirror ↔' && dy) || (k === 'mirror ↕' && dx)) continue;
-            const [f, g] = maps(k, x0 + dx, y0 + dy);
-            const s = Math.min(share(pts, d, f), share(pts, d, g));
-            if (s > top) { top = s; at = [x0 + dx, y0 + dy]; }
+            const cx = x0 + dx, cy = y0 + dy;
+            // min(both ways) > top needs each way > top: the second is only counted when the first gets there.
+            const one = shareOf(pts, d, k, cx, cy, turn, top);
+            if (!(one > top)) continue;
+            const s = mirror ? one : Math.min(one, shareOf(pts, d, k, cx, cy, -turn, top));
+            if (s > top) { top = s; at = [cx, cy]; }
         }
         if (!top) at = from;
     };
