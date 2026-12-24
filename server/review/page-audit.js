@@ -15,12 +15,35 @@
  *                               counts: { high, medium, low }, note }
  */
 
+const { blankGlyphs } = require('./blank-glyphs');
+const { standInMarks } = require('./stand-in-marks');
+
 const RULES = 'https://openvibe.design/rules';
 const MAX_EXAMPLES = 3;
 
-const strip = (html) => String(html || '')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
+const STRIP = [/<!--[\s\S]*?-->/g, /<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi];
+/** The markup without comments, scripts, styles and templates, and where an offset in it was in the markup. */
+function stripped(html) {
+    let text = String(html || '');
+    const passes = [];
+    for (const re of STRIP) {
+        let out = '';
+        let last = 0;
+        const cuts = [];
+        for (const m of text.matchAll(re)) {
+            out += `${text.slice(last, m.index)} `;
+            last = m.index + m[0].length;
+            cuts.push([out.length, last - out.length]);
+        }
+        text = out + text.slice(last);
+        passes.unshift(cuts);
+    }
+    // Each pass's cuts are in order: the last one at or before p says how far p moved (a binary search, so a page of many
+    // cuts and many tags is not cuts × tags).
+    const shift = (cuts, p) => { let lo = 0; let hi = cuts.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (cuts[mid][0] <= p) lo = mid + 1; else hi = mid; } return lo ? cuts[lo - 1][1] : 0; };
+    const at = (i) => passes.reduce((p, cuts) => p + shift(cuts, p), i);
+    return { text, at };
+}
 const textOf = (fragment) => String(fragment || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 const attr = (tag, name) => { const m = new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag); return m ? (m[2] ?? m[3] ?? m[4] ?? '') : null; };
 const clip = (s, n = 120) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
@@ -31,7 +54,7 @@ const tucked = (tag) => cssToggle(tag) || /\sdata-ov-native\b|\shidden\b|aria-hi
 
 function auditHtml(html, { url = null } = {}) {
     const raw = String(html || '');
-    const page = strip(raw);
+    const { text: page, at: rawAt } = stripped(raw);
     const findings = [];
     const checked = [];
     const add = (f) => { if (f.count > 0) findings.push({ ...f, examples: (f.examples || []).slice(0, MAX_EXAMPLES).map((x) => clip(x)) }); };
@@ -40,9 +63,11 @@ function auditHtml(html, { url = null } = {}) {
     // OpenVibe's shared runtime on the page (11-17: the room check bounced Live's own home for what it draws). Shared's
     // navbar.js brings ov-forms.js, which takes every <select> (the native one kept under it, data-ov-native), and
     // ov-glyphs.js, which draws Font Awesome markup as OpenVibe glyphs and brand logos. Markup alone cannot see either.
-    const loads = (name) => new RegExp(`<script\\b[^>]*\\bsrc\\s*=\\s*["'][^"']*/${name}(\\.[a-f0-9]{6,})?\\.js\\b`, 'i').test(raw);
-    const sharedForms = loads('navbar') || loads('ov-forms');
-    const sharedGlyphs = loads('navbar') || loads('ov-glyphs');
+    // Only a script that runs counts: one in a comment, a template, <noscript> or of another type loads nothing, and
+    // navbar.js loads them only once the page starts it (OpenVibeNavbar.init, without glyphs: false or forms: false).
+    const icons = blankGlyphs(raw);
+    const sharedForms = icons.renderer.forms;
+    const sharedGlyphs = icons.renderer.glyphs;
 
     // A phone: the page says its width is the device's.
     checked.push('viewport');
@@ -77,9 +102,20 @@ function auditHtml(html, { url = null } = {}) {
         fix: 'Give an icon-only button aria-label (and title for the tooltip).', examples: unnamed });
 
     // OpenVibe's glyphs, drawn without a font; the mark for waiting; arrows drawn, not typed.
+    // A glyph that draws nothing (plan 148), read as the browser and Shared's renderers read it (server/review/blank-glyphs.js):
+    // a name the glyphs lack, a known one with no ov-glyphs.js on the page, a Font Awesome name no font or shim draws.
+    // What the element shows of its own (visible text, an <svg> or <img>) is its fallback, and then it is not blank.
+    checked.push('blank-glyphs');
+    const blank = icons.blank;
+    const blankAt = new Set(blank.map((b) => b.at));
+    const blankWhy = [...new Set(blank.map((b) => b.why))];
+    add({ id: 'blank-glyphs', rule: 'icons-draw-without-a-font', severity: 'high', count: blank.length, says: `${blank.length} icon${blank.length === 1 ? '' : 's'} that draw${blank.length === 1 ? 's' : ''} nothing: a name the glyphs do not have, or a font the page does not load.`,
+        fix: 'Name a glyph from openvibe.design/icons (it finds ours by any set\'s name), or give the element text of its own.', examples: blankWhy });
+
     checked.push('icon-fonts');
-    // A Font Awesome name that OpenVibe's glyph shim draws (data-ovg, data-ov-icon) is ours.
-    const iconFonts = tags(/<(i|span|link|script)\b[^>]*>/gi).filter((t) => !/\sdata-ov(g|-icon)\b/i.test(t)).filter((t) => /font-?awesome|\bfa-(solid|regular|brands|[a-z]+-[a-z])|\bfa\s+fa-|lucide|material-(icons|symbols)|bootstrap-icons|\bbi-[a-z]/i.test(t));
+    // A Font Awesome name that OpenVibe's glyph shim draws (data-ovg, data-ov-icon) is ours. A blank one is counted above,
+    // and only there: the element, not a twin of its markup elsewhere on the page.
+    const iconFonts = [...page.matchAll(/<(i|span|link|script)\b[^>]*>/gi)].filter((m) => !blankAt.has(rawAt(m.index))).map((m) => m[0]).filter((t) => !/&quot;|&#34;/.test(t)).filter((t) => !/\sdata-ov(g|-icon)\b/i.test(t)).filter((t) => /font-?awesome|\bfa-(solid|regular|brands|[a-z]+-[a-z])|\bfa\s+fa-|lucide|material-(icons|symbols)|bootstrap-icons|\bbi-[a-z]/i.test(t));
     // With ov-glyphs.js on the page a Font Awesome name is drawn as OpenVibe's glyph or brand logo: no font, only markup
     // still to write the network's way, which a release of the shim will stop reading.
     const faOnly = sharedGlyphs ? iconFonts.filter((t) => !/\bfa-(solid|regular|brands)\b|\bfab?\s+fa-/i.test(t)) : iconFonts;
@@ -92,6 +128,7 @@ function auditHtml(html, { url = null } = {}) {
     // A box named for a spinner that holds the mark itself (<div class="loading-spinner"><span class="ov-mark" …>) waits
     // the network's way.
     const spinners = [...page.matchAll(/<[a-z][a-z0-9-]*\b[^>]*class\s*=\s*["'][^"']*\b(spinner|loader|loading-spinner|fa-spin|animate-spin|lds-[a-z]+)\b[^"']*["'][^>]*>/gi)]
+        .filter((m) => !blankAt.has(rawAt(m.index)))
         .filter((m) => !/&quot;|&#34;/.test(m[0]) && !/^\s*<[a-z][a-z0-9-]*\b[^>]*class\s*=\s*["'][^"']*\bov-mark\b/i.test(page.slice(m.index + m[0].length, m.index + m[0].length + 300)))
         .map((m) => m[0]);
     add({ id: 'spinners', rule: 'no-spinners', severity: 'medium', count: spinners.length, says: `${spinners.length} spinner${spinners.length === 1 ? '' : 's'}: the only thing that goes round is the mark's own O.`,
@@ -100,6 +137,14 @@ function auditHtml(html, { url = null } = {}) {
     const arrows = [...page.matchAll(/<(button|a)\b[^>]*>([\s\S]{0,300}?)<\/\1>/gi)].filter((m) => /[→←↑↓↗↘»«]|->|<-/.test(textOf(m[2]))).map((m) => m[0]);
     add({ id: 'text-arrows', rule: 'glyphs-not-arrows', severity: 'low', count: arrows.length, says: `${arrows.length} arrow character${arrows.length === 1 ? '' : 's'} typed into buttons or links.`,
         fix: 'Draw the arrow with a glyph from the registry (data-ov-icon="arrow-right").', examples: arrows });
+    // A product shown by a stand-in: a mark name that falls back to the bare "V", or a plain shape glyph on a link to a
+    // product that has its own (plan 148; server/review/stand-in-marks.js).
+    checked.push('stand-in-marks');
+    const standIns = standInMarks(page);
+    add({ id: 'stand-in-marks', rule: 'two-icon-sets', severity: 'medium', count: standIns.length,
+        says: `${standIns.length} mark${standIns.length === 1 ? '' : 's'} drawn as a stand-in (the bare "V" or a plain shape) where a product's own mark belongs.`,
+        fix: 'Name a mark the set has (openvibe.design/icons lists them); a glyph name goes in data-ov-icon; a product link leads with its own glyph (glyphs.forApp).',
+        examples: standIns.map((s) => s.why) });
 
     // Words: real content, readable sizes, the page's language and title.
     checked.push('fake-content');
