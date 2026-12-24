@@ -65,6 +65,8 @@ function createService({ db, ai, store, config = {}, log = console, s, sharing =
     const perDay = Math.max(0, Number((config.aiMake && config.aiMake.perDay) || DEFAULT_PER_DAY) || 0);
     /** The Bold maker (plan 289): off unless DESIGN_AI_MAKE_BOLD is on. */
     const boldOn = Boolean(config.aiMake && config.aiMake.bold);
+    /** The people whose Bold is being drawn now (one process serves the site). */
+    const boldDrawing = new Set();
 
     /** The cap: how many runs this person has left today. */
     async function left(owner) {
@@ -284,12 +286,28 @@ function createService({ db, ai, store, config = {}, log = console, s, sharing =
         const chars = CHARSET.split('').filter((c) => regular.has(c)).join('');
         if (!chars) throw fail(422, 'ai.invalid_input', 'Draw the Regular first.');
         const runsNeeded = batches(chars).length;
-        if (await left(owner) < runsNeeded) throw fail(429, 'ai.capped', 'A Bold takes ' + runsNeeded + ' runs, and you do not have that many left today. More tomorrow.');
+        // One Bold at a time per person: a second click, or a retry after the page timed out, would otherwise draw it
+        // again beside the first and spend the runs twice.
+        const key = String(owner);
+        if (boldDrawing.has(key)) throw fail(409, 'ai.busy', 'A Bold is being drawn for you already. Open the typeface again in a minute.');
+        boldDrawing.add(key);
+        try {
+            if (await left(owner) < runsNeeded) throw fail(429, 'ai.capped', 'A Bold takes ' + runsNeeded + ' runs, and you do not have that many left today. More tomorrow.');
+            return await drawBoldRuns({ owner, face, regular, chars });
+        } finally {
+            boldDrawing.delete(key);
+        }
+    }
 
+    async function drawBoldRuns({ owner, face, regular, chars }) {
         const drawn = new Map();
         let provider = null, model = null, runs = 0;
-        for (const group of batches(chars)) {
-            const ask = async (extra = '') => {
+        const groups = batches(chars);
+        for (const [at, group] of groups.entries()) {
+            // The cap is checked before every run, the second asking too, so it never goes past the day's runs; a second
+            // asking only takes a run the batches still to come do not need.
+            const ask = async (extra = '', keepFor = 0) => {
+                if (await left(owner) < 1 + keepFor) return null;
                 await store.countRun(owner, 'typeface');
                 runs++;
                 const answer = await ai.text({
@@ -320,8 +338,11 @@ function createService({ db, ai, store, config = {}, log = console, s, sharing =
                 }
                 return whys;
             };
-            const whys = keep(await ask());
-            if (whys.length) keep(await ask('The last answer had problems: ' + whys.slice(0, 12).join('; ') + '. Draw those letters again, at the Regular\'s heights.'));
+            const first = await ask();
+            if (!first) throw fail(429, 'ai.capped', 'You have made ' + perDay + ' runs today. More tomorrow.');
+            const whys = keep(first);
+            const again = whys.length ? await ask('The last answer had problems: ' + whys.slice(0, 12).join('; ') + '. Draw those letters again, at the Regular\'s heights.', groups.length - at - 1) : null;
+            if (again) keep(again);
         }
         const glyphs = [...drawn.entries()].map(([char, g]) => ({ char, d: g.d, advance: g.advance, bounds: g.bounds }));
         if (!glyphs.length) throw fail(502, 'ai.refused', 'The model did not draw a Bold at the Regular\'s heights. Try again.');

@@ -112,7 +112,7 @@ const parse = (buf) => opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteO
             assert.match(page.text, /Draw the Bold/);
             assert.match(page.text, /action="\/fonts\/made\/[^"]+\/bold"/);
             assert.equal((await t.get('/fonts/made/' + id + '/bold', { as: other, ...form() })).status, 404);
-            assert.equal((await t.get('/api/v1/typefaces/' + id + '/bold', { as: other, method: 'POST', json: {} })).status, 404);
+            assert.equal((await t.get('/api/v1/typefaces/' + id + '/bold', { as: other, method: 'POST', json: {}, origin: 'https://openvibe.design' })).status, 404);
             const elsewhere = await t.get('/fonts/made/' + id + '/bold', { as: user, method: 'POST', body: '',
                 headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://evil.example' } });
             assert.equal(elsewhere.status, 403);
@@ -167,13 +167,114 @@ const parse = (buf) => opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteO
         });
 
         await check('the API draws a Bold and says whether it shares the heights', async () => {
-            const res = await t.get('/api/v1/typefaces/' + id + '/bold', { as: user, method: 'POST', json: {} });
+            const res = await t.get('/api/v1/typefaces/' + id + '/bold', { as: user, method: 'POST', json: {}, origin: 'https://openvibe.design' });
             assert.equal(res.status, 200, res.text);
             assert.equal(res.json().bold.ok, true, res.json().bold.words);
             assert.equal(res.json().runs, 4);
             assert.equal(res.json().boldGlyphs.length, res.json().glyphs.length);
         });
     } finally { await t.close(); }
+
+    // ── Late, twice, changed while it waited ──
+    // A fake model whose Bold answers can be held, broken or made to change the face while it draws.
+    const hooks = {};
+    const held = {
+        enabled: true,
+        text: async ({ prompt }) => {
+            const p = String(prompt);
+            const glyphs = {};
+            if (p.includes('Draw its Bold')) {
+                if (hooks.during) await hooks.during(p);
+                if (hooks.fail) { hooks.fail = false; throw Object.assign(new Error('upstream 503'), { status: 502 }); }
+                for (const c of asked(p)) glyphs[c] = c === 'C' && hooks.tallC ? (hooks.tallC = false, 'M100 0 L100 900 L480 900 L480 0 Z') : widen(LETTERS[c] || BLOCK);
+            } else {
+                for (const c of asked(p)) glyphs[c] = LETTERS[c] || BLOCK;
+            }
+            return { text: JSON.stringify({ glyphs }), provider: 'anthropic', model: 'claude-opus-5-5' };
+        },
+    };
+    const u = await boot({ ai: held, env: { DESIGN_AI_MAKE_BOLD: '1', DESIGN_AI_MAKE_PER_DAY: '8' } });
+    try {
+        const user = u.network.addUser('cy');
+        const runs = async () => Number(await u.store.db.value('SELECT COUNT(*) FROM ai_make_runs WHERE owner = $1', [user.subject]));
+        const fresh = async () => {
+            await u.store.db.exec('DELETE FROM ai_make_runs');
+            const made = await u.get('/fonts/make', { as: user, ...form({ prompt: 'a plain sans', name: 'Plain Sans' }) });
+            assert.equal(made.status, 303, made.text);
+            return made.headers.get('location').split('/').pop();
+        };
+        const api = (id, extra = {}) => u.get('/api/v1/typefaces/' + id + '/bold', { as: user, method: 'POST', json: {}, origin: 'https://openvibe.design', ...extra });
+
+        await check('a second asking never takes the person past the day\'s runs', async () => {
+            const id = await fresh();
+            assert.equal(await runs(), 4, 'the Regular took four of the eight');
+            hooks.tallC = true;
+            const res = await u.get('/fonts/made/' + id + '/bold', { as: user, ...form() });
+            assert.equal(res.status, 303, res.text);
+            assert.equal(await runs(), 8, 'four batches, and no fifth run for the tall C');
+            const row = (await u.store.db.many('SELECT bold_glyphs FROM ai_typefaces WHERE id = $1', [id]))[0];
+            assert.ok(row.bold_glyphs.length > 0 && !row.bold_glyphs.some((g) => g.char === 'C'), 'the tall C is not kept');
+        });
+
+        await check('a second click while the Bold is drawn is refused, and spends nothing', async () => {
+            const id = await fresh();
+            let entered, release;
+            const inside = new Promise((r) => { entered = r; });
+            const gate = new Promise((r) => { release = r; });
+            hooks.during = async () => { hooks.during = null; entered(); await gate; };
+            const first = u.get('/fonts/made/' + id + '/bold', { as: user, ...form() });
+            await inside;
+            const second = await u.get('/fonts/made/' + id + '/bold', { as: user, ...form() });
+            const twin = await api(id);
+            release();
+            assert.equal((await first).status, 303);
+            assert.equal(second.status, 409, second.text);
+            assert.equal(twin.status, 409, twin.text);
+            assert.equal(await runs(), 8, 'the Regular\'s four and one Bold\'s four');
+        });
+
+        await check('an upstream that fails frees the person to try again', async () => {
+            const id = await fresh();
+            hooks.fail = true;
+            const broken = await api(id);
+            assert.equal(broken.status, 502, broken.text);
+            await u.store.db.exec('DELETE FROM ai_make_runs');
+            const again = await api(id);
+            assert.equal(again.status, 200, again.text);
+        });
+
+        await check('a face deleted while its Bold was drawn is not found, not drawn', async () => {
+            let id = await fresh();
+            hooks.during = async () => { hooks.during = null; await u.store.db.exec('DELETE FROM ai_typefaces WHERE id = $1', [id]); };
+            const res = await api(id);
+            assert.equal(res.status, 404, res.text);
+            id = await fresh();
+            hooks.during = async () => { hooks.during = null; await u.store.db.exec('DELETE FROM ai_typefaces WHERE id = $1', [id]); };
+            assert.equal((await u.get('/fonts/made/' + id + '/bold', { as: user, ...form() })).status, 404);
+        });
+
+        await check('the API\'s check is of the face as stored, after the Regular changed while it drew', async () => {
+            const id = await fresh();
+            hooks.during = async () => {
+                hooks.during = null;
+                const row = (await u.store.db.many('SELECT glyphs FROM ai_typefaces WHERE id = $1', [id]))[0];
+                const glyphs = row.glyphs.map((g) => (g.char === 'E' ? { ...g, bounds: { ...g.bounds, y2: 800 } } : g));
+                await u.store.db.exec('UPDATE ai_typefaces SET glyphs = $2::jsonb WHERE id = $1', [id, JSON.stringify(glyphs)]);
+            };
+            const res = await api(id);
+            assert.equal(res.status, 200, res.text);
+            assert.equal(res.json().bold.ok, false, 'E is 800 tall in the Regular now');
+            assert.match(res.json().bold.words, /E \(its top is at 700, the Regular's at 800\)/);
+        });
+
+        await check('the API, like the form, refuses a cookie post from another origin before any run', async () => {
+            const id = await fresh();
+            const res = await u.get('/api/v1/typefaces/' + id + '/bold', { as: user, method: 'POST', body: '',
+                headers: { 'content-type': 'text/plain', origin: 'https://evil.openvibe.design', 'sec-fetch-site': 'same-site' } });
+            assert.equal(res.status, 403, res.text);
+            assert.equal(await runs(), 4, 'only the Regular\'s runs');
+        });
+    } finally { await u.close(); }
 
     done();
 })();

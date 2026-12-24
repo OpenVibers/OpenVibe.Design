@@ -221,7 +221,9 @@ function createTypefaceRoutes(ctx) {
         const owner = subjectOf(req);
         try {
             const drawn = await maker.drawBold({ owner, face: row });
-            await store.saveBold({ id: row.id, owner, glyphs: drawn.glyphs, model: drawn.model });
+            // The face may have been deleted while the model drew: then there is nothing to show it on.
+            const saved = await store.saveBold({ id: row.id, owner, glyphs: drawn.glyphs, model: drawn.model });
+            if (!saved) return res.status(404).type('text/plain').send('Not found.');
             return res.redirect(303, '/fonts/made/' + encodeURIComponent(row.id) + '#bold');
         } catch (err) {
             return res.status(err.status || 500).type('text/plain').send(plainError(err));
@@ -230,6 +232,9 @@ function createTypefaceRoutes(ctx) {
 
     r.post('/api/v1/typefaces/:id/bold', express.json({ limit: '1kb' }), async (req, res) => {
         if (!maker.boldOn) return res.status(404).json({ error: 'Not found.' });
+        // It needs no body, so a plain cross-origin post could start it with the session cookie: the same Origin check
+        // as the form (a Bearer caller is not a cookie write and passes).
+        if (!writeAllowed(req, config)) return res.status(403).json({ error: 'Open this on openvibe.design.' });
         const owner = subjectOf(req);
         if (!owner) return res.status(401).json({ error: 'Sign in to draw a Bold on openvibe.design.' });
         const row = await store.typeface(req.params.id, owner);
@@ -237,7 +242,9 @@ function createTypefaceRoutes(ctx) {
         try {
             const drawn = await maker.drawBold({ owner, face: row });
             const saved = await store.saveBold({ id: row.id, owner, glyphs: drawn.glyphs, model: drawn.model });
-            return res.json({ ...saved, bold: drawn.check, runs: drawn.runs });
+            if (!saved) return res.status(404).json({ error: 'Not found.' });
+            // The check is of what is stored now: the Regular may have been redrawn while the Bold was drawn.
+            return res.json({ ...saved, bold: boldCheck.sharesHeights(saved.glyphs, saved.boldGlyphs), runs: drawn.runs });
         } catch (err) {
             return res.status(err.status || 500).json({ error: plainError(err) });
         }
