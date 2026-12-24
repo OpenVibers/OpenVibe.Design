@@ -56,6 +56,14 @@
   (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
   the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,
   44 px targets, "Download all" is the ZIP family.json names, and every card downloads.
+- **Icon references say what their licence allows** (plan 291). Each reference the glyph drafter finds is labelled
+  from its licence: credit the author, no credit needed, no commercial use, keeps its own licence, no changes allowed,
+  or rights unknown. Only a reference whose licence lets a changed copy become MIT is named to the model; the others
+  stay on the review list as look-only, and a licence nobody listed is never read as an open one. Each draft keeps how
+  the lookup went (`references_lookup`: found, empty, withheld, unavailable or not asked), so the review list says
+  when the search did not answer, found none, or found icons that named no licence, instead of showing nothing for
+  all three. `GET /api/v1/glyphs/drafts` carries each reference's `rights` and the lookup; drafts from before show
+  their references alone.
 - **The brand is one versioned family** (plan 149): `GET /brand/family.json` lists every file /brand offers (the
   mark's SVGs, the kit's pictures, the motion, the brand face and the app icon) with its revision, its size and an
   address that carries the revision, plus one version for the whole family and the openvibe-shared release it came
