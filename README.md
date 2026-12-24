@@ -233,8 +233,8 @@ Part of the [OpenVibe network](https://openvibe.network). Built in the open by
 [OpenVibers](https://github.com/OpenVibers).
 
 <!-- versions:start -->
-- openvibe-contracts: v0.490.0
-- openvibe-sdk: v0.237.0
-- openvibe-shared: v4.492.0
+- openvibe-contracts: v0.493.0
+- openvibe-sdk: v0.242.0
+- openvibe-shared: v4.502.0
 - openvibe-publishing: v1.12.3
 <!-- versions:end -->

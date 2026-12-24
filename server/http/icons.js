@@ -16,6 +16,8 @@
  *                                       the regular also ov-glyphs.<ext>), the sprite, the CSS, the code points, and
  *                                       ov-glyphs-svg.zip with every glyph
  *   GET  /icons/font-awesome-alternative  how to switch, and what keeps working
+ *   GET  /icons/marks                   each live site's ring mark, glyph and solid twin (plan 292); as data at
+ *                                       GET /api/v1/glyphs/marks
  *   GET  /icons/migrate, POST /icons/migrate   paste a page or code: every Font Awesome, Lucide, Material or MUI icon in
  *                                       it with its OpenVibe twin (L50 step 4); POST /api/v1/glyphs/migrate as data
  *   GET  /icons/kit, POST /icons/kit    pick glyphs, get a font with only those (WOFF2, TTF, CSS, code points) as a ZIP
@@ -25,6 +27,8 @@
  *   POST /icons/drafts/:id/review       an admin approves or rejects one (same-origin form)
  *   GET  /api/v1/glyphs                 the registry as data; ?names=a,b,fa-c (up to 120) for just those, with solids
  *   GET  /api/v1/glyphs/parity          every font file (WOFF2, TTF, OTF) checked against each glyph's code point and outline, from its bytes
+ *   GET  /api/v1/glyphs/parity/exports  the npm packages, Android file, favicon SVG and sprite checked against the code
+ *                                       points (server/glyphs/export-parity.js); open, cached for a day
  *   GET  /api/v1/glyphs/drafts          approved drafts, for openvibe-shared to take in (an admin may ask for others)
  */
 const express = require('express');
@@ -44,6 +48,10 @@ const { createReferenceSearch } = require('../glyphs/references');
 const { suggest } = require('../glyphs/suggest');
 const { createGlyphPrice } = require('../glyphs/price');
 const formats = require('../glyphs/formats');
+const { siteMarks } = require('../glyphs/site-marks');
+const { siteMarksPage } = require('../views/site-marks');
+const SHARED_VERSION = require('openvibe-shared/package.json').version;
+const CONTRACTS_VERSION = require('openvibe-contracts/package.json').version;
 const fs = require('fs');
 const path = require('path');
 
@@ -181,6 +189,10 @@ function createIconRoutes(ctx) {
 
     r.get('/icons/font-awesome-alternative', (req, res) => send(res, 200, faAlternativePage({ base: baseUrl() }), { viewer: req.viewer }));
 
+    // The site mark receipt (plan 292): each live site's ring mark, glyph and solid twin in the packages this build pins.
+    r.get('/icons/marks', (req, res) => send(res, 200, siteMarksPage({ receipt: siteMarks(), shared: SHARED_VERSION }), { viewer: req.viewer }));
+    r.get('/api/v1/glyphs/marks', (req, res) => res.set(OPEN).set('Cache-Control', 'public, max-age=3600').json({ shared: SHARED_VERSION, contracts: CONTRACTS_VERSION, ...siteMarks() }));
+
     // Switching from another set (L50 step 4). The text is only read, never stored, fetched from or run.
     const bigForm = express.urlencoded({ extended: false, limit: '450kb' });
     r.get('/icons/migrate', (req, res) => send(res, 200, migratePage({ base: baseUrl() }), { viewer: req.viewer }));
@@ -225,6 +237,11 @@ function createIconRoutes(ctx) {
         const p = Object.prototype.hasOwnProperty.call(ex.PACK, file) && ex.PACK[file];
         if (!p) return next();
         res.type(p.type).attachment(file).sendFile(p.path, (err) => { if (err && !res.headersSent) next(); });
+    });
+
+    // Every export beside the fonts against the one code-point list: what each lacks, adds or draws differently.
+    r.get('/api/v1/glyphs/parity/exports', (_req, res) => {
+        res.set(OPEN).set('Cache-Control', 'public, max-age=86400').json(require('../glyphs/export-parity').current());
     });
 
     // The glyphs as npm packages (server/glyphs/npm.js): npm i https://openvibe.design/icons/npm/openvibe-icons-react.tgz
