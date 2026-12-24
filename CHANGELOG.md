@@ -25,6 +25,15 @@
   (`server/create/limits.js`): `designs.create()` enforces them, `GET /api/create/options` now answers them with the
   designs a day (guest 2, signed in 10), and the page and its sign-in note read them, where the note and the server
   each wrote their own numbers before.
+- **A stream overlay is checked before it goes on air** (plan 288): `server/overlays/lint.js` reads an OBS scene,
+  stinger or alert from its own CSS in a theme's exported colours. Text on a see-through overlay is laid over a
+  synthetic scene (black, white, grey, a green field, a bright sky) and must read 4.5:1 on the weakest frame (3:1 when
+  large). A missing, unreadable or gradient colour (a background picture, gradient text by its fill) is unassessed,
+  never a pass. Motion, animations and transitions, inline style attributes too, is held to a budget: loops of 4 s or
+  more, no flash, no spin, transform and opacity only, a one-shot that settles in time (a staggered part counts its
+  delay), and a reduced-motion or Off rule that holds a declaration. A timing it cannot read (calc()), keyframes or a
+  linked sheet it does not have are unassessed. `node scripts/overlay-lint.js <theme> <kind> <file>` prints the report.
+  Run on Live's real pages, Paper's alert name reads 4.2:1 over a black frame. Nothing is switched on.
 - **/brand's Files row, checked in a browser** (plan 149): at 1280 px the file cards in one row are now one height
   (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
   the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,
