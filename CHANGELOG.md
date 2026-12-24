@@ -3,6 +3,12 @@
 
 ## Unreleased — a plain Stop
 
+- **The token files carry the spacing, tap size and type** (plan 293): every file at `/tokens/<theme>.<ext>` (the
+  DTCG JSON, CSS, Tailwind, Style Dictionary, Swift, Kotlin and Android XML) now has the kit's `space.*`, `size.*`
+  (`size.tap` is 44), `type.size.*` and `type.weight.*`, read from openvibe-shared/tokens' scales. They had only the
+  colours, motion, corners and the mark, while the /tokens page and its code already said every theme carries these.
+  Nothing was renamed; the names are only added. A test reads every value back out of all seven files, for every
+  built-in theme and a community one.
 - **Create says what it allows, from the numbers the server checks** (plan 150): /create now ends with three steps
   to start, a limits table and three short questions with their FAQPage data, all drawn by openvibe-shared's
   showcase (`steps`, `limits`, `faq`, `faqJsonLd`) and readable without JavaScript. The limits live in one place
