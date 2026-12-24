@@ -41,7 +41,7 @@ function sample(glyphs) {
 
 /** The maker: describe a face, start from an open one. */
 function make({ bases = [], mine = [], signedIn = false, left = 0, perDay = 0 } = {}) {
-    const options = bases.map((b) => '<option value="' + esc(b.id) + '">' + esc(b.family) + ' — ' + esc(b.category) + '</option>').join('');
+    const options = bases.map((b) => '<option value="' + esc(b.id) + '">' + esc(b.family) + ' — ' + esc(b.category) + ' · ' + esc(b.license) + '</option>').join('');
     // Each typeface you made is shown in itself: "Aa" drawn from its own stored outlines (validated paths, font units,
     // baseline at 0), so the list reads as a shelf of faces, not a list of names (Opus's design pass, 11-08).
     const owned = mine.length
@@ -55,12 +55,13 @@ function make({ bases = [], mine = [], signedIn = false, left = 0, perDay = 0 } 
               + '<textarea id="tf-prompt" name="prompt" required maxlength="600" placeholder="rounded geometric sans for a kids\' app, high x-height, open apertures"></textarea>'
               + '<label for="tf-name">Name it <small>optional</small></label><input id="tf-name" name="name" maxlength="60" placeholder="Bubble Sans">'
               + '<label for="tf-base">Start from an open font <small>optional</small></label><select id="tf-base" name="base" data-ov-native><option value="">No base, just the description</option>' + options + '</select>'
+              + '<p class="tf-cap">Your typeface keeps the base font\'s licence and needs a name of its own.</p>'
               + '<button type="submit">Draw the typeface</button>'
               + '<p class="tf-cap">' + esc(perDay) + ' model runs a day. You have ' + esc(left) + ' left today.</p></form>'
             : '<p class="tf-signin"><a href="/auth/login">Sign in</a> to draw a typeface. The runs are charged to your own allowance.</p>')
         + owned
         + '</div>';
-    return layout({ title: 'AI Typeface Generator: Describe & Download', description: 'Describe a typeface and the model draws it: the outlines, a WOFF2 and an OTF, under the SIL Open Font License.',
+    return layout({ title: 'AI Typeface Generator: Describe & Download', description: 'Describe a typeface and the model draws it: the outlines, a WOFF2 and an OTF, under the open licence of the font it starts from.',
         path: '/fonts/make', active: '/fonts', styles: STYLES, body });
 }
 
