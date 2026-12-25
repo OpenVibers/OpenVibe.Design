@@ -121,7 +121,8 @@ function createTypefaceRoutes(ctx) {
         const compiled = await require('../typefaces/compile').compile({
             familyName: row.name, glyphs: row.glyphs, license: row.license, model: row.model, designer: 'Made on OpenVibe.Design',
         }).catch(() => null);
-        return page(res, 200, views.specimen({ face: row, compiled, chars: maker.CORE }), req.viewer,
+        const small = require('../typefaces/small-sizes').ofCompiled(compiled);
+        return page(res, 200, views.specimen({ face: row, compiled, chars: maker.CORE, small }), req.viewer,
             { cacheControl: 'private, no-store' });
     });
 
@@ -184,7 +185,11 @@ function createTypefaceRoutes(ctx) {
         if (!owner) return res.status(401).json({ error: 'Sign in to open this on openvibe.design.' });
         const row = await store.typeface(req.params.id, owner);
         if (!row) return res.status(404).json({ error: 'Not found.' });
-        return res.json(row);
+        // The look-alike pairs at 14 and 16 px, from the same file the downloads are compiled to.
+        const compiled = await require('../typefaces/compile').compile({
+            familyName: row.name, glyphs: row.glyphs, license: row.license, model: row.model, designer: 'Made on OpenVibe.Design',
+        }).catch(() => null);
+        return res.json({ ...row, smallSizes: require('../typefaces/small-sizes').ofCompiled(compiled) });
     });
 
     // The font files. They are compiled from the stored outlines on the way out, so a redrawn letter
@@ -383,7 +388,11 @@ function createVectorRoutes(ctx) {
         if (!owner) return res.status(401).json({ error: 'Sign in to open this on openvibe.design.' });
         const row = await store.vector(req.params.id, owner);
         if (!row) return res.status(404).json({ error: 'Not found.' });
-        return res.json(row);
+        // The look-alike pairs at 14 and 16 px, from the same file the downloads are compiled to.
+        const compiled = await require('../typefaces/compile').compile({
+            familyName: row.name, glyphs: row.glyphs, license: row.license, model: row.model, designer: 'Made on OpenVibe.Design',
+        }).catch(() => null);
+        return res.json({ ...row, smallSizes: require('../typefaces/small-sizes').ofCompiled(compiled) });
     });
 
     r.post('/api/v1/vectors/:id/edit', express.json({ limit: '8kb' }), async (req, res) => {
