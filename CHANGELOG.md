@@ -3,6 +3,22 @@
 
 ## Unreleased — a plain Stop
 
+- **The overlay lint answers for Live's real pages** (plan 288): `GET /api/v1/overlays/lint?kind=scene|alert&theme=<id>`
+  reads the page OBS loads from OpenVibe.Live (`/obs/scene/starting/…`, `/obs/alerts/…`) through Design's guarded
+  reader and returns the lint report in that built-in theme: each text part's contrast over the synthetic scene and the
+  motion budget, with the address read and when. It is for Live's dashboard, to show the report beside each scene link.
+  A page is read once for every theme and held ten minutes, and two requests at once share one read. When Live does
+  not answer, the answer is a 503 `overlay.page_unreadable` with no report, held 30 s; a page without the overlay's
+  parts is `partial`, never a pass. An unknown kind is a 400, and a theme that is not built in is a 404. Open to any
+  origin, cached five minutes. The Live page parts moved from `scripts/overlay-lint.js` to `server/overlays/live-pages.js`.
+  `test/overlays-api.test.js`.
+- **/motion shows the ghost cursor on a real scene** (plan 288): a new section, "Show how it is used", puts
+  openvibe-shared's `[data-ov-ghost]` on three real choices (List, Grid, Cards). Once the scene is on screen the cursor
+  taps each in turn and the page draws it chosen. A tap, click, key or Tab inside it picks for real and the cursor goes
+  for good. It plays slower with Calm and never with Off. The markup and CSS to copy sit beside it. The hero and the
+  rules no longer say that Calm stops everything or that nothing ever plays by itself. `test/motion-ghost-chrome.test.js`
+  checks it in Chrome at 390 and 1280 px, light and dark: 44 px choices, readable, no sideways scroll, Calm, Off and
+  "Play them in full" (still one cursor).
 - **Icons: measuring a drawing's symmetry is five times faster, with the same scores**: the search for each
   symmetry's best centre counted every ink pixel at every centre it tried, both ways, building a pair of numbers per
   pixel. It now works the mirror or turn out in place and stops counting a centre once the ink left could not beat
