@@ -95,7 +95,18 @@ function smallSizes(result) {
 }
 
 /** The specimen: the face in its own voice, the download, and the redraw. */
-function specimen({ face, compiled, chars = '', small = null, bold = null } = {}) {
+/** Is it ready: each check as a line, passed or to fix, so a download is not mistaken for a finished face. */
+function readyPanel(ready) {
+    if (!ready || !Array.isArray(ready.checks)) return '';
+    // A check that could not be made (unknown) blocks like a failure, and shows as a question rather than a cross.
+    const items = ready.checks.map((c) => '<li class="tf-check ' + (c.ok ? 'is-ok' : c.blocking ? 'is-fix' : 'is-note') + '">'
+        + kit.icon(c.ok ? 'check' : c.blocking && !c.unknown ? 'close' : 'info')
+        + '<span><b>' + esc(c.title) + '</b> ' + esc(c.words) + '</span></li>').join('');
+    return '<section class="tf-ready" aria-labelledby="tf-ready-h"><h2 id="tf-ready-h">Is it ready?</h2>'
+        + '<p class="tf-verdict' + (ready.ready ? ' is-ok' : '') + '">' + esc(ready.label) + '</p><ul>' + items + '</ul></section>';
+}
+
+function specimen({ face, compiled, chars = '', ready = null, small = null, bold = null } = {}) {
     const glyphs = Array.isArray(face.glyphs) ? face.glyphs : [];
     const css = (compiled && compiled.ok ? fontFace(compiled.woff2) : '') + (bold && bold.compiled && bold.compiled.ok ? fontFace(bold.compiled.woff2, 700) : '');
     const sample = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -114,6 +125,7 @@ function specimen({ face, compiled, chars = '', small = null, bold = null } = {}
         + '<p class="tf-sample" style="font-family:\'OpenVibe Made\',sans-serif">' + esc(sample) + '</p>'
         + '<p class="tf-sample tf-words" style="font-family:\'OpenVibe Made\',sans-serif">The quick brown fox jumps over the lazy dog.</p>'
         + '<div class="tf-letters">' + letters + '</div>'
+        + readyPanel(ready)
         + smallSizes(small)
         + '<section class="tf-download"><h2>Take it with you</h2><p>'
         + (compiled && compiled.ok

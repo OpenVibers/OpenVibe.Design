@@ -8,6 +8,7 @@ const glyphs = require('openvibe-shared/glyphs');
 const aliases = require('../glyphs/aliases');
 const ex = require('../glyphs/export');
 const formats = require('../glyphs/formats');
+const readiness = require('../typefaces/readiness');
 const { sourceFor } = require('../typefaces/source');
 
 const BASE = 'https://openvibe.design';
@@ -186,7 +187,8 @@ async function callTool(name, args, ctx, req) {
                 const id = ctx.s.newId('typ');
                 const saved = await ctx.aiStore.saveTypeface({
                     id, owner: person, name: drawn.name, prompt: args.prompt.trim(),
-                    baseFamily: source.baseFamily, styleNotes: args.prompt.trim(),
+                    baseFamily: source.baseFamily, baseSource: readiness.baseSourceOf(source.base),
+                    styleNotes: args.prompt.trim(),
                     glyphs: drawn.glyphs, metrics: drawn.metrics, provider: drawn.provider, model: drawn.model,
                     license: drawn.license, state: 'ready',
                 });

@@ -121,6 +121,15 @@ const parse = (buf) => opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteO
             assert.equal(prompts.filter((p) => p.includes('Draw its Bold')).length, 0, 'no run was spent');
         });
 
+        await check('readiness, with the Bold maker on and no Bold yet: one style, and it says to draw the Bold', async () => {
+            const api = await t.get('/api/v1/typefaces/' + id, { as: user });
+            const styles = api.json().readiness.checks.find((c) => c.id === 'variants');
+            assert.equal(styles.ok, false);
+            assert.equal(styles.blocking, false);
+            assert.match(styles.words, /draw the Bold below/);
+            assert.doesNotMatch(styles.words, /does not draw one yet/);
+        });
+
         await check('a Bold is drawn at the Regular\'s heights, and a letter at another height is asked for again', async () => {
             const before = Number(await t.store.db.value('SELECT COUNT(*) FROM ai_make_runs WHERE owner = $1', [user.subject]));
             const drawn = await t.get('/fonts/made/' + id + '/bold', { as: user, ...form() });
@@ -145,6 +154,16 @@ const parse = (buf) => opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteO
             assert.match(page.text, /Same heights as the Regular\./);
             assert.match(page.text, /font-weight:700;font-style:normal/);
             assert.match(page.text, /Draw the Bold again/);
+        });
+
+        await check('readiness counts two styles once a Bold that shares the Regular\'s heights is drawn', async () => {
+            const api = await t.get('/api/v1/typefaces/' + id, { as: user });
+            const styles = api.json().readiness.checks.find((c) => c.id === 'variants');
+            assert.equal(styles.ok, true, styles.words);
+            assert.match(styles.words, /Two styles, Regular and Bold/);
+            const page = await t.get('/fonts/made/' + id, { as: user });
+            assert.match(page.text, /Is it ready\?/);
+            assert.match(page.text, /Two styles, Regular and Bold/);
         });
 
         await check('the Bold\'s files are the same family, style Bold, weight 700, as tall as the Regular', async () => {
