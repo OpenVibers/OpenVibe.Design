@@ -36,8 +36,9 @@ function listen(handler) {
                 Promise.resolve(handler(req, raw, json, res)).catch((err) => json(500, { code: 'stub.error', detail: String(err && err.message) }));
             });
         });
-        server.keepAliveTimeout = 0; // only the client closes an idle connection (test/helpers/boot.js says why)
         server.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
+        // The app's calls reuse idle connections: keep them as long as Design does (see helpers/boot.js).
+        server.keepAliveTimeout = require('../../server/index').KEEP_ALIVE_MS;
         server.listen(0, '127.0.0.1', () => resolve({
             server,
             url: `http://127.0.0.1:${server.address().port}`,

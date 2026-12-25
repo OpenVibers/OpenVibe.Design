@@ -586,7 +586,9 @@ async function startBench({ network } = {}) {
         });
     });
 
-    server.keepAliveTimeout = 0; // only the client closes an idle connection (test/helpers/boot.js says why)
+    // The app's calls reuse idle connections: keep them as long as Design does, and still close once a request open at
+    // close is answered (helpers/keep-alive.js).
+    const closeServer = require('./keep-alive').keepAlive(server);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -600,7 +602,7 @@ async function startBench({ network } = {}) {
     }
 
     async function close() {
-        await new Promise((r) => server.close(r));
+        await closeServer();
     }
 
     /** A finished round of any kind, started by a person (so a relayed voter may judge it), with two entries. */
