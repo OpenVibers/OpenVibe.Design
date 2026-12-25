@@ -23,9 +23,27 @@ const kindOf = (v) => {
 };
 
 /** The font as a data URL the page can use: the specimen is drawn in the face it just made. */
-function fontFace(woff2) {
+function fontFace(woff2, weight = 400) {
     if (!woff2) return '';
-    return '@font-face{font-family:"OpenVibe Made";src:url(data:font/woff2;base64,' + woff2.toString('base64') + ') format("woff2");font-weight:400;font-style:normal;font-display:swap}';
+    return '@font-face{font-family:"OpenVibe Made";src:url(data:font/woff2;base64,' + woff2.toString('base64') + ') format("woff2");font-weight:' + Number(weight) + ';font-style:normal;font-display:swap}';
+}
+
+/**
+ * The Bold (plan 289), when the maker draws one: the face in its Bold, whether it shares the Regular's heights, its
+ * files, and the button that draws it (again). Empty when the Bold maker is off.
+ */
+function boldSection(face, bold) {
+    if (!bold) return '';
+    const has = Array.isArray(face.boldGlyphs) && face.boldGlyphs.length > 0;
+    const files = has && bold.compiled && bold.compiled.ok;
+    return '<section class="tf-redraw tf-bold" id="bold"><h2>Bold</h2>'
+        + (has
+            ? '<p class="tf-sample tf-words" style="font-family:\'OpenVibe Made\',sans-serif;font-weight:700">The quick brown fox jumps over the lazy dog.</p>'
+              + '<p class="tf-check ' + (bold.check.ok ? 'is-ok' : 'is-off') + '"><b>' + (bold.check.ok ? 'Same heights as the Regular.' : 'Not the same heights yet.') + '</b> ' + esc(bold.check.words) + '</p>'
+              + (files ? '<p><a href="/api/v1/typefaces/' + esc(face.id) + '/bold.woff2" download>Download the Bold WOFF2</a> · <a href="/api/v1/typefaces/' + esc(face.id) + '/bold.otf" download>Download the Bold OTF</a></p>' : '')
+            : '<p>The model draws a Bold to go with this face: thicker strokes, the same baseline, cap height and x-height.</p>')
+        + '<form method="post" action="/fonts/made/' + esc(face.id) + '/bold"><button type="submit">' + (has ? 'Draw the Bold again' : 'Draw the Bold') + '</button></form>'
+        + '<p class="tf-lastnote">It takes about four model runs, from your own allowance.</p></section>';
 }
 
 /** "Aa" (or the first two letters it has) drawn from a typeface's own outlines, as one inline SVG. */
@@ -77,9 +95,9 @@ function smallSizes(result) {
 }
 
 /** The specimen: the face in its own voice, the download, and the redraw. */
-function specimen({ face, compiled, chars = '', small = null } = {}) {
+function specimen({ face, compiled, chars = '', small = null, bold = null } = {}) {
     const glyphs = Array.isArray(face.glyphs) ? face.glyphs : [];
-    const css = compiled && compiled.ok ? fontFace(compiled.woff2) : '';
+    const css = (compiled && compiled.ok ? fontFace(compiled.woff2) : '') + (bold && bold.compiled && bold.compiled.ok ? fontFace(bold.compiled.woff2, 700) : '');
     const sample = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     const rows = chars.split('').map((c) => {
         const g = glyphs.find((x) => x.char === c);
@@ -102,6 +120,7 @@ function specimen({ face, compiled, chars = '', small = null } = {}) {
             ? '<a href="/api/v1/typefaces/' + esc(face.id) + '/font.woff2" download>Download the WOFF2</a> · <a href="/api/v1/typefaces/' + esc(face.id) + '/font.otf" download>Download the OTF</a>'
             : 'The font files are being compiled. Try again in a moment.')
         + '</p><p class="tf-note">The font is yours, offered under the ' + esc(face.license) + '. The name table says which model drew it.</p></section>'
+        + boldSection(face, bold)
         + '<section class="tf-redraw"><h2>Redraw one letter</h2><p>Say what to change and the model draws that letter again, in the same style.</p>'
         + '<form method="post" action="/fonts/made/' + esc(face.id) + '/glyph"><label for="tf-char">Letter</label>'
         + '<select id="tf-char" name="char" data-ov-native>' + rows + '</select>'

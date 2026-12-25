@@ -45,6 +45,11 @@
 .tf-redraw input,.tf-redraw select{width:100%;min-width:0;min-height:46px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-primary);color:var(--text-primary);font:inherit;font-size:16px}
 .tf-redraw button{justify-self:start;min-height:46px;padding:10px 22px;border:0;border-radius:10px;background:var(--accent);color:var(--bg-primary);font-weight:800;font-size:15px;cursor:pointer}
 .tf-lastnote{margin-top:12px;color:var(--text-secondary);font-size:13px}
+/* The Bold (plan 289): the heights check reads as a note, ringed by its outcome. */
+.tf-check{max-width:70ch;margin:0 0 12px;padding:10px 14px;border:1px solid var(--border);border-left-width:4px;border-radius:10px;background:var(--bg-secondary);color:var(--text-secondary);line-height:1.5;overflow-wrap:anywhere}
+.tf-check b{color:var(--text-primary)}
+.tf-check.is-ok{border-left-color:var(--success,var(--accent))}.tf-check.is-off{border-left-color:var(--warning,var(--accent))}
+.tf-bold a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:700}
 
 .tf-figure{margin:0 0 8px;padding:28px;border:1px solid var(--border);border-radius:18px;background:var(--bg-secondary);display:grid;place-items:center}
 .tf-figure svg{display:block;width:min(100%,420px);height:auto;color:var(--text-primary);fill:currentColor}
