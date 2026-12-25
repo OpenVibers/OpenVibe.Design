@@ -52,7 +52,7 @@ async function boot(opts = {}) {
     const testdb = opts.store ? null : await require('./db').testDb({ store: opts.testStore });
     const store = opts.store || createStore(testdb.db, { now: opts.now });
     const built = await createApp({ config, store, log, now: opts.now, accountSend: opts.accountSend, random: opts.random, ai: opts.ai, publisher: opts.publisher, balance: opts.balance, createOptions: opts.createOptions,
-        deepDive: opts.deepDive, deepDiveStore: opts.deepDiveStore, deepDiveAi: opts.deepDiveAi, proposals: opts.proposals, rulePr: opts.rulePr });
+        deepDive: opts.deepDive, deepDiveStore: opts.deepDiveStore, deepDiveAi: opts.deepDiveAi, proposals: opts.proposals, rulePr: opts.rulePr, overlayLint: opts.overlayLint });
     await built.ctx.keys.ensure();
     // Idle connections stay open as long as in production (server/index.js). With Node's 5 s default, a request sent
     // after a test spent over 5 s off HTTP (PGlite blocks the event loop) could reuse a socket just as the server
