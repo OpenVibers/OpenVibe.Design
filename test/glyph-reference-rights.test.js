@@ -51,7 +51,9 @@ const ref = (name, license) => ({ name, set: 'set', title: `Set: ${name}`, autho
     const tdb = await testDb();
     const db = tdb.db;
     const prompts = [];
-    const ai = { enabled: true, async text(args) { prompts.push(args.prompt); return { provider: 'stub', model: 'stub', text: JSON.stringify({ candidates: ['<path d="M5 10h14v8H5z"/>'] }) }; } };
+    // One drawing model on Exchange: without a model list a way that draws is refused (409) before any model is asked.
+    const ai = { enabled: true, async text(args) { prompts.push(args.prompt); return { provider: 'stub', model: 'stub', text: JSON.stringify({ candidates: ['<path d="M5 10h14v8H5z"/>'] }) }; },
+        exchangeCatalog: async ({ kind }) => ({ models: kind === 'chat' ? [{ slug: 'stub-draw', name: 'Stub draw', offers: [{ provider: 'stub', model: 'stub' }] }] : [] }) };
     const draftWith = (referenceSearch, name) => createGlyphDrafts({ db, ai, referenceSearch }).draft({ subject: 'usr_1', name, sentence: 'a tub', method: 'write' });
     await draftWith(async () => ({ status: 'found', source: 'exchange', fallback: false, withheld: 1, references: [
         { name: 'open-tub', setName: 'Open', license: 'MIT', preview: 'https://cdn.test/open.svg', source: 'exchange' },
