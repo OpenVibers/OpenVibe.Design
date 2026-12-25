@@ -31,6 +31,8 @@ function listen(handler) {
             });
         });
         server.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
+        // The app's calls reuse idle connections: keep them as long as Design does (see helpers/boot.js).
+        server.keepAliveTimeout = require('../../server/index').KEEP_ALIVE_MS;
         server.listen(0, '127.0.0.1', () => resolve({
             server,
             url: `http://127.0.0.1:${server.address().port}`,
