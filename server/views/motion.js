@@ -38,6 +38,12 @@ const CURVES = Object.freeze([
     { token: '--ov-ease-spring', name: 'Spring', bezier: [0.34, 1.56, 0.64, 1], use: 'Things you touched: a press springing back, a lift, the mark’s V.' },
     { token: '--ov-ease-in-out', name: 'In and out', bezier: [0.65, 0, 0.35, 1], use: 'Things crossing: a glint, a slide from one place to another.' },
 ]);
+// The ghost cursor's scene (openvibe-shared/motion.js [data-ov-ghost], 4.106.0): three real choices it taps in turn.
+const GHOST_STEPS = Object.freeze([
+    { value: 'list', name: 'List', says: 'One line each' },
+    { value: 'grid', name: 'Grid', says: 'Small tiles' },
+    { value: 'cards', name: 'Cards', says: 'Big pictures' },
+]);
 const DURATIONS = Object.freeze([
     ['--ov-dur-1', '120 ms', 'a press'], ['--ov-dur-2', '200 ms', 'a hover'], ['--ov-dur-3', '320 ms', 'a panel or a lift'], ['--ov-dur-4', '520 ms', 'a spring settling'],
 ]);
@@ -70,7 +76,7 @@ function motionPage({ base = 'https://openvibe.design' } = {}) {
   <div class="mo-hero-words">
     <p class="mo-eye">Motion</p>
     <h1 class="mo-h1">Motion that means something.</h1>
-    <p class="mo-lede">The mark draws its ring, drops its V in on a spring and catches the light once. Everything else on OpenVibe moves the same way: one timing, one set of effects, shared by every site. Nothing spins, nothing loops, and with Calm on, nothing moves at all.</p>
+    <p class="mo-lede">The mark draws its ring, drops its V in on a spring and catches the light once. Everything else on OpenVibe moves the same way: one timing, one set of effects, shared by every site. Nothing spins, and with motion Off, nothing moves at all.</p>
     <div class="mo-acts">${kit.button({ href: '#use', label: 'Use it on your site' })}${kit.button({ href: '/brand', label: 'The mark', kind: 'quiet' })}</div>
   </div>
 </header>`;
@@ -81,6 +87,27 @@ function motionPage({ base = 'https://openvibe.design' } = {}) {
     <div class="mo-fx-stage">${demo(e)}</div>
     <figcaption><b>${esc(e.name)}</b><span>${esc(e.says)}</span><code>data-fx="${esc(e.fx)}"</code></figcaption>
   </figure>`).join('\n  ')}</div>
+</section>`;
+
+    // The scene's data-ov-ghost stays without a value: motion.js marks a scene done in that same attribute, so one that
+    // already has a value is taken as done and never plays. It sits outside .mo-fx-stage, which "Play them in full"
+    // rebuilds (demo-motion-controls.js), so the cursor is not wiped and left for good.
+    const ghostHtml = `<div data-ov-ghost>
+  <label data-ov-ghost-step="1"><input type="radio" name="view"> List</label>
+  <label data-ov-ghost-step="2"><input type="radio" name="view"> Grid</label>
+</div>
+<script src="${base}/shared/motion.js" defer></script>`;
+    const ghostCss = `/* Draw the step it taps as chosen */
+[data-ov-ghost-on] { outline: 2px solid var(--accent); }`;
+    const ghost = `<section class="mo-sec" aria-labelledby="mo-ghost">
+  <div class="mo-sec-head"><h2 id="mo-ghost">Show how it is used</h2><p>A ghost cursor taps each step of a scene in turn, so you see how it works before you try it. It plays only while the scene is on screen, slower with Calm and never with Off. Touch, click, type or tab inside it and it stops for good.</p></div>
+  <div class="mo-ghost">
+    <fieldset class="mo-ghost-scene" data-ov-ghost>
+      <legend>Show the streams as</legend>
+      <div class="mo-ghost-picks">${GHOST_STEPS.map((g, i) => `<label class="mo-ghost-pick" data-ov-ghost-step="${i + 1}"><input type="radio" name="mo-ghost-view" value="${esc(g.value)}"><span><b>${esc(g.name)}</b><small>${esc(g.says)}</small></span></label>`).join('')}</div>
+    </fieldset>
+    <div class="mo-ghost-use"><h3>On a web page</h3>${kit.snippet({ code: ghostHtml, id: 'mo-use-ghost', label: 'Copy the HTML' })}${kit.snippet({ code: ghostCss, id: 'mo-use-ghost-css', label: 'Copy the CSS' })}</div>
+  </div>
 </section>`;
 
     const timing = `<section class="mo-sec" aria-labelledby="mo-time">
@@ -101,7 +128,7 @@ function motionPage({ base = 'https://openvibe.design' } = {}) {
   <div class="mo-rules">
     ${rule('It means something.', 'Every move says one thing: this is new, this worked, this is yours to press. A move that says nothing is cut.')}
     ${rule('The wait is the mark\u2019s own.', 'Working is its O as dots going round; thinking is three dots rising inside it. Nothing else turns a circle, and there is no borrowed spinner.')}
-    ${rule('Once, then still.', 'Effects play on a hover, a press or the first time something is seen, then rest. Nothing runs on its own, and nothing moves off screen.')}
+    ${rule('Once, then still.', 'Effects play on a hover, a press or the first time something is seen, then rest. Only a scene that shows how something is used plays by itself, and it stops once you touch it. Nothing moves off screen.')}
     ${rule('Calm is gentler. Off is still.', 'Calm, or a device that asks for less motion, plays every effect smaller and slower. Only Off stops them: then nothing moves, nothing counts and no confetti falls.')}
     ${rule('Never hide to animate.', 'What is on screen when the page opens is never hidden for an entrance. Only what is further down rises in.')}
     ${rule('One kit.', 'Every site uses the same effects and the same timing, so the network feels like one place.')}
@@ -131,7 +158,7 @@ OVFx.scan(document.querySelector('#feed'));`;
   </div>
 </section>`;
 
-    const body = `<article class="mo">${hero}${effects}${timing}${rules}${use}</article>`;
+    const body = `<article class="mo">${hero}${effects}${ghost}${timing}${rules}${use}</article>`;
     return layout({
         title: 'UI Motion & Animation Effects Library',
         description: 'How OpenVibe moves: the mark’s motion and one shared kit of effects (glint, glow, lift, press, ripple, tilt, reveal, count, confetti), the timing every site shares, the rules, and the code to use it anywhere.',
@@ -143,4 +170,4 @@ OVFx.scan(document.querySelector('#feed'));`;
     });
 }
 
-module.exports = { motionPage, EFFECTS, CURVES, curvePath };
+module.exports = { motionPage, EFFECTS, CURVES, GHOST_STEPS, curvePath };

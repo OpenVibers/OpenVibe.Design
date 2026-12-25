@@ -3,6 +3,13 @@
 
 ## Unreleased — a plain Stop
 
+- **/motion shows the ghost cursor on a real scene** (plan 288): a new section, "Show how it is used", puts
+  openvibe-shared's `[data-ov-ghost]` on three real choices (List, Grid, Cards). Once the scene is on screen the cursor
+  taps each in turn and the page draws it chosen. A tap, click, key or Tab inside it picks for real and the cursor goes
+  for good. It plays slower with Calm and never with Off. The markup and CSS to copy sit beside it. The hero and the
+  rules no longer say that Calm stops everything or that nothing ever plays by itself. `test/motion-ghost-chrome.test.js`
+  checks it in Chrome at 390 and 1280 px, light and dark: 44 px choices, readable, no sideways scroll, Calm, Off and
+  "Play them in full" (still one cursor).
 - **Icons: a way with nothing to run on is refused on the server too** (plan 147): `POST /api/v1/glyphs/draft` and
   the /icons form check the chosen way against the same lists `GET /api/v1/glyphs/methods` and the page come from.
   With no drawing model, Draw, Draw, measure, fix and Auto's fallback to a model answer 409
