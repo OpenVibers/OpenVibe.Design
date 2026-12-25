@@ -97,7 +97,7 @@ const iconifyAnswer = {
             },
             fetchImpl,
         });
-        const refs = await search('hot tub', { limit: 3 });
+        const refs = (await search('hot tub', { limit: 3 })).references;
         const token = calls.find((c) => new URL(c.url).pathname === '/oauth/token');
         assert.equal(token.url, 'https://network.test/oauth/token');
         const form = new URLSearchParams(String(token.opts.body));
@@ -130,6 +130,40 @@ const iconifyAnswer = {
         await search('hot tub');
         assert.equal(tokens, 0);
         assert.equal(authorization, 'Bearer ovx_owner');
+    }
+    // Under NODE_ENV=test neither search leaves the machine: a route test that drafts an icon never waits on the public
+    // internet (12-25: one of two drafts at once hung on api.iconify.design on a loaded runner, past its timeout, and
+    // glyph-way-unavailable.test.js ran out of its 90 s). Outside tests the public services stay the default.
+    {
+        const { load } = require('../server/config');
+        const env = { BASE_URL: 'https://openvibe.design', OV_OAUTH_CLIENT_ID: 'design', OV_OAUTH_CLIENT_SECRET: 'design-secret', OV_NETWORK_URL: 'http://127.0.0.1:4000' };
+        const asked = [];
+        const search = createReferenceSearch({
+            config: load({ ...env, NODE_ENV: 'test' }),
+            fetchImpl: async (url) => {
+                asked.push(new URL(url));
+                if (new URL(url).pathname === '/oauth/token') return { ok: true, async json() { return { access_token: 'svc_design', expires_in: 300 }; } };
+                throw new TypeError('fetch failed');
+            },
+        });
+        const out = await search('hot tub');
+        assert.equal(out.status, 'unavailable', 'both searches failed at once: not "none found"');
+        assert.deepEqual(asked.map((u) => u.pathname), ['/oauth/token', '/v1/search/icons', '/search'], 'Exchange, then the Iconify fallback');
+        assert.deepEqual(asked.map((u) => u.hostname), ['127.0.0.1', '127.0.0.1', '127.0.0.1'], 'no call left the machine');
+        const prod = load({ ...env, NODE_ENV: 'production' }).exchange;
+        assert.equal(prod.iconifyUrl, 'https://api.iconify.design');
+        assert.equal(prod.url, 'https://api.openvibe.exchange');
+        assert.equal(load({ ...env, NODE_ENV: 'production', ICONIFY_API_URL: 'https://icons.example.test/' }).exchange.iconifyUrl, 'https://icons.example.test');
+    }
+    // An Iconify base that is configured is the one asked, and the previews point at it too.
+    {
+        const urls = [];
+        const refs = await searchReferences('hot tub', { iconifyUrl: 'https://icons.example.test/', fetchImpl: async (url) => {
+            urls.push(String(url));
+            return { ok: true, async json() { return iconifyAnswer; } };
+        } });
+        assert.equal(new URL(urls[0]).origin + new URL(urls[0]).pathname, 'https://icons.example.test/search');
+        assert.equal(refs[0].preview, 'https://icons.example.test/lucide/hot-tub.svg');
     }
     console.log('glyph references: Exchange by service token or key, Iconify fallback, attribution and source kept, unlicensed results filtered');
 })().catch((err) => { console.error(err); process.exit(1); });

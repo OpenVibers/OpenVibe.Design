@@ -59,7 +59,7 @@ function sample(glyphs) {
 
 /** The maker: describe a face, start from an open one. */
 function make({ bases = [], mine = [], signedIn = false, left = 0, perDay = 0 } = {}) {
-    const options = bases.map((b) => '<option value="' + esc(b.id) + '">' + esc(b.family) + ' — ' + esc(b.category) + '</option>').join('');
+    const options = bases.map((b) => '<option value="' + esc(b.id) + '">' + esc(b.family) + ' — ' + esc(b.category) + ' · ' + esc(b.license) + '</option>').join('');
     // Each typeface you made is shown in itself: "Aa" drawn from its own stored outlines (validated paths, font units,
     // baseline at 0), so the list reads as a shelf of faces, not a list of names (Opus's design pass, 11-08).
     const owned = mine.length
@@ -73,17 +73,29 @@ function make({ bases = [], mine = [], signedIn = false, left = 0, perDay = 0 } 
               + '<textarea id="tf-prompt" name="prompt" required maxlength="600" placeholder="rounded geometric sans for a kids\' app, high x-height, open apertures"></textarea>'
               + '<label for="tf-name">Name it <small>optional</small></label><input id="tf-name" name="name" maxlength="60" placeholder="Bubble Sans">'
               + '<label for="tf-base">Start from an open font <small>optional</small></label><select id="tf-base" name="base" data-ov-native><option value="">No base, just the description</option>' + options + '</select>'
+              + '<p class="tf-cap">Your typeface keeps the base font\'s licence and needs a name of its own.</p>'
               + '<button type="submit">Draw the typeface</button>'
               + '<p class="tf-cap">' + esc(perDay) + ' model runs a day. You have ' + esc(left) + ' left today.</p></form>'
             : '<p class="tf-signin"><a href="/auth/login">Sign in</a> to draw a typeface. The runs are charged to your own allowance.</p>')
         + owned
         + '</div>';
-    return layout({ title: 'AI Typeface Generator: Describe & Download', description: 'Describe a typeface and the model draws it: the outlines, a WOFF2 and an OTF, under the SIL Open Font License.',
+    return layout({ title: 'AI Typeface Generator: Describe & Download', description: 'Describe a typeface and the model draws it: the outlines, a WOFF2 and an OTF, under the open licence of the font it starts from.',
         path: '/fonts/make', active: '/fonts', styles: STYLES, body });
 }
 
+/** The look-alike pairs at UI sizes (server/typefaces/small-sizes.js): the face set small, and what the pixels say. */
+function smallSizes(result) {
+    if (!result) return '';
+    const sizes = Array.isArray(result.sizes) ? result.sizes : [];
+    const words = result.ok ? 'Told apart' : (result.unknown ? 'Not known yet' : 'Some look the same');
+    const lines = sizes.map((n) => '<p class="tf-ui"><small>' + esc(n) + ' px</small><span style="font-family:\'OpenVibe Made\',sans-serif;font-size:' + Number(n) + 'px">Il1 O0o rn m cl d vv w S5 Z2 B8 g9</span></p>').join('');
+    return '<section class="tf-small"><h2>At ' + sizes.map(esc).join(' and ') + ' px</h2>' + lines
+        + '<p class="tf-verdict ' + (result.ok ? 'is-ok' : 'is-no') + '"><b>' + esc(words) + '.</b> ' + esc(result.why) + '</p>'
+        + '<p class="tf-note">A pixel check, not a reading test: each pair is drawn from the font file at these sizes, and the pixels that differ are counted.</p></section>';
+}
+
 /** The specimen: the face in its own voice, the download, and the redraw. */
-function specimen({ face, compiled, chars = '', bold = null } = {}) {
+function specimen({ face, compiled, chars = '', small = null, bold = null } = {}) {
     const glyphs = Array.isArray(face.glyphs) ? face.glyphs : [];
     const css = (compiled && compiled.ok ? fontFace(compiled.woff2) : '') + (bold && bold.compiled && bold.compiled.ok ? fontFace(bold.compiled.woff2, 700) : '');
     const sample = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -102,6 +114,7 @@ function specimen({ face, compiled, chars = '', bold = null } = {}) {
         + '<p class="tf-sample" style="font-family:\'OpenVibe Made\',sans-serif">' + esc(sample) + '</p>'
         + '<p class="tf-sample tf-words" style="font-family:\'OpenVibe Made\',sans-serif">The quick brown fox jumps over the lazy dog.</p>'
         + '<div class="tf-letters">' + letters + '</div>'
+        + smallSizes(small)
         + '<section class="tf-download"><h2>Take it with you</h2><p>'
         + (compiled && compiled.ok
             ? '<a href="/api/v1/typefaces/' + esc(face.id) + '/font.woff2" download>Download the WOFF2</a> · <a href="/api/v1/typefaces/' + esc(face.id) + '/font.otf" download>Download the OTF</a>'

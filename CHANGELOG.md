@@ -3,6 +3,22 @@
 
 ## Unreleased — a plain Stop
 
+- **The overlay lint answers for Live's real pages** (plan 288): `GET /api/v1/overlays/lint?kind=scene|alert&theme=<id>`
+  reads the page OBS loads from OpenVibe.Live (`/obs/scene/starting/…`, `/obs/alerts/…`) through Design's guarded
+  reader and returns the lint report in that built-in theme: each text part's contrast over the synthetic scene and the
+  motion budget, with the address read and when. It is for Live's dashboard, to show the report beside each scene link.
+  A page is read once for every theme and held ten minutes, and two requests at once share one read. When Live does
+  not answer, the answer is a 503 `overlay.page_unreadable` with no report, held 30 s; a page without the overlay's
+  parts is `partial`, never a pass. An unknown kind is a 400, and a theme that is not built in is a 404. Open to any
+  origin, cached five minutes. The Live page parts moved from `scripts/overlay-lint.js` to `server/overlays/live-pages.js`.
+  `test/overlays-api.test.js`.
+- **/motion shows the ghost cursor on a real scene** (plan 288): a new section, "Show how it is used", puts
+  openvibe-shared's `[data-ov-ghost]` on three real choices (List, Grid, Cards). Once the scene is on screen the cursor
+  taps each in turn and the page draws it chosen. A tap, click, key or Tab inside it picks for real and the cursor goes
+  for good. It plays slower with Calm and never with Off. The markup and CSS to copy sit beside it. The hero and the
+  rules no longer say that Calm stops everything or that nothing ever plays by itself. `test/motion-ghost-chrome.test.js`
+  checks it in Chrome at 390 and 1280 px, light and dark: 44 px choices, readable, no sideways scroll, Calm, Off and
+  "Play them in full" (still one cursor).
 - **Icons: a way with nothing to run on is refused on the server too** (plan 147): `POST /api/v1/glyphs/draft` and
   the /icons form check the chosen way against the same lists `GET /api/v1/glyphs/methods` and the page come from.
   With no drawing model, Draw, Draw, measure, fix and Auto's fallback to a model answer 409
@@ -49,6 +65,14 @@
   (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
   the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,
   44 px targets, "Download all" is the ZIP family.json names, and every card downloads.
+- **Icon references say what their licence allows** (plan 291). Each reference the glyph drafter finds is labelled
+  from its licence: credit the author, no credit needed, no commercial use, keeps its own licence, no changes allowed,
+  or rights unknown. Only a reference whose licence lets a changed copy become MIT is named to the model; the others
+  stay on the review list as look-only, and a licence nobody listed is never read as an open one. Each draft keeps how
+  the lookup went (`references_lookup`: found, empty, withheld, unavailable or not asked), so the review list says
+  when the search did not answer, found none, or found icons that named no licence, instead of showing nothing for
+  all three. `GET /api/v1/glyphs/drafts` carries each reference's `rights` and the lookup; drafts from before show
+  their references alone.
 - **The brand is one versioned family** (plan 149): `GET /brand/family.json` lists every file /brand offers (the
   mark's SVGs, the kit's pictures, the motion, the brand face and the app icon) with its revision, its size and an
   address that carries the revision, plus one version for the whole family and the openvibe-shared release it came
@@ -60,6 +84,16 @@
   family.json says about the mark and the type); the server's openvibe-shared release is left out of the ZIP, so a
   Shared release that changes no brand file keeps the name and its bytes. The name is kept for good; an old version answers 404 with the current name, and
   `/brand/openvibe-brand.zip` always leads to the current one.
+- **A typeface starts from an open font, keeps its licence and gets its own name** (plan 289). When the maker draws a
+  typeface (the form, `POST /api/v1/typefaces` and the MCP tool), a base font the open library does not carry (such as
+  "Helvetica") is refused before a model run is spent; it was taken and labelled OFL. The face is offered under the
+  base's own licence (OFL, UFL or Apache), in the row and in the font file's name table; with no base it stays OFL. It
+  may not be called by the base's name or another library font's name, and a name made from the description leaves
+  the base's name out (`server/typefaces/source.js`). The maker lists each base's licence and says this under the
+  choice. `test/typeface-source.test.js` checks all three paths. A font library that cannot be read answers 503 and
+  spends no run (it was read as empty, so any name passed); a name that joins the base's words ("RobotoSlab",
+  "InterRounded") is the base's name; the API refuses a base or name that is not text, as MCP does; and redrawing a
+  letter of an older face runs the same base check and takes the base's licence.
 - **Your look: the Icons choice shows what you chose and what it really does** (plan 148). The three choices now
   follow your account's choice when it arrives after the page has loaded (they kept showing this device's old one, over
   a page already drawn the account's way). Each sample screen now sets the choice the way a real page does instead of
@@ -67,6 +101,11 @@
   fills the tab you are on. Under Line that tab is filled, as on the real app bar; the sample showed it as lines.
   `test/look-icons-chrome.test.js` checks first paint, the radios, every screen and the real app bar at 390 and 1280 px,
   light and dark.
+- **Icons: with no drawing model, Auto says it makes only exact shapes** (plan 147): when there is no model to draw
+  with (none on Exchange and none of the person's own keys or machines), Draw and Draw, measure, fix are already left
+  off (above); Auto's note in `GET /api/v1/glyphs/methods` and on /icons now says it makes only the exact shapes
+  instead of promising to draw, measure and fix. A list that could not be read (`unread`) is not an empty one, so Auto
+  keeps its note there, also when the lists cannot be read at all (`methods.unreadOptions()`, the route's fallback).
 - **The corner of a ground is a choice now** (plan AB.29): one corner scale for the marks, the app icons and the PNG
   maker, in one module (`server/glyphs/rounding.js`) — none, soft (a 12 % corner), round (the corner the app icons
   use) or squircle (a superellipse). `ground` still picks the shape (none, circle, square, squircle); `rounding`
