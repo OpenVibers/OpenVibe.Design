@@ -153,6 +153,7 @@ a Bearer write is not cookie-authenticated and is unaffected.
 | `POST /api/v1/arena/vote` | cookie + same-origin | `{ round_id, left_output, right_output, winner }`; reveals both models and updates Elo |
 | `GET /api/v1/arena/leaderboard?category=…&type=elo\|cost` | none | Bench Elo or Cost board for the category's kind |
 | `GET /api/v1/arena/dataset.jsonl` | none | 302 to Bench's `design.page` JSONL dataset |
+| `GET /api/v1/overlays/lint?kind=scene\|alert&theme=…` | none | the overlay lint on Live's real `/obs` page in a built-in theme (contrast over the synthetic scene, motion budget); 503 when Live's page could not be read |
 
 - A Network **4xx** answer passes through with its status and body; a Network failure (no answer, timeout, 5xx)
   is a `502 network.unavailable` problem.

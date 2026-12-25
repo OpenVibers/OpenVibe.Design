@@ -152,6 +152,8 @@ async function createApp(opts = {}) {
     const fonts = opts.fonts || createFontCatalog({ db: s.db, fetchImpl, now, log });
     // Watch mode (plan §AD.25 item 12): every site's home page audited daily (server/review/watch.js).
     const watch = opts.watch || require('./review/watch').createWatch({ db: s.db, networkUrl: config.networkPublicUrl, fetchImpl, now, log });
+    // The overlay lint on Live's real /obs pages (plan 288), for the report beside each scene link on Live's dashboard.
+    const overlayLint = opts.overlayLint || require('./overlays/live-pages').createLivePageLint({ liveUrl: config.live.url, now });
     await fonts.seedMissing();
     // The typefaces and vectors a person makes with the model (plan R1 item 8): the store, the drawing
     // service and the routes that serve them.
@@ -162,7 +164,7 @@ async function createApp(opts = {}) {
         : async () => { throw new Error('OV_OAUTH_CLIENT_SECRET is not set: Design cannot answer account events'); });
 
     const ctx = {
-        config, s, store: s, keys, sso, settings, stageArt, catalog, searchIndex, arena, bench, ai, jobs, designs, sharing, publisher, accountData, accountSend, elementHandoff, gallery, agentGallery, log, picks, fonts, watch, aiStore, maker, registry, createOptions, balance, deepDive, deepDiveStore, deepDiveAi, proposals, rulePr,
+        config, s, store: s, keys, sso, settings, stageArt, catalog, searchIndex, arena, bench, ai, jobs, designs, sharing, publisher, accountData, accountSend, elementHandoff, gallery, agentGallery, log, picks, fonts, watch, overlayLint, aiStore, maker, registry, createOptions, balance, deepDive, deepDiveStore, deepDiveAi, proposals, rulePr,
         random: opts.random || Math.random, now,
     };
 
@@ -358,6 +360,7 @@ async function createApp(opts = {}) {
     app.use('/api/create', createCreateApi(ctx));
     app.use('/api/v1/arena', createArenaApi(ctx));
     app.use('/api/v1/brand', require('./http/brand-api').createBrandApi(ctx));
+    app.use('/api/v1/overlays', require('./http/overlays-api').createOverlaysApi(ctx));
     app.get('/api/v1/stage-art', stageArtRoute(ctx));
     app.get('/api/v1/prompts', (req, res) => { res.set('Cache-Control', 'public, max-age=300'); res.json({ prompts: require('./views/prompts').list() }); });
     // The decision register (openvibe.design/rules) as data: open to any origin, for code and AI assistants.
@@ -426,7 +429,7 @@ async function createApp(opts = {}) {
         app.get('/openapi.json', require('./http/openapi-routes').openapiRoute(app, {
             title: `${d.name} API`, description: d.purpose, version: require('../package.json').version, baseUrl: site,
             docs: `${site}/developers`,
-            files: ['http/api.js', 'http/arena-api.js', 'http/brand-api.js', 'http/design-api.js', 'http/fonts.js', 'deepdive/api.js'].map((f) => require('path').join(__dirname, f)),
+            files: ['http/api.js', 'http/arena-api.js', 'http/brand-api.js', 'http/design-api.js', 'http/fonts.js', 'http/overlays-api.js', 'deepdive/api.js'].map((f) => require('path').join(__dirname, f)),
         }));
     }
     app.use('/api', (req, res) => contracts.http.sendProblem(res, 404, 'route.not_found', {

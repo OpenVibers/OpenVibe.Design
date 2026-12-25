@@ -9,22 +9,8 @@ const fs = require('fs');
 const { lint, KINDS } = require('../server/overlays/lint');
 const { findTheme } = require('../server/tokens/exports');
 
-// The text parts of Live's /obs pages (OpenVibe.Live public/obs), by the selectors they draw with.
-const PARTS = {
-    scene: [
-        { label: 'The heading', text: '.sc-h', on: ['body'], large: true },
-        { label: 'The line under it', text: '.sc-sub', on: ['body'] },
-        { label: 'The name pill', text: '.sc-who|body', on: ['.sc-who', 'body'] },
-        { label: 'The countdown', text: '.sc-chip|body', on: ['.sc-chip', 'body'] },
-        { label: 'The footer', text: '.sc-foot', on: ['body'] },
-    ],
-    alert: [
-        { label: 'What happened', text: '.al-what', on: ['.al', 'body'] },
-        { label: 'The name in it', text: '.al-what em', on: ['.al', 'body'] },
-        { label: 'The message', text: '.al-msg', on: ['.al', 'body'] },
-    ],
-    stinger: [],
-};
+// The text parts of Live's /obs pages (OpenVibe.Live public/obs), shared with GET /api/v1/overlays/lint.
+const { PARTS } = require('../server/overlays/live-pages');
 
 function main(argv) {
     const [themeId, kind, file, partsFile] = argv;
