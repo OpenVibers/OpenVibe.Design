@@ -6,7 +6,7 @@
  * coordinates already. The compiler normalises the metrics (one ascender, one descender, one set of side
  * bearings, one advance width per glyph), builds the font with opentype.js and writes it out.
  *
- *   compile({ familyName, styleName, glyphs, license }) -> { ok: true, font, woff2, otf, revision } | { ok: false, why }
+ *   compile({ familyName, styleName, weightClass, glyphs, license }) -> { ok: true, font, woff2, otf, revision } | { ok: false, why }
  *
  * The glyph list is a list of { char, d, advance }. The .notdef glyph is always there, so a font that is
  * missing a letter shows a box rather than nothing.
@@ -89,7 +89,7 @@ function metrics(glyphs) {
  * Compile the face. The outlines are checked once more here (the server never trusts a stored glyph), then the
  * font is built and written as a WOFF2 and an OTF.
  */
-async function compile({ familyName, styleName = 'Regular', glyphs, license = 'OFL-1.1', model = null, designer = null } = {}) {
+async function compile({ familyName, styleName = 'Regular', weightClass = null, glyphs, license = 'OFL-1.1', model = null, designer = null } = {}) {
     const name = String(familyName || '').trim();
     if (!FAMILY.test(name)) return fail('a font needs a name of letters, digits, spaces or dashes');
     if (!Array.isArray(glyphs) || !glyphs.length) return fail('the face has no glyphs to compile');
@@ -138,6 +138,8 @@ async function compile({ familyName, styleName = 'Regular', glyphs, license = 'O
         familyName: name,
         styleName,
         version: 'Version 1.000; rev ' + revision,
+        // A Bold says so (700, and the bold bit opentype.js sets from it); the Regular's file stays as it was.
+        ...(weightClass ? { weightClass: Number(weightClass) } : {}),
         unitsPerEm: glyph.UPEM,
         ascender: m.ascender,
         descender: m.descender,

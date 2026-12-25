@@ -47,6 +47,18 @@
   (`server/create/limits.js`): `designs.create()` enforces them, `GET /api/create/options` now answers them with the
   designs a day (guest 2, signed in 10), and the page and its sign-in note read them, where the note and the server
   each wrote their own numbers before.
+- **A typeface you made can have a Bold with the same heights, behind a switch that is off by default** (plan 289).
+  With `DESIGN_AI_MAKE_BOLD=1`, the specimen at `/fonts/made/:id` has a Bold section and a "Draw the Bold" button,
+  and the API has `POST /api/v1/typefaces/:id/bold`. The model is told the Regular's cap height, x-height and
+  baseline, and the bottom and top of each letter. A letter that comes back at another height is not kept. Each
+  batch with missing or wrong letters is asked for once more, with the reasons. `server/typefaces/bold.js` checks
+  the Bold against the Regular. It passes when the Bold has every letter, each within 30 units of the Regular's
+  bottom and top, and when it is heavier. The page says whether it passed, and why not. The Bold downloads as its own
+  OTF and WOFF2 (`/api/v1/typefaces/:id/bold.otf` and `.woff2`), in the same family, style Bold, weight 700. A Bold
+  costs about four runs from the person's own allowance, under the same daily cap. It is refused before any run when
+  too few runs are left. A Bold keeps the base rule a redrawn letter keeps: a base outside the open font library is
+  refused before any run, and the family (Regular and Bold) takes the base's licence. Migration 0034 adds
+  `bold_glyphs` and `bold_model`, and the account export includes them. With the switch off, the button, the routes and the files are all absent.
 - **A stream overlay is checked before it goes on air** (plan 288): `server/overlays/lint.js` reads an OBS scene,
   stinger or alert from its own CSS in a theme's exported colours. Text on a see-through overlay is laid over a
   synthetic scene (black, white, grey, a green field, a bright sky) and must read 4.5:1 on the weakest frame (3:1 when
@@ -60,10 +72,11 @@
   on its page (`/fonts/made/:id`) and in `GET /api/v1/typefaces/:id` (`readiness`): every character drawn; every
   letter draws ink and no two fill the same shape, compared as the outlines the compiler places (a heuristic, and it
   says so); one cap height, baseline and x-height; a licence the open face it started from allows, from the catalog
-  entry recorded when it was drawn (`ai_typefaces.base_source`, migration 0034: a base outside the library cannot
+  entry recorded when it was drawn (`ai_typefaces.base_source`, migration 0035: a base outside the library cannot
   pass; an unreadable catalog, a base that changed or left it, or one never recorded is unknown; an OFL base's name
   is not reused, matched word for word); and an OTF and a WOFF2 that both decode as this face, Regular, this drawing
-  (a revision in the version string) with the outlines drawn. It also says the maker draws one style (Regular) only.
+  (a revision in the version string) with the outlines drawn. It also says how many styles the face has: one (Regular), or two once a Bold that shares its heights is drawn
+  (with `DESIGN_AI_MAKE_BOLD` on).
   The compiler now places each outline in whole font units, so a face drawn with decimals no longer drifts by a few
   units along each contour in its files; a digit beside a base's name (Inter2, Fira9 Sans) counts as reusing it.
   The base recorded is the library entry the base and name check (`server/typefaces/source.js`) found, by slug or by

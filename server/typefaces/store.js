@@ -20,6 +20,8 @@ function typefaceRow(row) {
         baseSource: row.base_source && typeof row.base_source === 'object' ? row.base_source : null,
         styleNotes: row.style_notes ? String(row.style_notes) : null,
         glyphs: Array.isArray(row.glyphs) ? row.glyphs : [],
+        boldGlyphs: Array.isArray(row.bold_glyphs) ? row.bold_glyphs : [],
+        boldModel: row.bold_model ? String(row.bold_model) : null,
         metrics: row.metrics && typeof row.metrics === 'object' ? row.metrics : {},
         provider: row.provider ? String(row.provider) : null,
         model: row.model ? String(row.model) : null,
@@ -89,6 +91,14 @@ function createStore({ db, log = console, now = () => new Date() } = {}) {
         return await typeface(id, owner);
     }
 
+    /** The Bold of a face of this person's (plan 289): its outlines beside the Regular's. Null if the face is not theirs. */
+    /** The Bold's outlines. A licence, when given, is the family's (the base's), so the Regular's row takes it too. */
+    async function saveBold({ id, owner, glyphs = [], model = null, license = null }) {
+        await db.exec('UPDATE ai_typefaces SET bold_glyphs = $3::jsonb, bold_model = $4, license = COALESCE($5, license), updated_at = now() WHERE id = $1 AND owner = $2',
+            [String(id), String(owner), JSON.stringify(glyphs), model, license == null ? null : String(license)]);
+        return await typeface(id, owner);
+    }
+
     async function saveVector({ id, owner, prompt, kind = 'icon', svg, provider = null, model = null, license = 'OFL-1.1', state = 'drawn', note = null }) {
         await db.exec(
             'INSERT INTO ai_vectors (id, owner, prompt, kind, svg, provider, model, license, state, note) ' +
@@ -118,7 +128,7 @@ function createStore({ db, log = console, now = () => new Date() } = {}) {
         await db.exec('INSERT INTO ai_make_runs (owner, kind) VALUES ($1, $2)', [String(owner), String(kind)]);
     }
 
-    return { typeface, vector, typefacesOf, vectorsOf, saveTypeface, saveVector, runsToday, countRun };
+    return { typeface, vector, typefacesOf, vectorsOf, saveTypeface, saveBold, saveVector, runsToday, countRun };
 }
 
 module.exports = { createStore, typefaceRow, vectorRow };

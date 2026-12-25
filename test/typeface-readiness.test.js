@@ -78,6 +78,29 @@ const fakeAi = () => ({
         assert.match(variants.words, /Regular/);
     });
 
+    await check('styles follow the Bold maker: off says one style, on without a Bold says to draw it, a Bold at other heights is not counted, one at the same heights makes two', async () => {
+        const off = byId(await evaluate({ face: good, compiled: goodFiles }), 'variants');
+        assert.match(off.words, /does not draw one yet/);
+        const none = byId(await evaluate({ face: good, compiled: goodFiles, bold: { drawn: false, check: null } }), 'variants');
+        assert.equal(none.ok, false);
+        assert.match(none.words, /draw the Bold below/);
+        const uneven = byId(await evaluate({ face: good, compiled: goodFiles, bold: { drawn: true, check: { ok: false, words: 'C stands 100 units lower.' } } }), 'variants');
+        assert.equal(uneven.ok, false);
+        assert.match(uneven.words, /does not share the Regular's heights yet\. C stands 100 units lower\./);
+        const two = await evaluate({ face: good, compiled: goodFiles, bold: { drawn: true, check: { ok: true, words: '' } } });
+        assert.equal(byId(two, 'variants').ok, true);
+        assert.equal(byId(two, 'variants').blocking, false);
+        assert.equal(two.ready, true);
+        assert.match(two.label, /in two styles$/);
+    });
+
+    await check('css: the readiness list\'s .tf-check rules are scoped, so the Bold\'s .tf-check line keeps its own look', async () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'css', 'typefaces.css'), 'utf8');
+        const flex = css.split('}').filter((r) => /display:flex/.test(r) && /\.tf-check\s*\{/.test(r));
+        assert.ok(flex.length >= 1, 'the readiness list lays its checks out in a row');
+        for (const r of flex) assert.match(r.trim(), /^(\/\*[^]*?\*\/\s*)?\.tf-ready \.tf-check\{/, 'an unscoped flex .tf-check: ' + r.trim().slice(0, 60));
+    });
+
     await check('a missing character is named', async () => {
         const glyphs = goodGlyphs().filter((g) => g.char !== 'q');
         const r = await evaluate({ face: face({ glyphs }), compiled: await compile({ familyName: 'Pebble', glyphs }) });
@@ -286,7 +309,7 @@ const fakeAi = () => ({
         const mine = files.filter((f) => /ADD COLUMN IF NOT EXISTS base_source/.test(require('fs').readFileSync(require('path').join(dir, f), 'utf8')));
         assert.equal(mine.length, 1, 'one migration adds ai_typefaces.base_source');
         // A migration numbered before one a database has already applied is refused at boot.
-        for (const f of files.filter((x) => /^003[12]_stage_art_|^0033_glyph_reference_lookup/.test(x))) assert.ok(mine[0] > f, mine[0] + ' must come after ' + f);
+        for (const f of files.filter((x) => /^003[12]_stage_art_|^0033_glyph_reference_lookup|^0034_ai_typeface_bold/.test(x))) assert.ok(mine[0] > f, mine[0] + ' must come after ' + f);
         assert.ok(files.includes('0033_glyph_reference_lookup.sql'), 'main\'s 0033 is present, so this test sees the clash');
     });
 

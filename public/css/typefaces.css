@@ -45,6 +45,11 @@
 .tf-redraw input,.tf-redraw select{width:100%;min-width:0;min-height:46px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-primary);color:var(--text-primary);font:inherit;font-size:16px}
 .tf-redraw button{justify-self:start;min-height:46px;padding:10px 22px;border:0;border-radius:10px;background:var(--accent);color:var(--bg-primary);font-weight:800;font-size:15px;cursor:pointer}
 .tf-lastnote{margin-top:12px;color:var(--text-secondary);font-size:13px}
+/* The Bold (plan 289): the heights check reads as a note, ringed by its outcome. */
+.tf-check{max-width:70ch;margin:0 0 12px;padding:10px 14px;border:1px solid var(--border);border-left-width:4px;border-radius:10px;background:var(--bg-secondary);color:var(--text-secondary);line-height:1.5;overflow-wrap:anywhere}
+.tf-check b{color:var(--text-primary)}
+.tf-check.is-ok{border-left-color:var(--success,var(--accent))}.tf-check.is-off{border-left-color:var(--warning,var(--accent))}
+.tf-bold a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:700}
 
 .tf-figure{margin:0 0 8px;padding:28px;border:1px solid var(--border);border-radius:18px;background:var(--bg-secondary);display:grid;place-items:center}
 .tf-figure svg{display:block;width:min(100%,420px);height:auto;color:var(--text-primary);fill:currentColor}
@@ -74,11 +79,12 @@
 
 /* Is it ready (plan 289): each check passed, to fix, or a note. Theme tokens only. */
 .tf-ready ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;max-width:820px}
-.tf-check{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg-secondary);color:var(--text-secondary);line-height:1.5;overflow-wrap:anywhere}
-.tf-check b{color:var(--text-primary);margin-right:4px}
-.tf-check .ovk-i{flex:none;width:20px;height:20px;margin-top:2px}
-.tf-check.is-ok .ovk-i{color:var(--success-text,var(--success))}
-.tf-check.is-fix{border-color:var(--danger)}.tf-check.is-fix .ovk-i{color:var(--danger-text,var(--danger))}
-.tf-check.is-note .ovk-i{color:var(--text-secondary)}
+/* Scoped to the panel: the Bold's .tf-check line above keeps its own look. */
+.tf-ready .tf-check{display:flex;gap:10px;align-items:flex-start;max-width:none;margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg-secondary);color:var(--text-secondary);line-height:1.5;overflow-wrap:anywhere}
+.tf-ready .tf-check b{color:var(--text-primary);margin-right:4px}
+.tf-ready .tf-check .ovk-i{flex:none;width:20px;height:20px;margin-top:2px}
+.tf-ready .tf-check.is-ok{border-color:var(--border)}.tf-ready .tf-check.is-ok .ovk-i{color:var(--success-text,var(--success))}
+.tf-ready .tf-check.is-fix{border-color:var(--danger)}.tf-ready .tf-check.is-fix .ovk-i{color:var(--danger-text,var(--danger))}
+.tf-ready .tf-check.is-note .ovk-i{color:var(--text-secondary)}
 /* The readiness verdict is a plain line; the boxed .tf-verdict above is the small-sizes one. */
 .tf-ready .tf-verdict{margin:0;padding:0;border:0;border-radius:0;background:none;font-weight:800;color:var(--text-primary)}.tf-ready .tf-verdict.is-ok{color:var(--success-text,var(--success))}

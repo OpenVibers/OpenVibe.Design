@@ -19,10 +19,12 @@
  *               name), Regular, of this drawing (the revision in the version string), with every drawn character
  *               mapped to the outline drawn for it: a cut-short file or one built from an older drawing fails
  *
- * One more is reported but does not block: variants. The maker draws one style (Regular); a brand or UI
- * family usually wants a bold too, and saying so is part of being honest about "ready".
+ * One more is reported but does not block: variants. A brand or UI family usually wants a bold too, and saying so
+ * is part of being honest about "ready". With the Bold maker off (`bold` null) the face has one style; with it on,
+ * `bold` is { drawn, check } (check: server/typefaces/bold.js's sharesHeights), and a Bold that shares the
+ * Regular's heights makes it two.
  *
- *   await evaluate({ face, compiled, base, catalog })
+ *   await evaluate({ face, compiled, base, catalog, bold })
  *     -> { ready, label, checks: [{ id, ok, blocking, title, words, unknown?, heuristic? }] }
  *
  * `face.baseSource` is the catalog entry recorded when it was drawn ({ id, family, license, version }); `base` is the
@@ -255,7 +257,18 @@ async function exported(face, checked, compiled) {
             + want.revision + '), with every drawn character in the outline drawn for it.' };
 }
 
-async function evaluate({ face = {}, compiled = null, base = null, catalog = 'read' } = {}) {
+/** The styles: one (Regular) until a Bold that shares its heights is drawn. Reported, never blocking. */
+function variants(bold) {
+    if (!bold) return { ok: false, words: 'One style, Regular. A brand or UI family usually needs a bold too; the maker does not draw one yet.' };
+    if (!bold.drawn) return { ok: false, words: 'One style, Regular. A brand or UI family usually needs a bold too: draw the Bold below.' };
+    if (!bold.check || !bold.check.ok) {
+        return { ok: false, words: 'Regular and a Bold, but the Bold does not share the Regular\'s heights yet.'
+            + (bold.check && bold.check.words ? ' ' + String(bold.check.words) : '') };
+    }
+    return { ok: true, words: 'Two styles, Regular and Bold, on one baseline, cap height and x-height.' };
+}
+
+async function evaluate({ face = {}, compiled = null, base = null, catalog = 'read', bold = null } = {}) {
     const checked = checkedGlyphs(face && face.glyphs);
     const glyphs = readGlyphs(face);
     const checks = [
@@ -265,14 +278,14 @@ async function evaluate({ face = {}, compiled = null, base = null, catalog = 're
         { id: 'licence', title: 'Licence', ...licence(face, base, catalog) },
         { id: 'export', title: 'Web and native files', ...(await exported(face, checked, compiled)) },
     ].map((c) => ({ ...c, blocking: true }));
-    checks.push({ id: 'variants', title: 'Styles', blocking: false, ok: false,
-        words: 'One style, Regular. A brand or UI family usually needs a bold too; the maker does not draw one yet.' });
+    const styles = variants(bold);
+    checks.push({ id: 'variants', title: 'Styles', blocking: false, ...styles });
     const failing = checks.filter((c) => c.blocking && !c.ok).length;
     const unsure = checks.some((c) => c.blocking && !c.ok && c.unknown);
     return {
         ready: failing === 0,
         label: failing === 0
-            ? 'Ready for brand and UI text, in one style'
+            ? 'Ready for brand and UI text, in ' + (styles.ok ? 'two styles' : 'one style')
             : 'Not ready yet: ' + failing + (failing === 1 ? ' thing' : ' things') + (unsure ? ' to fix or check' : ' to fix'),
         checks,
     };

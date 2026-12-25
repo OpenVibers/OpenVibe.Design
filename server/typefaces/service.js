@@ -13,6 +13,7 @@
  * A vector is drawn in one answer, cleaned, and saved.
  */
 const glyph = require('./glyph');
+const bold = require('./bold');
 const { compile, CHARSET, FAMILY } = require('./compile');
 const { sanitize } = require('openvibe-sdk/svg');   // the SDK's SVG cleaner (0.176.0; was server/vectors/svg.js)
 const itemStyle = require('../vectors/item-style');
@@ -62,6 +63,10 @@ const CORE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
 function createService({ db, ai, store, config = {}, log = console, s, sharing = null } = {}) {
     const perDay = Math.max(0, Number((config.aiMake && config.aiMake.perDay) || DEFAULT_PER_DAY) || 0);
+    /** The Bold maker (plan 289): off unless DESIGN_AI_MAKE_BOLD is on. */
+    const boldOn = Boolean(config.aiMake && config.aiMake.bold);
+    /** The people whose Bold is being drawn now (one process serves the site). */
+    const boldDrawing = new Set();
 
     /** The cap: how many runs this person has left today. */
     async function left(owner) {
@@ -270,6 +275,81 @@ function createService({ db, ai, store, config = {}, log = console, s, sharing =
     }
 
     /**
+     * Draw the Bold of a face (plan 289). The letters the Regular has are asked for a batch at a time, with each one's
+     * foot and top to keep; a letter that comes back at another height is not kept, and a batch with letters missing
+     * or off is asked for once more, saying which and why. Every run is the person's, under the same daily cap.
+     */
+    async function drawBold({ owner, face } = {}) {
+        if (!ai || !ai.enabled) throw fail(503, 'ai.not_configured', 'OpenVibe.AI is not configured for OpenVibe.Design.');
+        if (!owner) throw fail(401, 'auth.required', 'Sign in to draw a Bold on openvibe.design.');
+        const regular = new Map((face.glyphs || []).map((g) => [g.char, g]));
+        const chars = CHARSET.split('').filter((c) => regular.has(c)).join('');
+        if (!chars) throw fail(422, 'ai.invalid_input', 'Draw the Regular first.');
+        const runsNeeded = batches(chars).length;
+        // One Bold at a time per person: a second click, or a retry after the page timed out, would otherwise draw it
+        // again beside the first and spend the runs twice.
+        const key = String(owner);
+        if (boldDrawing.has(key)) throw fail(409, 'ai.busy', 'A Bold is being drawn for you already. Open the typeface again in a minute.');
+        boldDrawing.add(key);
+        try {
+            if (await left(owner) < runsNeeded) throw fail(429, 'ai.capped', 'A Bold takes ' + runsNeeded + ' runs, and you do not have that many left today. More tomorrow.');
+            return await drawBoldRuns({ owner, face, regular, chars });
+        } finally {
+            boldDrawing.delete(key);
+        }
+    }
+
+    async function drawBoldRuns({ owner, face, regular, chars }) {
+        const drawn = new Map();
+        let provider = null, model = null, runs = 0;
+        const groups = batches(chars);
+        for (const [at, group] of groups.entries()) {
+            // The cap is checked before every run, the second asking too, so it never goes past the day's runs; a second
+            // asking only takes a run the batches still to come do not need.
+            const ask = async (extra = '', keepFor = 0) => {
+                if (await left(owner) < 1 + keepFor) return null;
+                await store.countRun(owner, 'typeface');
+                runs++;
+                const answer = await ai.text({
+                    system: STYLE,
+                    prompt: bold.notes({ face, chars: group }) + (extra ? '\n\n' + extra : ''),
+                    maxTokens: 8000,
+                    target: { service: 'design', type: 'typeface_bold', id: String(face.id || 'new') },
+                    task: 'design.icon',
+                    person: String(owner),
+                });
+                provider = provider || answer.provider || null;
+                model = model || answer.model || null;
+                return answer;
+            };
+            const keep = (answer) => {
+                const json = readJson(answer.text);
+                const got = json && json.glyphs && typeof json.glyphs === 'object' ? json.glyphs : {};
+                const whys = [];
+                for (const char of group) {
+                    if (drawn.has(char)) continue;
+                    const raw = got[char];
+                    if (raw === null || raw === undefined) { whys.push(char + ' was missing'); continue; }
+                    const clean = glyph.clean(typeof raw === 'object' ? (raw.d || raw.path || '') : raw);
+                    if (!clean.ok) { whys.push(char + ': ' + clean.why); continue; }
+                    const off = bold.fits(regular.get(char), clean.glyph);
+                    if (off) { whys.push(char + ': ' + off); continue; }
+                    drawn.set(char, clean.glyph);
+                }
+                return whys;
+            };
+            const first = await ask();
+            if (!first) throw fail(429, 'ai.capped', 'You have made ' + perDay + ' runs today. More tomorrow.');
+            const whys = keep(first);
+            const again = whys.length ? await ask('The last answer had problems: ' + whys.slice(0, 12).join('; ') + '. Draw those letters again, at the Regular\'s heights.', groups.length - at - 1) : null;
+            if (again) keep(again);
+        }
+        const glyphs = [...drawn.entries()].map(([char, g]) => ({ char, d: g.d, advance: g.advance, bounds: g.bounds }));
+        if (!glyphs.length) throw fail(502, 'ai.refused', 'The model did not draw a Bold at the Regular\'s heights. Try again.');
+        return { glyphs, provider, model, runs, check: bold.sharesHeights(face.glyphs, glyphs) };
+    }
+
+    /**
      * A drawing as a PNG, for the download. resvg draws the SVG; it is already clean, so it is drawn as it is.
      */
     async function png(svg, size = 512) {
@@ -279,7 +359,7 @@ function createService({ db, ai, store, config = {}, log = console, s, sharing =
         return rendered.render().asPng();
     }
 
-    return { drawTypeface, drawVector, redrawGlyph, png, left, batches, notesFor, perDay, CORE };
+    return { drawTypeface, drawVector, redrawGlyph, drawBold, png, left, batches, notesFor, perDay, boldOn, CORE };
 }
 
 module.exports = { createService, batches, fail, DEFAULT_PER_DAY, STYLE, VECTOR_STYLE, CORE, BATCH };
