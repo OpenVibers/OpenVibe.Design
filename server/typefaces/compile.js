@@ -6,7 +6,7 @@
  * coordinates already. The compiler normalises the metrics (one ascender, one descender, one set of side
  * bearings, one advance width per glyph), builds the font with opentype.js and writes it out.
  *
- *   compile({ familyName, styleName, weightClass, glyphs, license }) -> { ok: true, font, woff2, otf } | { ok: false, why }
+ *   compile({ familyName, styleName, weightClass, glyphs, license }) -> { ok: true, font, woff2, otf, revision } | { ok: false, why }
  *
  * The glyph list is a list of { char, d, advance }. The .notdef glyph is always there, so a font that is
  * missing a letter shows a box rather than nothing.
@@ -15,6 +15,7 @@
  * browsers use) and the OTF for anything that wants the outlines. The licence the person chose goes into the
  * font's name table, and the model that drew it goes in too, so a font says where it came from.
  */
+const crypto = require('node:crypto');
 const opentype = require('opentype.js');
 const wawoff2 = require('wawoff2');
 const glyph = require('./glyph');
@@ -27,6 +28,33 @@ const CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.
 const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 .'-]{0,60}$/;
 
 function fail(why) { return { ok: false, why }; }
+
+/**
+ * The glyphs a face is compiled from: each read again (a stored outline is data, and data is read before it is
+ * used), the first readable outline of each character kept. The readiness check reads a face the same way.
+ */
+function checkedGlyphs(glyphs) {
+    const checked = [];
+    const seen = new Set();
+    for (const g of Array.isArray(glyphs) ? glyphs : []) {
+        const char = String(g == null || g.char == null ? '' : g.char);
+        if (!char || seen.has(char)) continue;
+        const r = glyph.clean(g.d);
+        if (!r.ok) continue;
+        seen.add(char);
+        checked.push({ char, ...r.glyph });
+    }
+    return checked;
+}
+
+/**
+ * Which drawing of the face a file is: a short hash of every character and its outline. It goes into the font's
+ * version string, so a file built from an older drawing (the same characters, other outlines) says so.
+ */
+function revisionOf(checked) {
+    const list = checked.map((g) => [g.char, g.d]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    return crypto.createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 12);
+}
 
 /**
  * Normalise the metrics of a set of glyphs. One ascender and one descender for the whole face; the advance width
@@ -67,16 +95,7 @@ async function compile({ familyName, styleName = 'Regular', weightClass = null, 
     if (!Array.isArray(glyphs) || !glyphs.length) return fail('the face has no glyphs to compile');
 
     // Every glyph is read again: a stored outline is data, and data is read before it is used.
-    const checked = [];
-    const seen = new Set();
-    for (const g of glyphs) {
-        const char = String(g.char == null ? '' : g.char);
-        if (!char || seen.has(char)) continue;
-        const r = glyph.clean(g.d);
-        if (!r.ok) continue;
-        seen.add(char);
-        checked.push({ char, ...r.glyph });
-    }
+    const checked = checkedGlyphs(glyphs);
     if (!checked.length) return fail('none of the glyphs could be read');
 
     const m = metrics(checked);
@@ -92,13 +111,14 @@ async function compile({ familyName, styleName = 'Regular', weightClass = null, 
         const segments = path.parse(g.d);
         if (!segments.ok) continue;
         const p = path.pathOf(segments.segments);
-        // The outline is moved so the ink sits where the advance width says it does.
+        // The outline is moved so the ink sits where the advance width says it does, in whole font units: a CFF font
+        // keeps whole units, and opentype.js rounds each step from the last point it rounded, so fractions left in
+        // would add up along a contour and move the letter's later points off the drawing.
         const moved = new opentype.Path();
         for (const c of p.commands) {
             const cmd = { ...c };
-            if (cmd.x !== undefined) cmd.x += g.left;
-            if (cmd.x1 !== undefined) cmd.x1 += g.left;
-            if (cmd.x2 !== undefined) cmd.x2 += g.left;
+            for (const k of ['x', 'x1', 'x2']) if (cmd[k] !== undefined) cmd[k] = Math.round(cmd[k] + g.left);
+            for (const k of ['y', 'y1', 'y2']) if (cmd[k] !== undefined) cmd[k] = Math.round(cmd[k]);
             moved.commands.push(cmd);
         }
         const cp = g.char.codePointAt(0);
@@ -113,9 +133,11 @@ async function compile({ familyName, styleName = 'Regular', weightClass = null, 
     // The name table says who made it and under what licence: a font that travels says where it came from.
     // opentype.js writes one table per platform, so these go in as options rather than as edits afterwards.
     const maker = String(designer || 'Made with OpenVibe.Design').slice(0, 60);
+    const revision = revisionOf(checked);
     const font = new opentype.Font({
         familyName: name,
         styleName,
+        version: 'Version 1.000; rev ' + revision,
         // A Bold says so (700, and the bold bit opentype.js sets from it); the Regular's file stays as it was.
         ...(weightClass ? { weightClass: Number(weightClass) } : {}),
         unitsPerEm: glyph.UPEM,
@@ -136,9 +158,10 @@ async function compile({ familyName, styleName = 'Regular', weightClass = null, 
         font,
         otf,
         woff2,
+        revision,
         metrics: { ascender: m.ascender, descender: m.descender, unitsPerEm: glyph.UPEM, glyphs: checked.length },
         glyphs: m.glyphs,
     };
 }
 
-module.exports = { compile, metrics, CHARSET, FAMILY };
+module.exports = { compile, metrics, checkedGlyphs, revisionOf, CHARSET, FAMILY };

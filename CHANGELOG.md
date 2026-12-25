@@ -19,6 +19,12 @@
   rules no longer say that Calm stops everything or that nothing ever plays by itself. `test/motion-ghost-chrome.test.js`
   checks it in Chrome at 390 and 1280 px, light and dark: 44 px choices, readable, no sideways scroll, Calm, Off and
   "Play them in full" (still one cursor).
+- **Icons: measuring a drawing's symmetry is five times faster, with the same scores**: the search for each
+  symmetry's best centre counted every ink pixel at every centre it tried, both ways, building a pair of numbers per
+  pixel. It now works the mirror or turn out in place and stops counting a centre once the ink left could not beat
+  the best centre found. The scores are the same to the last bit (412 drawings, the whole set and nudged copies);
+  `test/icons.test.js` went from 87 s to 27 s here, after it had run into the suite's 90 s on CI and failed main
+  and #626 with it.
 - **Icons: a way with nothing to run on is refused on the server too** (plan 147): `POST /api/v1/glyphs/draft` and
   the /icons form check the chosen way against the same lists `GET /api/v1/glyphs/methods` and the page come from.
   With no drawing model, Draw, Draw, measure, fix and Auto's fallback to a model answer 409
@@ -62,6 +68,19 @@
   delay), and a reduced-motion or Off rule that holds a declaration. A timing it cannot read (calc()), keyframes or a
   linked sheet it does not have are unassessed. `node scripts/overlay-lint.js <theme> <kind> <file>` prints the report.
   Run on Live's real pages, Paper's alert name reads 4.2:1 over a black frame. Nothing is switched on.
+- **Is it ready?** (plan 289) A typeface the model drew now says whether it is ready for brand and UI text,
+  on its page (`/fonts/made/:id`) and in `GET /api/v1/typefaces/:id` (`readiness`): every character drawn; every
+  letter draws ink and no two fill the same shape, compared as the outlines the compiler places (a heuristic, and it
+  says so); one cap height, baseline and x-height; a licence the open face it started from allows, from the catalog
+  entry recorded when it was drawn (`ai_typefaces.base_source`, migration 0035: a base outside the library cannot
+  pass; an unreadable catalog, a base that changed or left it, or one never recorded is unknown; an OFL base's name
+  is not reused, matched word for word); and an OTF and a WOFF2 that both decode as this face, Regular, this drawing
+  (a revision in the version string) with the outlines drawn. It also says how many styles the face has: one (Regular), or two once a Bold that shares its heights is drawn
+  (with `DESIGN_AI_MAKE_BOLD` on).
+  The compiler now places each outline in whole font units, so a face drawn with decimals no longer drifts by a few
+  units along each contour in its files; a digit beside a base's name (Inter2, Fira9 Sans) counts as reusing it.
+  The base recorded is the library entry the base and name check (`server/typefaces/source.js`) found, by slug or by
+  family in any case, on the form, the API and the MCP tool alike.
 - **/brand's Files row, checked in a browser** (plan 149): at 1280 px the file cards in one row are now one height
   (they were 62 and 72 px), and a card's name is in the text colour again (Design's plain-link colour had won over
   the page's own rule). A new Chromium test checks the row at 390 and 1280 px, light and dark: no sideways scroll,

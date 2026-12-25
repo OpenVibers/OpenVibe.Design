@@ -15,7 +15,7 @@
  *
  *   The API, for agents and for the pages themselves:
  *   POST /api/v1/typefaces       draw a typeface
- *   GET  /api/v1/typefaces/:id   read it
+ *   GET  /api/v1/typefaces/:id   read it, with whether it is ready for brand and UI text
  *   POST /api/v1/typefaces/:id/glyph  redraw one glyph
  *   POST /api/v1/typefaces/:id/bold   draw its Bold; GET .../bold.woff2 and .../bold.otf are its files
  *   POST /api/v1/vectors         draw a vector
@@ -30,6 +30,7 @@ const { asyncRouter } = require('./router');
 const views = require('../views/typefaces');
 const { send } = require('../render/layout');
 const { writeAllowed } = require('./same-origin');
+const readiness = require('../typefaces/readiness');
 const { sourceFor, baseSource } = require('../typefaces/source');
 
 /** The plain words a person gets when the model is not there or says no. */
@@ -60,6 +61,33 @@ function createTypefaceRoutes(ctx) {
         const row = await store.typeface(id, owner);
         if (!row) { res.status(404).type('text/plain').send('Not found.'); return null; }
         return row;
+    }
+
+    /** The face compiled from its stored outlines, or null. */
+    const compiledOf = (row) => require('../typefaces/compile').compile({
+        familyName: row.name, glyphs: row.glyphs, license: row.license, model: row.model, designer: 'Made on OpenVibe.Design',
+    }).catch(() => null);
+
+    /**
+     * Is it ready for brand and UI text: the checks, with the open face it started from looked up in the catalog as it
+     * is now. A catalog that cannot be read is said to be unavailable, not taken for one without the base.
+     */
+    async function readinessOf(row, compiled) {
+        let base = null;
+        let catalog = 'read';
+        if (row.baseFamily) {
+            const all = await fonts.list().catch(() => null);
+            if (!Array.isArray(all)) catalog = 'unavailable';
+            else {
+                const id = row.baseSource && row.baseSource.id;
+                base = (id && all.find((f) => f.id === id)) || all.find((f) => f.family === row.baseFamily) || null;
+            }
+        }
+        // With the Bold maker on, the styles check reads the Bold stored beside the Regular (main's #644).
+        const bold = maker.boldOn
+            ? { drawn: row.boldGlyphs.length > 0, check: row.boldGlyphs.length ? boldCheck.sharesHeights(row.glyphs, row.boldGlyphs) : null }
+            : null;
+        return readiness.evaluate({ face: row, compiled, base, catalog, bold });
     }
 
     /**
@@ -103,6 +131,7 @@ function createTypefaceRoutes(ctx) {
             await store.saveTypeface({
                 id, owner, name: drawn.name, prompt,
                 baseFamily: source.baseFamily,
+                baseSource: readiness.baseSourceOf(source.base),
                 styleNotes: prompt,
                 glyphs: drawn.glyphs,
                 metrics: drawn.metrics,
@@ -120,13 +149,12 @@ function createTypefaceRoutes(ctx) {
         res.set('Cache-Control', 'private, no-store');
         const row = await own(req, res, req.params.id);
         if (!row) return undefined;
-        const compiled = await require('../typefaces/compile').compile({
-            familyName: row.name, glyphs: row.glyphs, license: row.license, model: row.model, designer: 'Made on OpenVibe.Design',
-        }).catch(() => null);
+        const compiled = await compiledOf(row);
+        const ready = await readinessOf(row, compiled);
         const small = require('../typefaces/small-sizes').ofCompiled(compiled);
         const boldFiles = maker.boldOn && row.boldGlyphs.length ? await compileBold(row) : null;
         const boldView = maker.boldOn ? { compiled: boldFiles, check: boldCheck.sharesHeights(row.glyphs, row.boldGlyphs) } : null;
-        return page(res, 200, views.specimen({ face: row, compiled, chars: maker.CORE, small, bold: boldView }), req.viewer,
+        return page(res, 200, views.specimen({ face: row, compiled, chars: maker.CORE, ready, small, bold: boldView }), req.viewer,
             { cacheControl: 'private, no-store' });
     });
 
@@ -174,7 +202,7 @@ function createTypefaceRoutes(ctx) {
             const drawn = await maker.drawTypeface({ owner, prompt, baseFamily: source.baseFamily, baseNote: source.baseNote, name: source.name, license: source.license });
             const id = s.newId('typ');
             const saved = await store.saveTypeface({
-                id, owner, name: drawn.name, prompt, baseFamily: source.baseFamily,
+                id, owner, name: drawn.name, prompt, baseFamily: source.baseFamily, baseSource: readiness.baseSourceOf(source.base),
                 styleNotes: prompt, glyphs: drawn.glyphs, metrics: drawn.metrics,
                 provider: drawn.provider, model: drawn.model, license: drawn.license, state: 'ready',
             });
@@ -189,11 +217,14 @@ function createTypefaceRoutes(ctx) {
         if (!owner) return res.status(401).json({ error: 'Sign in to open this on openvibe.design.' });
         const row = await store.typeface(req.params.id, owner);
         if (!row) return res.status(404).json({ error: 'Not found.' });
-        // The look-alike pairs at 14 and 16 px, from the same file the downloads are compiled to.
-        const compiled = await require('../typefaces/compile').compile({
-            familyName: row.name, glyphs: row.glyphs, license: row.license, model: row.model, designer: 'Made on OpenVibe.Design',
-        }).catch(() => null);
-        return res.json({ ...row, smallSizes: require('../typefaces/small-sizes').ofCompiled(compiled) });
+        // One compile feeds both: the readiness checks and the look-alike pairs at 14 and 16 px, from the same
+        // file the downloads are compiled to.
+        const compiled = await compiledOf(row);
+        return res.json({
+            ...row,
+            readiness: await readinessOf(row, compiled),
+            smallSizes: require('../typefaces/small-sizes').ofCompiled(compiled),
+        });
     });
 
     // The font files. They are compiled from the stored outlines on the way out, so a redrawn letter
