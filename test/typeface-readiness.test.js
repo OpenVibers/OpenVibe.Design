@@ -325,6 +325,32 @@ const fakeAi = () => ({
             assert.equal((await t.get('/api/v1/typefaces/' + id, { as: other })).status, 404);
         });
 
+        await check('with-small-sizes: the specimen and the API carry readiness and main\'s 14/16 px pairs, each verdict styled as its own', async () => {
+            const made = await t.get('/fonts/make', { as: user, method: 'POST',
+                body: new URLSearchParams({ prompt: 'blocky test face', name: 'Blocky Two' }).toString(),
+                headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://openvibe.design' } });
+            assert.equal(made.status, 303, made.text);
+            const id = made.headers.get('location').split('/').pop();
+
+            const page = await t.get('/fonts/made/' + id, { as: user });
+            assert.equal(page.status, 200);
+            assert.match(page.text, /Is it ready\?/);
+            assert.match(page.text, /class="tf-small"/);
+            assert.match(page.text, /At 14 and 16 px/);
+
+            const api = (await t.get('/api/v1/typefaces/' + id, { as: user })).json();
+            assert.equal(api.readiness.ready, false);
+            assert.equal(typeof api.smallSizes.ok, 'boolean');
+            assert.deepEqual(api.smallSizes.sizes, [14, 16]);
+
+            // Both panels use .tf-verdict: the readiness line is scoped, so it neither unboxes nor recolours the
+            // small-sizes verdict (and that one's box does not land on the readiness line).
+            const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'css', 'typefaces.css'), 'utf8');
+            const bare = css.split('}').filter((rule) => /(^|[\s,}])\.tf-verdict[.{:\s]/.test(rule.trim().replace(/^\/\*[\s\S]*?\*\/\s*/, '')) && !/\.tf-ready\s+\.tf-verdict/.test(rule));
+            assert.ok(bare.every((rule) => !/font-weight:800/.test(rule) && !/margin:0[;}]/.test(rule + '}')), 'an unscoped .tf-verdict rule overrides the small-sizes verdict: ' + bare.join('}'));
+            assert.match(css, /\.tf-ready \.tf-verdict\{[^}]*padding:0[^}]*border:0/);
+        });
+
         await check('a face said to be based on a font outside the open library cannot pass the licence check', async () => {
             // A new one is refused before it is drawn (server/typefaces/source.js) ...
             const made = await t.get('/api/v1/typefaces', { as: user, method: 'POST', json: { prompt: 'like a famous grotesk', baseFamily: 'Helvetica', name: 'Grotty' } });

@@ -65,6 +65,17 @@ function make({ bases = [], mine = [], signedIn = false, left = 0, perDay = 0 } 
         path: '/fonts/make', active: '/fonts', styles: STYLES, body });
 }
 
+/** The look-alike pairs at UI sizes (server/typefaces/small-sizes.js): the face set small, and what the pixels say. */
+function smallSizes(result) {
+    if (!result) return '';
+    const sizes = Array.isArray(result.sizes) ? result.sizes : [];
+    const words = result.ok ? 'Told apart' : (result.unknown ? 'Not known yet' : 'Some look the same');
+    const lines = sizes.map((n) => '<p class="tf-ui"><small>' + esc(n) + ' px</small><span style="font-family:\'OpenVibe Made\',sans-serif;font-size:' + Number(n) + 'px">Il1 O0o rn m cl d vv w S5 Z2 B8 g9</span></p>').join('');
+    return '<section class="tf-small"><h2>At ' + sizes.map(esc).join(' and ') + ' px</h2>' + lines
+        + '<p class="tf-verdict ' + (result.ok ? 'is-ok' : 'is-no') + '"><b>' + esc(words) + '.</b> ' + esc(result.why) + '</p>'
+        + '<p class="tf-note">A pixel check, not a reading test: each pair is drawn from the font file at these sizes, and the pixels that differ are counted.</p></section>';
+}
+
 /** The specimen: the face in its own voice, the download, and the redraw. */
 /** Is it ready: each check as a line, passed or to fix, so a download is not mistaken for a finished face. */
 function readyPanel(ready) {
@@ -77,7 +88,7 @@ function readyPanel(ready) {
         + '<p class="tf-verdict' + (ready.ready ? ' is-ok' : '') + '">' + esc(ready.label) + '</p><ul>' + items + '</ul></section>';
 }
 
-function specimen({ face, compiled, chars = '', ready = null } = {}) {
+function specimen({ face, compiled, chars = '', ready = null, small = null } = {}) {
     const glyphs = Array.isArray(face.glyphs) ? face.glyphs : [];
     const css = compiled && compiled.ok ? fontFace(compiled.woff2) : '';
     const sample = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -97,6 +108,7 @@ function specimen({ face, compiled, chars = '', ready = null } = {}) {
         + '<p class="tf-sample tf-words" style="font-family:\'OpenVibe Made\',sans-serif">The quick brown fox jumps over the lazy dog.</p>'
         + '<div class="tf-letters">' + letters + '</div>'
         + readyPanel(ready)
+        + smallSizes(small)
         + '<section class="tf-download"><h2>Take it with you</h2><p>'
         + (compiled && compiled.ok
             ? '<a href="/api/v1/typefaces/' + esc(face.id) + '/font.woff2" download>Download the WOFF2</a> · <a href="/api/v1/typefaces/' + esc(face.id) + '/font.otf" download>Download the OTF</a>'

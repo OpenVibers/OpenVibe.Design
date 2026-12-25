@@ -50,6 +50,13 @@
 .tf-figure svg{display:block;width:min(100%,420px);height:auto;color:var(--text-primary);fill:currentColor}
 .tf-vector .tf-hero h1{font-size:clamp(24px,3.6vw,40px)}
 
+/* The look-alike pairs at UI sizes: set at exactly 14 and 16 px, the sizes the check drew them at. */
+.tf-small{margin:26px 0 0}
+.tf-ui{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 8px;overflow-wrap:anywhere}
+.tf-ui small{min-width:44px;color:var(--text-secondary);font-size:12px;font-weight:700}
+.tf-verdict{margin:12px 0 6px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg-secondary);line-height:1.5}
+.tf-verdict.is-ok b{color:var(--success-text)}.tf-verdict.is-no b{color:var(--warning-text)}
+
 @media(max-width:600px){
   .tf-form{padding:14px}
   .tf-letters{gap:4px;padding:12px}
@@ -73,4 +80,5 @@
 .tf-check.is-ok .ovk-i{color:var(--success-text,var(--success))}
 .tf-check.is-fix{border-color:var(--danger)}.tf-check.is-fix .ovk-i{color:var(--danger-text,var(--danger))}
 .tf-check.is-note .ovk-i{color:var(--text-secondary)}
-.tf-verdict{margin:0;font-weight:800;color:var(--text-primary)}.tf-verdict.is-ok{color:var(--success-text,var(--success))}
+/* The readiness verdict is a plain line; the boxed .tf-verdict above is the small-sizes one. */
+.tf-ready .tf-verdict{margin:0;padding:0;border:0;border-radius:0;background:none;font-weight:800;color:var(--text-primary)}.tf-ready .tf-verdict.is-ok{color:var(--success-text,var(--success))}
