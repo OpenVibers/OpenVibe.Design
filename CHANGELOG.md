@@ -50,8 +50,9 @@
   bottom and top, and when it is heavier. The page says whether it passed, and why not. The Bold downloads as its own
   OTF and WOFF2 (`/api/v1/typefaces/:id/bold.otf` and `.woff2`), in the same family, style Bold, weight 700. A Bold
   costs about four runs from the person's own allowance, under the same daily cap. It is refused before any run when
-  too few runs are left. Migration 0034 adds `bold_glyphs` and `bold_model`, and the account export includes them.
-  With the switch off, the button, the routes and the files are all absent.
+  too few runs are left. A Bold keeps the base rule a redrawn letter keeps: a base outside the open font library is
+  refused before any run, and the family (Regular and Bold) takes the base's licence. Migration 0034 adds
+  `bold_glyphs` and `bold_model`, and the account export includes them. With the switch off, the button, the routes and the files are all absent.
 - **A stream overlay is checked before it goes on air** (plan 288): `server/overlays/lint.js` reads an OBS scene,
   stinger or alert from its own CSS in a theme's exported colours. Text on a see-through overlay is laid over a
   synthetic scene (black, white, grey, a green field, a bright sky) and must read 4.5:1 on the weakest frame (3:1 when

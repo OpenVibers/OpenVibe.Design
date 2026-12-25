@@ -86,9 +86,10 @@ function createStore({ db, log = console, now = () => new Date() } = {}) {
     }
 
     /** The Bold of a face of this person's (plan 289): its outlines beside the Regular's. Null if the face is not theirs. */
-    async function saveBold({ id, owner, glyphs = [], model = null }) {
-        await db.exec('UPDATE ai_typefaces SET bold_glyphs = $3::jsonb, bold_model = $4, updated_at = now() WHERE id = $1 AND owner = $2',
-            [String(id), String(owner), JSON.stringify(glyphs), model]);
+    /** The Bold's outlines. A licence, when given, is the family's (the base's), so the Regular's row takes it too. */
+    async function saveBold({ id, owner, glyphs = [], model = null, license = null }) {
+        await db.exec('UPDATE ai_typefaces SET bold_glyphs = $3::jsonb, bold_model = $4, license = COALESCE($5, license), updated_at = now() WHERE id = $1 AND owner = $2',
+            [String(id), String(owner), JSON.stringify(glyphs), model, license == null ? null : String(license)]);
         return await typeface(id, owner);
     }
 

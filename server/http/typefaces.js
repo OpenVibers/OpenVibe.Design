@@ -247,9 +247,12 @@ function createTypefaceRoutes(ctx) {
         if (!row) return undefined;
         const owner = subjectOf(req);
         try {
+            // The Bold is drawn from the face's base, as a redrawn letter is: the same check, before the run, and the
+            // family (its Regular and its Bold) takes the base's licence.
+            const license = await redrawLicense(row);
             const drawn = await maker.drawBold({ owner, face: row });
             // The face may have been deleted while the model drew: then there is nothing to show it on.
-            const saved = await store.saveBold({ id: row.id, owner, glyphs: drawn.glyphs, model: drawn.model });
+            const saved = await store.saveBold({ id: row.id, owner, glyphs: drawn.glyphs, model: drawn.model, license });
             if (!saved) return res.status(404).type('text/plain').send('Not found.');
             return res.redirect(303, '/fonts/made/' + encodeURIComponent(row.id) + '#bold');
         } catch (err) {
@@ -267,8 +270,9 @@ function createTypefaceRoutes(ctx) {
         const row = await store.typeface(req.params.id, owner);
         if (!row) return res.status(404).json({ error: 'Not found.' });
         try {
+            const license = await redrawLicense(row);
             const drawn = await maker.drawBold({ owner, face: row });
-            const saved = await store.saveBold({ id: row.id, owner, glyphs: drawn.glyphs, model: drawn.model });
+            const saved = await store.saveBold({ id: row.id, owner, glyphs: drawn.glyphs, model: drawn.model, license });
             if (!saved) return res.status(404).json({ error: 'Not found.' });
             // The check is of what is stored now: the Regular may have been redrawn while the Bold was drawn.
             return res.json({ ...saved, bold: boldCheck.sharesHeights(saved.glyphs, saved.boldGlyphs), runs: drawn.runs });

@@ -9,6 +9,8 @@
  *     is asked for again. The runs are counted, and the Bold's OTF is the same family, style Bold, weight 700, with
  *     each letter as tall as the Regular's
  *   - the Bold is the person's: another person cannot draw it or take its files, and another site cannot post the form
+ *   - the Bold keeps the base rule a redrawn letter keeps: a base outside the open library is refused before a run, and
+ *     the family takes the base's licence
  */
 const assert = require('node:assert/strict');
 const opentype = require('opentype.js');
@@ -265,6 +267,36 @@ const parse = (buf) => opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteO
             assert.equal(res.status, 200, res.text);
             assert.equal(res.json().bold.ok, false, 'E is 800 tall in the Regular now');
             assert.match(res.json().bold.words, /E \(its top is at 700, the Regular's at 800\)/);
+        });
+
+        await check('a Bold is drawn under the base\'s rule, as a redrawn letter is', async () => {
+            // A face made before the base rule (main's plan 289 slice): a base the library does not carry is refused
+            // before any run, on the form and the API, and the row is left as it was.
+            const closed = await fresh();
+            await u.store.db.exec("UPDATE ai_typefaces SET base_family = 'Helvetica', license = 'OFL-1.1' WHERE id = $1", [closed]);
+            const form1 = await u.get('/fonts/made/' + closed + '/bold', { as: user, ...form() });
+            assert.equal(form1.status, 422, form1.text);
+            assert.match(form1.text, /not in the open font library/);
+            const api1 = await api(closed);
+            assert.equal(api1.status, 422, api1.text);
+            assert.match(api1.json().error, /not in the open font library/);
+            assert.equal(await runs(), 4, 'only the Regular\'s runs');
+            const kept = (await u.store.db.many('SELECT license, bold_glyphs FROM ai_typefaces WHERE id = $1', [closed]))[0];
+            assert.equal(kept.license, 'OFL-1.1');
+            assert.equal(kept.bold_glyphs.length, 0);
+
+            // A UFL base labelled OFL by the old release: the family takes the base's licence, the Bold's file too.
+            const ubuntu = await fresh();
+            await u.store.db.exec("UPDATE ai_typefaces SET base_family = 'Ubuntu', license = 'OFL-1.1' WHERE id = $1", [ubuntu]);
+            const drawn = await api(ubuntu);
+            assert.equal(drawn.status, 200, drawn.text);
+            assert.equal(drawn.json().license, 'UFL-1.0');
+            const row = (await u.store.db.many('SELECT license FROM ai_typefaces WHERE id = $1', [ubuntu]))[0];
+            assert.equal(row.license, 'UFL-1.0');
+            const otf = await u.get('/api/v1/typefaces/' + ubuntu + '/bold.otf', { as: user });
+            assert.equal(otf.status, 200);
+            assert.match(JSON.stringify(parse(otf.buffer).names), /UFL-1\.0/);
+            assert.doesNotMatch(JSON.stringify(parse(otf.buffer).names), /OFL-1\.1/);
         });
 
         await check('the API, like the form, refuses a cookie post from another origin before any run', async () => {
