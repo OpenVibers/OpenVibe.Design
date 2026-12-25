@@ -74,8 +74,9 @@ async function searchExchange(query, { fetchImpl, limit, authorization, baseUrl,
     return fromExchangeCounted(body, limit);
 }
 
-async function searchIconify(query, { fetchImpl, limit, timeoutMs }) {
-    const url = new URL('/search', ICONIFY_API);
+async function searchIconify(query, { fetchImpl, limit, timeoutMs, iconifyUrl }) {
+    const base = String(iconifyUrl || ICONIFY_API).replace(/\/+$/, '');
+    const url = new URL(`${base}/search`);
     url.searchParams.set('query', query);
     url.searchParams.set('limit', String(limit));
     const response = await fetchImpl(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs || 5000) });
@@ -91,7 +92,7 @@ async function searchIconify(query, { fetchImpl, limit, timeoutMs }) {
         return [{ name, set: prefix, setName: String(collection.name || prefix).slice(0, 100),
             author: String((collection.author && collection.author.name) || '').slice(0, 100),
             license: String(license.spdx).slice(0, 80), licenseUrl: String(license.url || '').slice(0, 300),
-            source: 'iconify', preview: `${ICONIFY_API}/${prefix}/${name}.svg` }];
+            source: 'iconify', preview: `${base}/${prefix}/${name}.svg` }];
     });
     return { references, withheld: icons.length - references.length };
 }
@@ -110,6 +111,7 @@ async function lookupReferences(query, {
     key = process.env.EXCHANGE_SEARCH_KEY,
     getToken,
     baseUrl = process.env.EXCHANGE_API_URL,
+    iconifyUrl,
     timeoutMs = 5000,
 } = {}) {
     const q = String(query || '').trim().slice(0, 120);
@@ -125,7 +127,7 @@ async function lookupReferences(query, {
         } catch { fallback = true; /* the fallback keeps a draft working while Exchange is unreachable */ }
     }
     try {
-        return answer('iconify', fallback, await searchIconify(q, { fetchImpl, limit: n, timeoutMs }));
+        return answer('iconify', fallback, await searchIconify(q, { fetchImpl, limit: n, timeoutMs, iconifyUrl }));
     } catch (err) {
         return { status: 'unavailable', source: null, fallback, withheld: 0, references: [], error: clean(err && err.message, 200) };
     }
@@ -161,6 +163,7 @@ function createReferenceSearch({ config = {}, fetchImpl = globalThis.fetch, toke
         ...opts,
         key: opts.key !== undefined ? opts.key : key,
         baseUrl: opts.baseUrl || exchange.url,
+        iconifyUrl: opts.iconifyUrl || exchange.iconifyUrl,
         getToken: opts.getToken || (tokens ? () => tokens.getToken() : undefined),
         timeoutMs: opts.timeoutMs || exchange.timeoutMs || 5000,
     });
