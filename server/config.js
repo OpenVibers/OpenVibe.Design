@@ -76,6 +76,10 @@ function load(env = process.env) {
             // A test never reaches production (11-28: CI runs asked the real AI for icons with a test network's token, refused
             // 401 every time): under NODE_ENV=test the default is a closed loopback port, so the search fails at once.
             url: trim(env.EXCHANGE_API_URL || (nodeEnv === 'test' ? 'http://127.0.0.1:9' : 'https://api.openvibe.exchange')),
+            // The fallback search (Iconify), on the same terms: a test that drafts an icon through the routes never waits on
+            // the public internet (12-25: two drafts at once on a loaded CI runner left one Iconify call open past its
+            // timeout, and glyph-way-unavailable.test.js ran out of its 90 s).
+            iconifyUrl: trim(env.ICONIFY_API_URL || (nodeEnv === 'test' ? 'http://127.0.0.1:9' : 'https://api.iconify.design')),
             audience: env.DESIGN_EXCHANGE_AUDIENCE || 'openvibe.ai',
             scope: env.DESIGN_EXCHANGE_SCOPE || 'exchange.search.icons',
             key: String(env.EXCHANGE_SEARCH_KEY || ''),
