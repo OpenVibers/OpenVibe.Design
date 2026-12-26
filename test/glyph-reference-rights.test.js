@@ -110,11 +110,15 @@ const ref = (name, license) => ({ name, set: 'set', title: `Set: ${name}`, autho
     signedIn.use(createIconRoutes({ config: {}, s: { db }, ai, glyphDrafts: createGlyphDrafts({ db, ai, referenceSearch: search }), glyphPrice: {}, referenceSearch: search, log: { warn() {}, log() {} } }));
     const api = await new Promise((resolve) => { const s = http.createServer(signedIn); s.listen(0, '127.0.0.1', () => resolve(s)); });
     try {
+        // The person is signed in by their session, so the write must come from this site (same-origin.js): a browser on
+        // openvibe.design sends Sec-Fetch-Site: same-origin; without it the draft is refused 403 before anything is drawn.
         const post = async (name) => {
-            const res = await fetch(`http://127.0.0.1:${api.address().port}/api/v1/glyphs/draft`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, sentence: 'a tub', method: 'write' }) });
+            const res = await fetch(`http://127.0.0.1:${api.address().port}/api/v1/glyphs/draft`, { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ name, sentence: 'a tub', method: 'write' }) });
             assert.equal(res.status, 201);
             return (await res.json()).kept[0];
         };
+        const crossSite = await fetch(`http://127.0.0.1:${api.address().port}/api/v1/glyphs/draft`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'tub-api-cross', sentence: 'a tub', method: 'write' }) });
+        assert.equal(crossSite.status, 403, 'a session write with no same-origin signal is refused');
         const nc = await post('tub-api-nc');
         assert.deepEqual([nc.references[0].rights.commercial, nc.references[0].rights.informs], ['not allowed', false], 'a new draft names its references\' rights');
         assert.equal(nc.references_lookup.status, 'found');
