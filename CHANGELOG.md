@@ -133,6 +133,22 @@
   `/icons/<name>/favicon.zip` and the maker's page): a name that is not one of the four is refused with a plain
   message. A file with no rounding given is byte for byte the file it was. The maker's page has a "Corners" control
   beside the ground, and the preview follows it.
+- **Stage art can make a picture, still off by default** (plan 368): `POST /api/v1/stage-art/picture { prompt }` is the
+  signed-in Stage editor's one way to a model. Behind the owner's gate it asks OpenVibe.AI's `image.picture` task for a
+  free dry-run quote with the approved model, reserves that price from today's budget, makes the picture with that
+  model and the quote as its cost ceiling, and settles at the final price AI reports (the rest goes back). Only a
+  refusal from before any model was asked gives the whole price back (a 4xx from AI, or a run that failed with one of
+  `image.picture`'s own refusals, such as its daily cap); no reported cost, AI not answering in time, a 5xx, a poll that
+  breaks or a run that failed after the model (`media.upload_refused`) keeps it counted. A quote for
+  another model, with no price or over the budget is refused before anything is reserved. Each refusal is problem+json
+  `stage_art.<code>` with the plain `reason` the editor shows, never the model or money. A paid make that brings back
+  no usable picture keeps its price and says so (`stage_art.make_unsure`), never "Nothing was spent"
+  (`test/stage-art-picture.test.js`).
+- **A session in the SDK's own cookie must write from openvibe.design too**: the same-origin check knew only the old
+  `design_at` cookie, so a session in `ov_token` (the cookie every sign-in and refresh writes now) could change a
+  theme or ask for Stage art from another origin, a sibling `*.openvibe.design` site or with no Origin at all. Every
+  session cookie (`ov_token`, `ov_refresh`, `design_at`, `design_rt`) now counts as a cookie write
+  (`server/http/same-origin.js`; `test/proxy.test.js`, `test/stage-art-picture.test.js`).
 - **Generated Stage art has an owner gate, off by default** (plan 368): `design.stage_art` holds the switch (a fresh
   sign-in to change), the one approved image model and a daily budget in nano-USD. Each missing piece keeps it off,
   and `GET /api/v1/stage-art` says why in one line, with no model or money in it. The budget is enforced: a picture

@@ -309,7 +309,10 @@ function createArenaAi({ config, fetchImpl = globalThis.fetch, log = console }) 
             || (r.status == null && r.output != null && !r.error);
         if (!done) {
             const e = r.error || {};
-            throw new ArenaAiError(502, 'ai.run_failed', `The AI run ${r.id || '?'} ${r.status || 'did not finish'}${e.code ? ` (${e.code}: ${e.detail || ''})` : ''}.`);
+            const failed = new ArenaAiError(502, 'ai.run_failed', `The AI run ${r.id || '?'} ${r.status || 'did not finish'}${e.code ? ` (${e.code}: ${e.detail || ''})` : ''}.`);
+            // The code the run itself failed with (AI answers a step's refusal as a failed run, not as an HTTP error).
+            failed.runError = e.code ? String(e.code).slice(0, 80) : null;
+            throw failed;
         }
         return { run: r, ms: msOf(r, Date.now() - startedAt) };
     }
@@ -465,6 +468,39 @@ function createArenaAi({ config, fetchImpl = globalThis.fetch, log = console }) 
     }
 
     /**
+     * A Stage game picture through AI's shared image task (workflow image.picture, make mode), with the one model the
+     * owner approved as the run's own choice. `dryRun` is AI's free quote: no provider is called and nothing is
+     * charged. A real make carries `maxCostUsd` (the quote) as the run's cost ceiling. → { estimate, media, cost_usd,
+     * run_id }; cost_usd is what AI reports the run cost, or null when it reports nothing (never taken as 0).
+     * An error after AI took the run (a poll that broke, the run failing or not finishing) carries `started: true`.
+     */
+    async function picture({ prompt, model, person, dryRun = false, maxCostUsd = null, target = null }) {
+        const startedAt = Date.now();
+        const who = onBehalfOf(person);
+        const wait = Math.min(ai.waitMs, 60_000);
+        const created = await call('POST', `/api/v1/runs?wait=${wait}`, {
+            workflow: 'image.picture', task: 'image.picture', choice: { model: String(model), source: 'openvibe' },
+            input: { mode: 'make', prompt: String(prompt || '').slice(0, 4000), n: 1, ...(dryRun ? { dry_run: true } : {}) },
+            options: { cache: false },
+            ...(maxCostUsd != null ? { max_cost_usd: maxCostUsd } : {}),
+            ...(who ? { on_behalf_of: who } : {}), ...(target ? { target } : {}),
+        });
+        let run;
+        try {
+            ({ run } = await waitFor(created && created.run ? created.run : created, startedAt));
+        } catch (err) {
+            if (err && typeof err === 'object') err.started = true;
+            throw err;
+        }
+        const out = run.output && typeof run.output === 'object' ? run.output : {};
+        const raw = run.usage && run.usage.cost_usd != null ? run.usage.cost_usd : run.cost_usd;
+        const cost = typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : null;
+        const media = (Array.isArray(out.media) ? out.media : []).filter((m) => m && typeof m.media_id === 'string' && typeof m.url === 'string')
+            .map((m) => ({ media_id: m.media_id, url: m.url, width: Number.isInteger(m.width) ? m.width : null, height: Number.isInteger(m.height) ? m.height : null, alt: m.alt || null, credit: m.credit || null }));
+        return { estimate: out.estimate && typeof out.estimate === 'object' ? out.estimate : null, media, cost_usd: cost, run_id: run.id || null };
+    }
+
+    /**
      * A question about pictures for a vision model (2026-11-16, the icon judge): the pictures go as image parts of the
      * one message. → { text, model, provider }
      */
@@ -484,7 +520,7 @@ function createArenaAi({ config, fetchImpl = globalThis.fetch, log = console }) 
         return { text: textOf(run.output), model: String(prov.model || run.model || 'unknown').slice(0, 120), provider: providerName(prov.provider || run.provider || 'ai').slice(0, 80) };
     }
 
-    return { enabled, slots, slotPlan, designPlan, offeredModels, rankOffers, generate, systemPrompt, text, image, vision, exchangeCatalog, choices, CATEGORY_BRIEF };
+    return { enabled, slots, slotPlan, designPlan, offeredModels, rankOffers, generate, systemPrompt, text, image, picture, vision, exchangeCatalog, choices, CATEGORY_BRIEF };
 }
 
 module.exports = { createArenaAi, ArenaAiError, CATEGORY_BRIEF, systemPrompt };

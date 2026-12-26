@@ -89,6 +89,17 @@ const ORIGIN = 'https://openvibe.design';
         assert.strictEqual(writes('/api/themes/me').pop().authorization, `Bearer ${token}`, 'the session\'s token is forwarded');
     });
 
+    await check('a session in the SDK\'s own cookie is still a cookie write: another origin, a sibling site or no Origin is 403', async () => {
+        const before = writes('/api/themes/me').length;
+        for (const [origin, site] of [['https://evil.example', 'cross-site'], ['https://games.openvibe.design', 'same-site'], [null, null]]) {
+            const headers = { ...(origin ? { origin } : {}), ...(site ? { 'sec-fetch-site': site } : {}) };
+            const r = await t.get('/api/me/theme', { cookie: `ov_token=${token}`, method: 'PUT', json: { theme_id: 'paper' }, headers });
+            assert.strictEqual(r.status, 403, `${origin}: ${r.text}`);
+            assert.strictEqual(r.json().code, 'design.cross_site');
+        }
+        assert.strictEqual(writes('/api/themes/me').length, before, 'no Network write');
+    });
+
     await check('a cookie write may say same-origin with Sec-Fetch-Site; a Bearer write needs no Origin', async () => {
         const site = await t.get('/api/me/theme', {
             ...signedIn, method: 'PUT', json: { theme_id: 'paper' }, headers: { 'sec-fetch-site': 'same-origin' },
