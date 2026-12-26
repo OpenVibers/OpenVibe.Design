@@ -15,6 +15,10 @@ const TABLES = [
     { table: 'arena_votes', subject: 'voter_subject', file: 'arena_votes.json', erase: 'delete' },
     // The designs a signed-in person asked for; a guest's design has no owner and matches nobody. Versions cascade.
     { table: 'designs', subject: 'owner', file: 'designs.json', order: 'created_at', columns: ['id', 'kind', 'prompt', 'theme_id', 'variants', 'frame', 'look', 'look_variables', 'models', 'start', 'source_design_id', 'research_id', 'element_remix_of', 'estimate', 'thumbnail_svg', 'space_url', 'published_at', 'created_at', 'updated_at'] },
+    // The versions a person made on a design: on their own design they cascade with it above; on someone else's (a
+    // share editor's chat or click edit) the version is that design's history, so it stays and stops naming them.
+    // Only what they asked for travels: the frame's HTML is the design owner's.
+    { table: 'design_versions', subject: 'created_by', file: 'design_versions.json', order: 'created_at', columns: ['design_id', 'seq', 'kind', 'instruction', 'change', 'created_at'], erase: { anonymize: {} } },
     // The deep dives a person ran and the rules they proposed: their research, its report, and their decisions.
     { table: 'design_research', subject: 'owner', file: 'deep_dives.json', order: 'created_at', columns: ['id', 'question', 'depth', 'sites', 'run_id', 'status', 'progress', 'report', 'points', 'brief', 'report_url', 'estimate', 'error', 'created_at', 'updated_at'], erase: 'delete' },
     { table: 'rule_proposals', subject: 'owner', file: 'rule_proposals.json', order: 'created_at', columns: ['id', 'research_id', 'rule', 'detail', 'why', 'area', 'evidence', 'state', 'pr_url', 'pr_branch', 'decided_at', 'created_at', 'updated_at'], erase: 'delete' },
