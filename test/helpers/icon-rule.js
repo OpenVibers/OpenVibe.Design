@@ -7,6 +7,55 @@ const { boot } = require('./boot');
 const { auditPage, enforceIconRule, pseudoStates, stateFindings, assertAligned } = require('../../server/review/icon-alignment');
 const { RULES } = require('../../server/rules/register');
 
+// labelled-hover-ink-shift: a labelled button keeps its box while hover slides only its glyph 4 px
+// sideways. Its words give no static horizontal reference, so the state gate must compare the glyph
+// with its own baseline capture: unchanged hover passes, the planted x shift fails. A page without a
+// labelled control (the catalogue) gets a synthetic one, styled by the page's own CSS.
+async function labelledHoverInkShift(page, before, root, label) {
+    const measured = (e) => !e.iconOnly && !e.symbol && e.textInk && e.ink && !e.clipped && !e.occluded;
+    let labelled = before.entries.find(measured);
+    if (!labelled) {
+        await page.evaluate(`(() => {
+            const button = document.createElement('button');
+            button.type = 'button'; button.id = 'ov-test-labelled';
+            button.style.cssText = 'display:inline-flex;align-items:center;gap:8px;padding:8px 14px;margin:16px;font:inherit';
+            button.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14M12 5v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Add item</span>';
+            document.querySelector(${JSON.stringify(root.split(',')[0])}).append(button);
+        })()`);
+        labelled = { selector: '#ov-test-labelled > svg:nth-child(1)', interaction: '#ov-test-labelled' };
+    }
+    const options = { root, visibleOnly: true };
+    const hover = async (states) => { await pseudoStates(page, [{ selector: labelled.interaction, states }]); await page.settle({ minMs: 300, maxMs: 800 }); };
+    const gate = async (baseline) => {
+        const changed = await auditPage(page, options);
+        changed.findings.push(...stateFindings(baseline, changed));
+        assertAligned(changed, `${label} labelled hover`);
+        return changed;
+    };
+    try {
+        await page.evaluate(`document.querySelector(${JSON.stringify(labelled.selector)}).scrollIntoView({block:'center',behavior:'instant'})`);
+        await page.settle({ minMs: 200, maxMs: 600 });
+        const baseline = await auditPage(page, options);
+        assert(baseline.entries.some((e) => e.selector === labelled.selector && measured(e)), `${label}: the labelled glyph and its words are measured in view`);
+        await hover(['hover']);
+        await gate(baseline);
+        await page.evaluate(`(() => {
+            document.querySelector(${JSON.stringify(labelled.selector)}).setAttribute('data-ov-test-shift', '');
+            const style = document.createElement('style');
+            style.id = 'ov-test-shift';
+            style.textContent = ${JSON.stringify(`:is(${labelled.interaction}):hover [data-ov-test-shift] { translate: 4px 0 !important; }`)};
+            document.head.append(style);
+        })()`);
+        await hover([]);
+        await hover(['hover']);
+        await assert.rejects(() => gate(baseline), /state-ink-x/, `${label}: a labelled glyph sliding 4 px on hover fails the build`);
+        console.log(`${label}: labelled hover ink shift rejected on ${labelled.interaction === '#ov-test-labelled' ? 'a synthetic' : 'the real'} control ${labelled.interaction}`);
+    } finally {
+        await page.evaluate(`['#ov-test-shift', '#ov-test-labelled'].forEach((s) => document.querySelector(s)?.remove()); document.querySelector('[data-ov-test-shift]')?.removeAttribute('data-ov-test-shift')`);
+        await hover([]).catch(() => {});
+    }
+}
+
 // Exercise the real server-rendered component catalogue. A centred SVG box is insufficient: shifting only
 // the drawing must fail the same gate that accepts the unchanged page. Missing Chrome must fail this gate.
 async function run(width, route = '/components') {
@@ -50,6 +99,7 @@ async function run(width, route = '/components') {
                     assertAligned(changed, `Design catalogue ${state}`);
                     await pseudoStates(page, controls.map((selector) => ({ selector, states: [] })));
                 }
+                await labelledHoverInkShift(page, before, options.root, `${route} ${width} ${theme}`);
                 if (route === '/create') {
                     const modules = await page.evaluate('[...document.querySelectorAll(".dv-mod")].map(el=>el.dataset.mod)');
                     for (const module of modules) {
