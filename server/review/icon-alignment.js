@@ -1,6 +1,7 @@
 'use strict';
-// The bootstrap copy is byte-for-byte Shared scripts/icon-alignment.js. Remove it after the first
-// Shared release exporting icon-alignment is pinned. An older dependency must still run the pixel gate.
+// The bootstrap copy is Shared scripts/icon-alignment.js plus the state-ink comparison in
+// stateFindings (labelled glyphs moving inside a steady box), which Shared must carry too. Remove it after
+// the first Shared release exporting icon-alignment is pinned. An older dependency must still run the pixel gate.
 let engine;
 try { engine = require('openvibe-shared/icon-alignment'); }
 catch (error) {

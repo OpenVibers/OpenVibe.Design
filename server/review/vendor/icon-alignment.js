@@ -387,6 +387,17 @@ function stateFindings(before, after) {
             const amount = e.box[dimension] - p.box[dimension];
             if (Math.abs(amount) > 1 + 1e-6) out.push({ selector: e.selector, control: e.control, what: `state-${dimension}`, amount: rounded(amount), box: e.box, captureIndex: e.captureIndex });
         }
+        // A steady box can still hide a moving drawing: a labelled button's glyph has no static
+        // horizontal reference, so its baseline capture is that reference. Compare the painted ink
+        // with its own control, and with the adjacent words it was measured beside, on both axes.
+        for (const axis of ['x', 'y']) {
+            const amount = (middle(e.ink, axis) - middle(e.box, axis)) - (middle(p.ink, axis) - middle(p.box, axis));
+            if (Math.abs(amount) > 1 + 1e-6) out.push({ selector: e.selector, control: e.control, what: `state-ink-${axis}`, amount: rounded(amount), box: e.box, captureIndex: e.captureIndex });
+            if (!e.textInk || !p.textInk) continue;
+            const words = (t) => axis === 'y' ? t.opticalY : middle(t, 'x');
+            const beside = (middle(e.ink, axis) - words(e.textInk)) - (middle(p.ink, axis) - words(p.textInk));
+            if (Math.abs(beside) > 1 + 1e-6) out.push({ selector: e.selector, control: e.control, what: `state-ink-text-${axis}`, amount: rounded(beside), box: e.box, captureIndex: e.captureIndex });
+        }
     }
     return out;
 }
