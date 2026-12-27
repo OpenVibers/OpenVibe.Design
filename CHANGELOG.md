@@ -3,6 +3,8 @@
 
 ## Unreleased — a plain Stop
 
+- Home, system and create controls use registry drawings and centred icon cells. The icon rule measures painted ink in Chrome and rejects displaced catalogue controls at phone and desktop widths in both themes.
+
 - **The overlay lint answers for Live's real pages** (plan 288): `GET /api/v1/overlays/lint?kind=scene|alert&theme=<id>`
   reads the page OBS loads from OpenVibe.Live (`/obs/scene/starting/…`, `/obs/alerts/…`) through Design's guarded
   reader and returns the lint report in that built-in theme: each text part's contrast over the synthetic scene and the
