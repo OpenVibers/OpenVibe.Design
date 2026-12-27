@@ -92,7 +92,7 @@ function motionPage({ base = 'https://openvibe.design' } = {}) {
     // The scene's data-ov-ghost stays without a value: motion.js marks a scene done in that same attribute, so one that
     // already has a value is taken as done and never plays. It sits outside .mo-fx-stage, which "Play them in full"
     // rebuilds (demo-motion-controls.js), so the cursor is not wiped and left for good.
-    const ghostHtml = `<div data-ov-ghost>
+    const ghostHtml = `<div data-ov-ghost data-ov-ghost-show>
   <label data-ov-ghost-step="1"><input type="radio" name="view"> List</label>
   <label data-ov-ghost-step="2"><input type="radio" name="view"> Grid</label>
 </div>
@@ -100,12 +100,12 @@ function motionPage({ base = 'https://openvibe.design' } = {}) {
     const ghostCss = `/* Draw the step it taps as chosen */
 [data-ov-ghost-on] { outline: 2px solid var(--accent); }`;
     const ghost = `<section class="mo-sec" aria-labelledby="mo-ghost">
-  <div class="mo-sec-head"><h2 id="mo-ghost">Show how it is used</h2><p>A ghost cursor taps each step of a scene in turn, so you see how it works before you try it. It plays only while the scene is on screen, slower with Calm and never with Off. Touch, click, type or tab inside it and it stops for good.</p></div>
+  <div class="mo-sec-head"><h2 id="mo-ghost">Show how it is used</h2><p>A ghost cursor taps each step of a scene in turn, so you see how it works before you try it. With full motion it plays while the scene is on screen. With Calm or Off it waits: choose Show me to play one round without changing your setting. Pick a view yourself to stop it.</p></div>
   <div class="mo-ghost">
-    <fieldset class="mo-ghost-scene" data-ov-ghost>
+    <div><fieldset class="mo-ghost-scene" data-ov-ghost data-ov-ghost-show>
       <legend>Show the streams as</legend>
       <div class="mo-ghost-picks">${GHOST_STEPS.map((g, i) => `<label class="mo-ghost-pick" data-ov-ghost-step="${i + 1}"><input type="radio" name="mo-ghost-view" value="${esc(g.value)}"><span><b>${esc(g.name)}</b><small>${esc(g.says)}</small></span></label>`).join('')}</div>
-    </fieldset>
+    </fieldset></div>
     <div class="mo-ghost-use"><h3>On a web page</h3>${kit.snippet({ code: ghostHtml, id: 'mo-use-ghost', label: 'Copy the HTML' })}${kit.snippet({ code: ghostCss, id: 'mo-use-ghost-css', label: 'Copy the CSS' })}</div>
   </div>
 </section>`;
