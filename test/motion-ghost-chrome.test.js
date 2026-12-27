@@ -5,7 +5,7 @@
  *   - below the fold it waits; scrolled to, the cursor taps List, Grid, Cards in turn and each is drawn chosen
  *   - the choices are 44 px targets, readable, inside the page, with no sideways scroll
  *   - a real tap or click picks that choice, the cursor goes, and it stays gone (time passing, scrolling away and back)
- *   - Calm (the device asks for less motion) still plays it; motion Off never shows it
+ *   - see motion-ghost-show-me-chrome.test.js for Calm and Off
  * Skipped (exit 0) without Chrome or with OV_SKIP_BROWSER=1.
  */
 const assert = require('node:assert/strict');
@@ -31,9 +31,11 @@ const toScene = 'document.querySelector(".mo-ghost-scene").scrollIntoView({ bloc
 
 // Every change to what is chosen or to the cursor inside the scene over ms: a "nothing happens" check reads this record.
 const changes = (page, ms) => page.evaluate(`new Promise((done) => {
-    const seen = [];
-    const mo = new MutationObserver((rs) => rs.forEach((r) => seen.push(r.type === 'childList' ? 'children' : r.attributeName)));
-    mo.observe(document.querySelector('.mo-ghost-scene'), { subtree: true, childList: true, attributes: true, attributeFilter: ['data-ov-ghost-on', 'class'] });
+    const seen = [], scene = document.querySelector('.mo-ghost-scene');
+    const state = () => JSON.stringify([!!scene.querySelector('.ov-ghost.is-on'), Array.from(scene.querySelectorAll('[data-ov-ghost-on]'), x => x.dataset.ovGhostStep)]);
+    let prev = state();
+    const mo = new MutationObserver(() => { const next = state(); if (next !== prev) seen.push(next); prev = next; });
+    mo.observe(scene, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-ov-ghost-on', 'class'] });
     setTimeout(() => { mo.disconnect(); done(seen); }, ${ms});
 })`, ms + 5000);
 
@@ -116,7 +118,7 @@ const measure = `(() => {
                         await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: at.x, y: at.y, button: 'left', clickCount: 1 });
                         await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x, y: at.y, button: 'left', clickCount: 1 });
                     }
-                    await eventually(async () => assert.equal(await page.evaluate(`!${CURSOR} && ${CHOSEN} === "" && document.querySelector(".mo-ghost-pick:has(input:checked) b").textContent === "Grid"`), true, label + ': the reader picked Grid and the cursor is gone'));
+                    await eventually(async () => assert.equal(await page.evaluate(`!${SHOWN} && ${CHOSEN} === "" && document.querySelector(".mo-ghost-pick:has(input:checked) b").textContent === "Grid"`), true, label + ': the reader picked Grid and the cursor is hidden'));
                     assert.deepEqual(await changes(page, 3000), [], label + ': time passes and it stays stopped');
                     await page.evaluate('window.scrollTo(0, 0); 1');
                     await wait(300);
@@ -130,31 +132,8 @@ const measure = `(() => {
             }
         }
 
-        // Calm: the device asks for less motion, and the cursor still plays (gentler); Off: it never shows.
-        const calm = await browser.openPage(chrome, context, { width: 390, height: 900 });
-        try {
-            await calm.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-            await calm.goto(`${app.base}/motion`);
-            assert.equal(await calm.evaluate('document.documentElement.getAttribute("data-ov-motion")'), 'reduced', 'Calm: the device asked for less motion');
-            await calm.evaluate(toScene);
-            await eventually(async () => assert.equal(await calm.evaluate(`${SHOWN} && ${CHOSEN} === "List"`), true, 'Calm: it still plays'), { timeout: 8000 });
-            // "Play them in full on this page" (demo-motion-controls.js) rebuilds the effects' stages: the scene is not one
-            // of them, so it keeps its one cursor and plays on.
-            await calm.evaluate('Array.from(document.querySelectorAll(".ov-demo-motion-notice button")).find((b) => !b.hidden && /in full on this page/.test(b.textContent)).click(); 1');
-            assert.equal(await calm.evaluate('document.querySelector(".mo").hasAttribute("data-fx-demo") && document.querySelectorAll(".mo-ghost-scene .ov-ghost").length'), 1, 'Play in full: one cursor, not a second');
-            await eventually(async () => assert.equal(await calm.evaluate(`${SHOWN} && ${CHOSEN} === "Grid"`), true, 'Play in full: it plays on'), { timeout: 8000 });
-
-            await calm.evaluate("localStorage.setItem('ov_display', JSON.stringify({ motion: 'off' })); 1");
-            await calm.goto(`${app.base}/motion`);
-            assert.equal(await calm.evaluate('document.documentElement.getAttribute("data-ov-motion")'), 'off', 'Off: motion is off');
-            await calm.evaluate(toScene);
-            assert.deepEqual(await changes(calm, 3000), [], 'Off: nothing plays');
-            assert.equal(await calm.evaluate(`!${CURSOR} && ${CHOSEN} === ""`), true, 'Off: no cursor, nothing chosen');
-        } finally {
-            await calm.close();
-            await context.dispose();
-        }
-        console.log('motion-ghost-chrome: /motion\'s ghost cursor taps its choices in view at 390 and 1280 px, light and dark, stops for good on a tap or click, plays under Calm and never under Off');
+        await context.dispose();
+        console.log('motion-ghost-chrome: /motion\'s ghost cursor taps its choices in view at 390 and 1280 px, light and dark, and stops on a tap or click');
     } finally {
         if (chrome) await chrome.close();
         await app.close();
