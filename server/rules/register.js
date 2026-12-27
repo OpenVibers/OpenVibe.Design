@@ -1134,8 +1134,7 @@ const RULES = Object.freeze([
         '2026-12-26', 'A card said \u201cNone yet: tips and subs since 29 Aug\u201d while nobody could pay. The owner: \u201cupdate stats and reports \u2026 considering we dont have payments enabled yet \u2026 and come off more humble\u201d.'),
     R('names-as-people-spell-them', 'words', 'A person\u2019s name is written the way they spell it.',
         'What a reader sees is the display name with its own capitals; the lowercase handle is for addresses and for what somebody types. The shared bar corrects a name that slipped through, and a check fails a page that prints a bare handle as a name.',
-        '2026-12-26', 'The owner, after several repairs: \u201chow come there is STILL at this point areas where its not using my set capitalization of display name\u201d.',
-        [], ['openvibe-shared: the bare-handle check']),
+        '2026-12-26', 'The owner, after several repairs: \u201chow come there is STILL at this point areas where its not using my set capitalization of display name\u201d.'),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.

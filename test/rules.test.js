@@ -46,7 +46,9 @@ const rulesView = require('../server/views/rules');
         // 12-26: "Checked by" is a claim on a page whose rule 3 is "never show content that is not real". Three of that night's
         // rules named checks that do not check them: menu-home-screen-chrome asserts All apps' group cards and its A–Z
         // switch (the opposite of the-menu-starts-at-its-first-view), and menu-opens-light-chrome and Live's home-feed-cards
-        // were in no repository. A rule without a real check says nothing under "Checked by" until the check lands.
+        // were in no repository. Nor was names-as-people-spell-them's "openvibe-shared: the bare-handle check": Shared's main,
+        // its open pull requests and its branches have no check that fails a page printing a bare handle as a name.
+        // A rule without a real check says nothing under "Checked by" until the check lands.
         await check('a rule of 12-26 names no check that does not check it, on the page and in the data', async () => {
             const page = (await t.get('/rules')).text;
             const body = (await t.get('/api/v1/rules')).json();
@@ -54,6 +56,7 @@ const rulesView = require('../server/views/rules');
                 ['the-menu-starts-at-its-first-view', 'menu-home-screen-chrome'],
                 ['opening-a-panel-leaves-the-page-alone', 'menu-opens-light-chrome'],
                 ['cards-in-a-row-share-their-lines', 'home-feed-cards'],
+                ['names-as-people-spell-them', 'bare-handle'],
             ]) {
                 const rule = body.rules.find((r) => r.id === id);
                 assert.equal(rule?.decided, '2026-12-26', id);
