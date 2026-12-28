@@ -126,9 +126,15 @@ html, body { margin: 0; background: var(--bg-primary, #0a0f1c); color: var(--tex
 .ds-history li small { grid-column: 2; color: var(--text-muted, #7386a3); }
 .ds-history li button { grid-column: 3; grid-row: 1 / span 2; }
 
-/* The home's motif: the theme orb (each dot a theme's accent); its dashed ring breathes, it never spins. */
+/* The home's motif: the theme orb (each dot a theme's accent); its dashed ring breathes, it never spins. The ring
+   carries no animation at rest and breathes only while someone is with the hero (hover, keyboard focus, a press),
+   so the home page restyles nothing while nobody touches it; a short transition settles it back when they leave.
+   Off removes it; Calm is slowed by the shared theme loader. */
 .ds-orb { position: relative; width: min(100%, 320px); aspect-ratio: 1; margin: 0 auto; }
-.ds-orb-ring { position: absolute; inset: 8%; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--room-accent) 40%, transparent); animation: ds-breathe 9s var(--ov-ease-in-out, ease-in-out) infinite alternate; }
+.ds-orb-ring { position: absolute; inset: 8%; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--room-accent) 40%, transparent); transition: transform .35s var(--ov-ease-out, ease-out), opacity .35s var(--ov-ease-out, ease-out); }
+@media (hover: hover) { .sc-room-hero:hover .ds-orb-ring { animation: ds-breathe 9s var(--ov-ease-in-out, ease-in-out) infinite alternate; } }
+.sc-room-hero:focus-within .ds-orb-ring, .sc-room-hero:active .ds-orb-ring { animation: ds-breathe 9s var(--ov-ease-in-out, ease-in-out) infinite alternate; }
+html[data-ov-motion=off] .sc-room-hero .ds-orb-ring { animation: none; }
 .ds-orb-core { position: absolute; inset: 30%; border-radius: 50%; background: conic-gradient(from 90deg, var(--room-accent), #5b7cfa, #22c55e, #f59e0b, #ef4444, var(--room-accent)); filter: saturate(1.1); box-shadow: 0 20px 60px -20px var(--room-accent); }
 .ds-orb i { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; border: 3px solid var(--bg-primary, #0a0f1c); transform: rotate(calc(var(--i) * 60deg)) translateY(-136%) rotate(calc(var(--i) * -60deg)); }
 @supports (container-type: inline-size) { .ds-orb { container-type: inline-size; } .ds-orb i { transform: rotate(calc(var(--i) * 60deg)) translateY(-42cqw) rotate(calc(var(--i) * -60deg)); } }

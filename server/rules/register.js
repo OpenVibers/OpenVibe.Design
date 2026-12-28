@@ -1135,6 +1135,10 @@ const RULES = Object.freeze([
     R('names-as-people-spell-them', 'words', 'A person\u2019s name is written the way they spell it.',
         'What a reader sees is the display name with its own capitals; the lowercase handle is for addresses and for what somebody types. The shared bar corrects a name that slipped through, and a check fails a page that prints a bare handle as a name.',
         '2026-12-26', 'The owner, after several repairs: \u201chow come there is STILL at this point areas where its not using my set capitalization of display name\u201d.'),
+    R('heroes-hold-still', 'motion', 'A home page holds still at rest: only a number that really changed may move.',
+        'Nothing on a home page restyles while nobody touches it, except for a number that really changed. Movement uses transform and opacity only. An animation stops when its element is off screen or the tab is hidden. No more than three blurred layers on a screen; the rest is a drawn gradient that looks the same. First load: the hero stands where it will stay (shift under 0.01), its picture is the first thing asked for, and what comes later fades in without pushing anything.',
+        '2026-12-27', 'Home pages restyled up to ninety times a second at rest (a background-position loop, a script writing a style every frame); one home carried 58 blurred layers, 1.8 MB and 0.081 of layout shift. The motion stays: smoother, never less.',
+        [{ label: 'Motion', href: '/motion' }], ['test/home-idle-chrome.test.js', 'test/home-restyles-chrome.test.js']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.
