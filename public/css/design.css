@@ -535,6 +535,9 @@ html.ar-fit .ar-shot--desktop .ar-shot-frame, html.ar-fit .ar-shot--desktop::bef
 .tk-verdict { margin: 4px 0 8px; font-size: .88rem; }
 .tk-verdict a { color: var(--room-accent, var(--ovk-accent)); }
 .tk-checks .ds-checks li span { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+/* Kit 4.553 gives every icon button min-width: var(--ov-icon-cell) (40px, 44px on touch), which outgrows the
+   snippet's 34px Copy and leaves it 44x34; the snippet's cell is its own 34px square (touch reach comes from ::after). */
+.ovk-snip > .ovk-icon-btn { --ov-icon-cell: 34px; }
 @media (pointer: coarse) {
     .tk-out .ovk-snip > [data-ovk-copy] { width: 44px; height: 44px; }
     .tk-out .ovk-snip > [data-ovk-copy]::after { content: none; }
