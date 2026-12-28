@@ -7,7 +7,10 @@
  *   - at rest nothing restyles: over 8 s after finite entrances are fast-forwarded, style recalculations stay at
  *     the shared scripts' odd housekeeping pass and layouts near none, and no Design-owned infinite animation
  *     runs (the orb's ring breathes only while someone is with the hero);
- *   - the motion is still there: hovering the hero runs the ring's breathe (desktop), and Off removes it;
+ *   - the motion is still there: keyboard focus in the hero runs the ring's breathe and leaving it rests the ring
+ *     again; a pointer over the hero runs it only where the page really can hover (matchMedia '(hover: hover)'), and
+ *     where it cannot (a touch screen, a runner with no mouse) the pointer leaves the ring at rest, whatever the
+ *     width; Off removes the motion while focus or hover would run it;
  *   - no more than three blurred layers on the screen.
  * Skipped (exit 0) without Chrome or with OV_SKIP_BROWSER=1.
  */
@@ -25,6 +28,16 @@ const ENDLESS = `Array.from(document.getAnimations()).filter((a) => { try { retu
 const BLURRED = `(() => { let n = 0; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT); let el; while ((el = w.nextNode())) { const cs = getComputedStyle(el); if ((cs.backdropFilter && cs.backdropFilter !== 'none') || (cs.filter && /blur\\(/.test(cs.filter))) n++; } return n; })()`;
 const HERO_MEDIA = `(() => { const pic = document.querySelector('.sc-room-pic'); if (!pic) return 'no-hero-pic'; return pic.querySelector('img,iframe,video') ? 'late-media' : 'first-paint'; })()`;
 const RING_ANIM = `getComputedStyle(document.querySelector('.ds-orb-ring')).animationName`;
+// What the page itself reports, not what its width suggests: hosted Chrome at 1280 px has no hover-capable pointer.
+const CAN_HOVER = `matchMedia('(hover: hover)').matches`;
+const HERO_HOVERED = `document.querySelector('.sc-room-hero').matches(':hover')`;
+const FOCUS_IN_HERO = `!!(document.activeElement && document.activeElement.closest('.sc-room-hero'))`;
+const MOTION = `document.documentElement.getAttribute('data-ov-motion')`;
+const setMotion = (v) => `(() => { const h = document.documentElement; if (${JSON.stringify(v)} === null) h.removeAttribute('data-ov-motion'); else h.setAttribute('data-ov-motion', ${JSON.stringify(v)}); return 1; })()`;
+const press = async (page, key, code, vk) => {
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk });
+};
 
 (async () => {
     if (process.env.OV_SKIP_BROWSER === '1' || !browser.findChrome(process.env.CHROME_PATH)) {
@@ -36,6 +49,7 @@ const RING_ANIM = `getComputedStyle(document.querySelector('.ds-orb-ring')).anim
     try {
         chrome = await browser.launch({ bin: browser.findChrome(process.env.CHROME_PATH), args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
         const context = await chrome.newContext();
+        const hoverSeen = new Set();
         for (const width of [390, 1280]) {
             const touch = width === 390;
             for (const theme of ['paper', 'vibe']) {
@@ -61,20 +75,39 @@ const RING_ANIM = `getComputedStyle(document.querySelector('.ds-orb-ring')).anim
                     assert.deepEqual(own, [], `${label}: no Design-owned animation runs on forever at rest (${endless})`);
                     assert.ok(Number(await page.evaluate(BLURRED)) <= 3, `${label}: at most three blurred layers`);
                     assert.equal(await page.evaluate(RING_ANIM), 'none', `${label}: untouched, the ring carries no animation`);
-                    if (!touch) {
-                        const at = await page.evaluate('(() => { const r = document.querySelector(".sc-room-hero").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 120 }; })()');
-                        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
-                        await eventually(async () => assert.equal(await page.evaluate(RING_ANIM), 'ds-breathe', `${label}: hovered, the ring breathes`));
+                    // Keyboard: Tab until focus lands in the hero (its start link or a chip); the ring breathes there.
+                    for (let i = 0; i < 80 && !(await page.evaluate(FOCUS_IN_HERO)); i++) await press(page, 'Tab', 'Tab', 9);
+                    assert.ok(await page.evaluate(FOCUS_IN_HERO), `${label}: Tab reaches the hero`);
+                    await eventually(async () => assert.equal(await page.evaluate(RING_ANIM), 'ds-breathe', `${label}: keyboard focus in the hero, the ring breathes`));
+                    const motion = await page.evaluate(MOTION);
+                    await page.evaluate(setMotion('off'));
+                    assert.equal(await page.evaluate(RING_ANIM), 'none', `${label}: Off removes the ring's motion while focus is in the hero`);
+                    await page.evaluate(setMotion(motion));
+                    await eventually(async () => assert.equal(await page.evaluate(RING_ANIM), 'ds-breathe', `${label}: back from Off, focus still runs the breathe`));
+                    await page.evaluate('document.activeElement && document.activeElement.blur(); 1');
+                    await eventually(async () => assert.equal(await page.evaluate(RING_ANIM), 'none', `${label}: focus leaves the hero, the ring rests again`));
+                    // Pointer: over the hero it breathes only where the page can really hover.
+                    const canHover = await page.evaluate(CAN_HOVER);
+                    hoverSeen.add(`${width}:${canHover ? 'hover' : 'none'}${touch ? ' touch' : ''}`);
+                    // The harness emulates touch below 700 px, so the no-hover branch runs on every machine.
+                    if (touch) assert.equal(canHover, false, `${label}: an emulated touch screen reports no hover`);
+                    const at = await page.evaluate('(() => { const r = document.querySelector(".sc-room-hero").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 120 }; })()');
+                    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+                    await eventually(async () => assert.ok(await page.evaluate(HERO_HOVERED), `${label}: the pointer is over the hero`));
+                    if (canHover) {
+                        await eventually(async () => assert.equal(await page.evaluate(RING_ANIM), 'ds-breathe', `${label}: hovered on a hover-capable pointer, the ring breathes`));
+                        await page.evaluate(setMotion('off'));
+                        assert.equal(await page.evaluate(RING_ANIM), 'none', `${label}: Off removes the ring's motion while hovered`);
+                    } else {
+                        assert.equal(await page.evaluate(RING_ANIM), 'none', `${label}: a pointer that cannot hover leaves the ring at rest`);
                     }
-                    await page.evaluate(`document.documentElement.setAttribute('data-ov-motion', 'off'); 1`);
-                    assert.equal(await page.evaluate(`getComputedStyle(document.querySelector('.ds-orb-ring')).animationName`), 'none', `${label}: Off removes the ring's motion`);
                 } finally {
                     await page.close();
                 }
             }
         }
         await context.dispose();
-        console.log('home-idle-chrome: the home holds still at rest at 390 and 1280 px, light and dark');
+        console.log(`home-idle-chrome: the home holds still at rest at 390 and 1280 px, light and dark (pointer: ${[...hoverSeen].join(', ')})`);
     } finally {
         if (chrome) await chrome.close();
         await app.close();
