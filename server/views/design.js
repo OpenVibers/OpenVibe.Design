@@ -2,6 +2,7 @@
 
 const { layout, esc } = require('../render/layout');
 const kit = require('openvibe-shared/kit');
+const glyphs = require('openvibe-shared/glyphs');
 const ovServe = require('openvibe-shared/serve');
 const { attrEscape } = require('../arena/sanitize');
 const { themeCss } = require('../designs');
@@ -10,44 +11,43 @@ const sc = require('openvibe-shared/showcase');
 const { limits: createLimits } = require('../create/limits');
 
 // The composer's choices. The server takes kind, themeId and who (designs.create); each is a choice a person can see.
-const G = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const MAKES = [
-    { id: 'page', name: 'Page', glyph: G('<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M3 9h18M7 13h6M7 16h10"/>'),
+    { id: 'page', name: 'Page', glyph: glyphs.svg('window', { size: 20 }),
         placeholder: 'Describe the page: who it is for and what it should get them to do…',
         examples: ['Landing page for a coffee roaster', 'Pricing page with three plans', 'Portfolio for a photographer'] },
-    { id: 'screen', name: 'App screen', glyph: G('<rect x="7" y="2.5" width="10" height="19" rx="3"/><path d="M10.5 5.5h3M10 17.5h4"/>'),
+    { id: 'screen', name: 'App screen', glyph: glyphs.svg('phone', { size: 20 }),
         placeholder: 'Describe the screen: what the app does and what this screen is for…',
         examples: ['Mobile onboarding', 'Dashboard for a fitness app', 'A music player, now playing'] },
-    { id: 'component', name: 'Component', glyph: G('<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="17" height="7.5" rx="2"/>'),
+    { id: 'component', name: 'Component', glyph: glyphs.svg('grid', { size: 20 }),
         placeholder: 'Describe the part: what it shows and the states it has…',
         examples: ['Pricing section', 'Sign-up form with its errors', 'A stat card with a small chart'] },
-    { id: 'slide', name: 'Slide', glyph: G('<rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M12 16.5V20M8.5 20h7M7 9h6M7 12h9"/>'),
+    { id: 'slide', name: 'Slide', glyph: glyphs.svg('window', { size: 20 }),
         placeholder: 'Describe the slide: the one point it makes and who is in the room…',
         examples: ['Title slide for a launch talk', 'Three numbers from last quarter', 'A before and after comparison'] },
-    { id: 'email', name: 'Email', glyph: G('<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.6 7.6l8.4 6 8.4-6"/>'),
+    { id: 'email', name: 'Email', glyph: glyphs.svg('mail', { size: 20 }),
         placeholder: 'Describe the email: who gets it and what you want them to do…',
         examples: ['Welcome email for a new member', 'A monthly product update', 'A receipt that reads well'] },
-    { id: 'social-card', name: 'Social card', glyph: G('<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9.3" cy="9.6" r="1.7"/><path d="M4.6 16.4l4.4-4 3.4 3 2.6-2.2 4.4 4"/>'),
+    { id: 'social-card', name: 'Social card', glyph: glyphs.svg('image', { size: 20 }),
         placeholder: 'Describe the card: what it announces and where it will be posted…',
         examples: ['Going live tonight at 8', 'A quote from a customer', 'A new feature in one line'] },
-    { id: 'mark', name: 'Mark', glyph: G('<circle cx="12" cy="12" r="8.2"/><path d="M8.4 12.4l2.4 2.4 4.8-5.4"/>'),
+    { id: 'mark', name: 'Mark', glyph: glyphs.svg('check-circle', { size: 20 }),
         placeholder: 'Describe the mark: the name, what it stands for and where it will be used…',
         examples: ['A mark for a robotics club', 'An app icon for a notes app', 'A monogram, two letters'] },
-    { id: 'element', name: 'Element', glyph: G('<rect x="4" y="6" width="16" height="12" rx="6"/><circle cx="12" cy="12" r="2.4"/>'),
+    { id: 'element', name: 'Element', glyph: glyphs.svg('chip', { size: 20 }),
         placeholder: 'Describe an element: what it looks like and what it does…',
         examples: ['A big red button that makes the robot spin, once a minute, costs 100 points', 'A meter that fills when chat reacts', 'A button that turns the headlights on'] },
 ];
 const MAKE = Object.fromEntries(MAKES.map((m) => [m.id, m]));
-const FRAME_ICON = G('<rect x="3.5" y="5" width="12" height="9" rx="2"/><rect x="14" y="9.5" width="6.5" height="10" rx="2"/>');
-const LINK_ICON = G('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.200 1.200M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1.200-1.200"/>');
+const FRAME_ICON = glyphs.svg('window-restore', { size: 20 });
+const LINK_ICON = glyphs.svg('link', { size: 20 });
 const WHO = [
     { id: 'claude', name: 'Claude Opus 5.5', line: 'Three takes from one designer, the strongest' },
     { id: 'sonnet', name: 'Claude Sonnet 5.5', line: 'Three takes from one designer, sooner' },
     { id: 'any', name: 'Top three', line: 'One take each from the three best models you can use, your own keys first' },
     { id: 'compare', name: 'Three makers', line: 'One take each from three different companies, side by side' },
 ];
-const SPARK = G('<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>');
-const ARROW = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const SPARK = glyphs.svg('spark', { size: 20 });
+const ARROW = glyphs.svg('arrow-right', { size: 20 });
 // A theme's colours, only when they are plain colours (they go into a style attribute).
 const colour = (v, fallback) => (/^(#[0-9a-f]{3,8}|rgba?\([0-9., %]+\))$/i.test(String(v || '')) ? String(v) : fallback);
 const swatch = (t) => { const v = (t && t.variables) || {}; return `--b:${colour(v['--bg-primary'], '#0b0f19')};--c:${colour(v['--bg-card'], '#151b28')};--a:${colour(v['--accent'], '#3b82f6')};--t:${colour(v['--text-primary'], '#e6edf7')}`; };
@@ -135,7 +135,7 @@ ${kindRow}
 ${signedIn ? '' : `<p class="dv-start-note dv-signin-note">Creating works without an account (${count(limits.designs_per_day.guest, 'design')} a day, saved in this browser). <a href="/auth/login?next=%2Fcreate">Sign in</a> to keep up to ${num(limits.designs_per_day.account)} a day on your account and use your theme across OpenVibe.</p>`}
 <p class="dv-cost" data-dv-cost role="status" hidden></p></form>
 <div class="dv-examples" aria-label="Try an example">${kinds.map((k) => (k.examples || []).map((x) => `<button type="button" data-example="${esc(x)}" data-kind="${esc(k.id)}">${k.glyph}<span>${esc(x)}</span></button>`).join('')).join('')}</div>
-<a class="dv-create-door" href="/gallery"><span class="dv-create-door-ic"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></span><span><b>Elements and packs</b><small>Free controls and stream buttons people made with AI: try one, install it, remix it.</small></span><span class="dv-create-door-go" aria-hidden="true">${ARROW}</span></a>
+<a class="dv-create-door" href="/gallery"><span class="dv-create-door-ic">${glyphs.svg('grid', { size: 24 })}</span><span><b>Elements and packs</b><small>Free controls and stream buttons people made with AI: try one, install it, remix it.</small></span><span class="dv-create-door-go" aria-hidden="true">${ARROW}</span></a>
 ${recent.length ? `<section class="dv-recent"><h2>Your recent designs</h2><ul>${recent.map((d) => { const k = kindName[d.kind] || MAKE[d.kind] || MAKES[0]; const bits = [k.name, lookName[d.look] || lookName[d.themeId], d.model, d.status === 'running' ? 'Drawing now' : d.status === 'failed' ? 'Did not finish' : ago(d.createdAt)].filter(Boolean);
         return `<li><a class="dv-rc" href="${esc(d.url)}"><span class="dv-rc-k" aria-hidden="true">${d.thumbnail ? `<img src="${esc(d.thumbnail)}" alt="" loading="lazy" decoding="async">` : k.glyph}</span><span class="dv-rc-t"><b>${esc(d.prompt)}</b><small>${esc(bits.join(' · '))}</small></span></a></li>`; }).join('')}</ul></section>` : ''}${guide(limits)}</section>`;
     return layout({ title: 'AI Design Studio: Create UI Designs', description: 'Describe a design in the OpenVibe.Design studio and get three AI takes to compare, edit and publish to the free elements gallery.', path: '/create', body, active: '/create', styles: ['css/deepdive.css'], scripts: ['js/design.js'] });
