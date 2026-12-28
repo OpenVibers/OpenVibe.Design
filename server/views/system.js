@@ -11,26 +11,9 @@ const { layout, esc } = require('../render/layout');
 
 const count = (fn) => { try { const n = fn(); return Number.isFinite(n) && n > 0 ? n : null; } catch { return null; } };
 
-const G = {
-    palette: 'M12 3a9 9 0 1 0 0 18c1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.1-4-7.6-9-7.6ZM7.5 12.5h.01M9.5 8h.01M14.5 8h.01M17 11.5h.01',
-    code: 'M8.5 8 4.5 12l4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13',
-    font: 'M5 19 10.5 5h1L17 19M7.4 14h7.2M19 19v-5.5',
-    shapes: 'M4 4h7v7H4zM17.5 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM14 20l3.5-6 3.5 6zM4 14h7v7H4z',
-    mark: 'M9 12a5 5 0 1 0 0 .01M13 7l3.5 9L20 7',
-    motion: 'M4 18c4 0 5-12 9-12s4 6 7 6M4 6h.01M20 18h.01',
-    puzzle: 'M9 4h4v2.5a1.5 1.5 0 0 0 3 0V4h4v5h-2.5a1.5 1.5 0 0 0 0 3H20v8h-5v-2.5a1.5 1.5 0 0 0-3 0V20H4v-5h2.5a1.5 1.5 0 0 0 0-3H4V4z',
-    kit: 'M4 7l8-4 8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4',
-    forms: 'M4 5h16v5H4zM4 14h16v5H4zM7 7.5h5M7 16.5h8',
-    loading: 'M4 6h16M4 12h10M4 18h13',
-    progress: 'M4 12h16M4 12h9M16 8l4 4-4 4',
-    upload: 'M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14',
-    rules: 'M6 4h12v16H6zM9 9h6M9 13h6M9 17h3',
-    patterns: 'M5 5h14M5 12h14M5 19h9M17 17l2 2 3-4',
-    prompt: 'M5 6h14v9H9l-4 4z',
-    apps: 'M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM10.5 18h3',
-    api: 'M4 12h4l2-5 4 10 2-5h4',
-};
-const glyph = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${G[k]}"/></svg>`;
+const glyphs = require('openvibe-shared/glyphs');
+const G = { font: 'text', mark: 'heart', motion: 'wave', kit: 'layers', forms: 'sliders', loading: 'menu', progress: 'arrow-right', rules: 'clipboard', patterns: 'clipboard-check', prompt: 'chat', apps: 'computer', api: 'wave' };
+const glyph = (name) => glyphs.svg(G[name] || name, { size: 24 });
 
 function groups({ themes = null } = {}) {
     const n = {
