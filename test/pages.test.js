@@ -115,6 +115,18 @@ const { assetVersion } = require('../server/assets');
         assert.strictEqual(shared.status, 200);
     });
 
+    await check('a page\'s own scripts run after theme-loader.js, which they read as they start', async () => {
+        // openvibe-shared 4.575.0 defers theme-loader.js after the site's head; deferred scripts run in document order.
+        for (const [path, own] of [['/look', '/js/look.js'], ['/forms', '/shared/ov-forms.js'], ['/brand', '/js/demo-motion-controls.js']]) {
+            const r = await t.get(path);
+            assert.strictEqual(r.status, 200, path);
+            const srcs = [...r.text.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)].map((m) => m[1].split('?')[0]);
+            const loader = srcs.indexOf('/shared/theme-loader.js');
+            assert.ok(loader >= 0, `${path}: theme-loader.js is on the page`);
+            assert.ok(srcs.indexOf(own) > loader, `${path}: ${own} comes after theme-loader.js ${JSON.stringify(srcs)}`);
+        }
+    });
+
     await t.close();
     done();
 })().catch((err) => { console.error(err); process.exit(1); });
