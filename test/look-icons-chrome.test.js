@@ -78,6 +78,10 @@ function screensFollowTheRules(state, label) {
                 try {
                     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: FIRST });
                     const open = async () => {
+                        // The next first frame has what the last visit kept (openvibe-shared 4.576.0, theme-first.js), and a tab that
+                        // tries a theme (?ov-try=) keeps nothing: the trying ends first, the look is kept, then this page is lit again.
+                        await page.goto(`${app.base}/look?ov-try=off`);
+                        await browser.eventually(async () => assert.ok(await page.evaluate(`(() => { const kept = JSON.parse(localStorage.getItem('ov_paint') || 'null'); return !!kept && ((kept.a || {})['data-ov-icons'] || 'auto') === (document.documentElement.getAttribute('data-ov-icons') || 'auto'); })()`), `${label}: the look is kept for the next visit`));
                         await page.goto(`${app.base}/look?ov-try=${theme}`);
                         await browser.eventually(async () => assert.ok(await page.evaluate(drawn), `${label}: the screens are drawn`));
                         return page.evaluate(READ);

@@ -64,6 +64,14 @@ function layout({ title, description, canonical, path, robots = 'index, follow',
         logoutUrl: '/auth/logout?next={path}',
     };
     const footer = { service: 'design', variant: 'full', mount: '#ov-footer', brandName: NAME };
+    // The page's own scripts, deferred, after the shell's deferred theme-loader.js (openvibe-shared 4.575.0 moved it
+    // from an eager <head> script to a deferred one after this head): deferred scripts run in document order, so a page
+    // script that reads window.OpenVibeThemeLoader as it starts (look.js, component-registry.js, demo-motion-controls.js)
+    // finds it. In the head they ran first and found nothing, and /look's choices did nothing.
+    const pageScripts = [
+        ...(shared || []).map((file) => `<script src="${esc(ovServe.url(file))}" defer></script>`),
+        ...(scripts || []).map((rel) => `<script src="${esc(asset(rel))}" defer></script>`),
+    ].join('\n');
     return shell.page({
         name: NAME,
         lang: 'en',
@@ -90,14 +98,13 @@ ${(inlineStyles || []).map((css) => `<style>${css}</style>`).join('\n')}
 ${preloads.map(p => `<link rel="preload" as="font" type="font/woff2" href="${esc(p.url)}" crossorigin integrity="${esc(p.sri)}">`).join('\n')}
 <script src="${esc(ovServe.url('kit-web.js'))}" defer></script>
 <script src="${esc(ovServe.url('motion.js'))}" defer></script>
-${(shared || []).map((file) => `<script src="${esc(ovServe.url(file))}" defer></script>`).join('\n')}
-${(scripts || []).map((rel) => `<script src="${esc(asset(rel))}" defer></script>`).join('\n')}
 <meta name="ov-boost" content="design@${esc(RELEASE)}">`,
         body: `<a class="skip" href="#main">Skip to content</a>
 <div id="navbar-mount"></div>
 <main id="main" class="ds ov-room" style="${rooms.style('design')}">${body || ''}</main>
 <script>window.__OV_PAGE = ${JSON.stringify({ navbar, footer, path: pathNow }).replace(/</g, '\\u003c')};
-document.addEventListener('DOMContentLoaded', function () { try { if (window.OpenVibeFooter) OpenVibeFooter.init(window.__OV_PAGE.footer); } catch (e) { /* the Frame is optional */ } });</script>`,
+document.addEventListener('DOMContentLoaded', function () { try { if (window.OpenVibeFooter) OpenVibeFooter.init(window.__OV_PAGE.footer); } catch (e) { /* the Frame is optional */ } });</script>
+${pageScripts}`,
     });
 }
 
