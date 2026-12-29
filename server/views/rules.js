@@ -23,7 +23,7 @@ const DEMOS = {
   <div class="rl-demo-col">
     <h4>Strip: a sideways row</h4>
     <p class="rl-demo-note">On a computer, round ‹ › buttons float over the ends and page by a screen; they leave at each end. On touch, swipe with a soft edge fade and no buttons.</p>
-    <div class="rl-demo-strip" data-ov-scroll="strip" role="group" aria-label="Demo strip">
+    <div class="rl-demo-strip" data-ov-scroll="strip" tabindex="0" role="region" aria-label="Demo strip">
       ${['Teal', 'Forest', 'Amber', 'Plum', 'Rose', 'Ocean', 'Slate', 'Moss', 'Sand', 'Ink'].map((name) => `<span class="rl-demo-chip">${esc(name)}</span>`).join('')}
     </div>
   </div>

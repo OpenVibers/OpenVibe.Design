@@ -14,7 +14,14 @@ const { boot, check, done } = require('./helpers/boot');
             assert.match(res.text, /<script src="\/shared\/ov-scroll\.js(?:\?[^"]*)?" defer><\/script>/, 'the shared scrollbar script is loaded');
             const article = res.text.match(/<article class="rl-rule" id="scrollbars-themed-and-floating"[\s\S]*?<\/article>/)[0];
             assert.match(article, /class="rl-demo" aria-label="Live scrollbar demos"/);
-            assert.match(article, /data-ov-scroll="strip" role="group" aria-label="Demo strip"/);
+            // axe scrollable-region-focusable: the chips are plain text and ov-scroll's ‹ › buttons are pointer-only
+            // (tabIndex -1), so the strip itself must take the focus and carry a name, or a keyboard cannot scroll it.
+            const strip = article.match(/<div class="rl-demo-strip"[^>]*>/)[0];
+            assert.match(strip, /data-ov-scroll="strip"/);
+            assert.match(strip, / tabindex="0"/, 'the sideways strip takes the keyboard focus');
+            assert.match(strip, / role="region"/, 'the focusable strip is a named region');
+            assert.match(strip, / aria-label="Demo strip"/);
+            assert.doesNotMatch(article.slice(article.indexOf(strip) + strip.length).split('</div>')[0], /<(?:a|button|input|select|textarea)\b|tabindex="0"/, 'nothing inside the strip is focusable, so the strip is the stop');
             assert.ok((article.match(/class="rl-demo-chip"/g) || []).length >= 8, 'the demo strip has enough chips to scroll');
             assert.match(article, /data-ov-scroll="overlay end" tabindex="0" role="region" aria-label="Demo list"/);
             assert.ok((article.match(/class="rl-demo-row"/g) || []).length >= 12, 'the demo list has enough rows to scroll');
@@ -45,6 +52,7 @@ const { boot, check, done } = require('./helpers/boot');
                 assert.ok(css.text.includes(sel), `rules.css styles ${sel}`);
             }
             assert.match(css.text, /\.rl-demo-list\{[^}]*overflow-y:auto/, 'the list is its own vertical scroller');
+            assert.match(css.text, /\.rl-demo-strip:focus-visible[^{]*\{[^}]*outline:2px solid var\(--accent\)/, 'the focused strip shows a ring');
             assert.match(css.text, /\.rl-demo-list\{[^}]*display:flex;flex-direction:column/, 'the overlay list is a flex column so sticky rail/jump constrain to its scrollport');
             assert.match(css.text, /\.rl-demo-row\{[^}]*flex:0 0 auto/, 'demo rows do not shrink in the flex column');
             const shared = await t.get('/shared/ov-scroll.js');
