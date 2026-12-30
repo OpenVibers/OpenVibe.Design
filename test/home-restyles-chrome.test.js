@@ -5,6 +5,8 @@
  * a few times (the shared scripts' own housekeeping passing through: the theme loader's off-screen scan, the
  * clock updater) and lay out at most twice. An unending animation or a per-frame script writer exceeds this by
  * orders of magnitude (the homes that motivated the rule restyled hundreds of times in 8 s).
+ * The shared fold (openvibe-shared 4.583.0, ov-fold.js) draws the folded footer once, 10 s after a still load: a finite
+ * entrance like the others, so it is opened up front (OVFold.openAll) and the drawn footer rests inside the window too.
  * Skipped (exit 0) without Chrome or with OV_SKIP_BROWSER=1.
  */
 const assert = require('node:assert/strict');
@@ -13,6 +15,7 @@ const { boot } = require('./helpers/boot');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const OPEN_FOLDED = `window.OVFold && window.OVFold.openAll(); 1`;
 const FINISH_FINITE = `document.getAnimations().forEach((a) => { try { if (a.effect && a.effect.getTiming && a.effect.getTiming().iterations !== Infinity) a.finish(); } catch (e) {} }); 1`;
 
 (async () => {
@@ -32,6 +35,7 @@ const FINISH_FINITE = `document.getAnimations().forEach((a) => { try { if (a.eff
                 await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
                 await page.goto(`${app.base}/?ov-try=${theme}`);
                 await page.settle({ quietMs: 800, maxMs: 20000 });
+                await page.evaluate(OPEN_FOLDED);
                 // Let the shared mark's intro timers end (~9 s after first paint) so only housekeeping is left.
                 await wait(8000);
                 await page.evaluate(FINISH_FINITE);
