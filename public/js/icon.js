@@ -95,52 +95,41 @@
         update();
     });
 
-    // The preview and the snippet come from one stylesheet. Copy the displayed text, not a second export.
-    const maskCopy = $('[data-gp-mask-copy]'), maskCode = $('#gp-mask');
-    if (maskCopy && maskCode && navigator.clipboard && navigator.clipboard.writeText) {
-        let reset;
-        maskCopy.hidden = false;
-        maskCopy.addEventListener('click', () => {
-            navigator.clipboard.writeText(maskCode.textContent).then(() => {
-                clearTimeout(reset);
-                maskCopy.textContent = 'Copied';
-                reset = setTimeout(() => { maskCopy.textContent = 'Copy'; }, 1400);
-            }, () => {});
-        });
-    }
-
-    // Copy the plain SVG. ClipboardItem takes the pending text blob, so the write starts during the person's click.
-    const copy = document.querySelector('[data-gp-copy]');
-    const clipboard = navigator.clipboard;
-    const itemCopy = clipboard && typeof clipboard.write === 'function' && typeof ClipboardItem === 'function';
-    if (copy && clipboard && (itemCopy || typeof clipboard.writeText === 'function')) {
+    // Keep each button's feedback independent, including when a retry finishes first.
+    function copyButton(button, write) {
+        if (!button || !navigator.clipboard?.writeText) return;
+        const label = button.textContent;
         let reset, attempt = 0;
-        copy.hidden = false;
-        copy.addEventListener('click', async () => {
+        button.hidden = false;
+        button.setAttribute('aria-live', 'polite');
+        button.addEventListener('click', async () => {
             const mine = ++attempt;
             clearTimeout(reset);
-            let copied = false;
-            try {
-                const text = fetch(copy.dataset.gpCopy).then((r) => {
-                    if (!r.ok) throw new Error('SVG not available');
-                    return r.text();
-                });
-                if (itemCopy) {
-                    const blob = text.then((t) => new Blob([t], { type: 'text/plain' }));
-                    // A refused write may finish before the pending fetch; the fetch is still allowed to settle.
-                    blob.catch(() => {});
-                    await clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
-                    await blob;
-                } else {
-                    await clipboard.writeText(await text);
-                }
-                copied = true;
-            } catch { /* keep refusal or a failed fetch visible, with no second write */ }
+            button.textContent = label;
+            let result = 'Copied';
+            try { await write(); } catch { result = 'Copy failed'; }
             if (mine !== attempt) return;
-            copy.textContent = copied ? 'Copied' : 'Copy failed';
-            reset = setTimeout(() => { copy.textContent = 'Copy the SVG'; }, 1400);
+            button.textContent = result;
+            reset = setTimeout(() => { button.textContent = label; }, 1400);
         });
     }
+    // Copy the displayed stylesheet, not a second export.
+    const maskCode = $('#gp-mask');
+    if (maskCode) copyButton($('[data-gp-mask-copy]'), () => navigator.clipboard.writeText(maskCode.textContent));
+    const copy = $('[data-gp-copy]');
+    // ClipboardItem takes the pending SVG, so the write starts during the click; Safari refuses one started after the fetch.
+    copyButton(copy, () => {
+        const text = fetch(copy.dataset.gpCopy).then((response) => {
+            if (!response.ok) throw new Error('SVG unavailable');
+            return response.text();
+        });
+        const clipboard = navigator.clipboard;
+        if (typeof clipboard.write !== 'function' || typeof ClipboardItem !== 'function') return text.then((t) => clipboard.writeText(t));
+        const blob = text.then((t) => new Blob([t], { type: 'text/plain' }));
+        // A refused write may finish before the pending fetch; the fetch is still allowed to settle.
+        blob.catch(() => {});
+        return clipboard.write([new ClipboardItem({ 'text/plain': blob })]).then(() => blob);
+    });
 })();
 
 // Suggest an icon for a button's words (L32 I2), on the glyph page too: GET /api/v1/glyphs/suggest,

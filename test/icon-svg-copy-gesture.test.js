@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../public/js/icon.js'), 'utf8');
-const start = source.indexOf('    // Copy the plain SVG.');
+const start = source.indexOf("    // Keep each button's feedback independent");
 assert.ok(start >= 0);
 const block = source.slice(start, source.indexOf('\n})();', start));
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>';
@@ -14,7 +14,7 @@ const tick = () => new Promise(setImmediate);
 function fixture({ item = true, deny = false, httpError = false, clipboardPresent = true } = {}) {
     const requests = [], writes = [], timers = new Map();
     let click, active = false, serial = 0;
-    const copy = { hidden: true, textContent: 'Copy the SVG', dataset: { gpCopy: '/icons/example.svg' }, addEventListener(type, fn) { assert.equal(type, 'click'); click = fn; } };
+    const copy = { hidden: true, textContent: 'Copy the SVG', dataset: { gpCopy: '/icons/example.svg' }, setAttribute() {}, addEventListener(type, fn) { assert.equal(type, 'click'); click = fn; } };
     const clipboard = clipboardPresent ? {
         writeText: async text => { writes.push({ active, text }); if (deny) throw new Error('not allowed'); },
         ...(item ? { write: async items => {
@@ -26,7 +26,7 @@ function fixture({ item = true, deny = false, httpError = false, clipboardPresen
             row.text = await blob.text();
         } } : {}),
     } : undefined;
-    const sandbox = { document: { querySelector: () => copy }, navigator: { clipboard }, Blob,
+    const sandbox = { $: selector => (selector === '[data-gp-copy]' ? copy : null), navigator: { clipboard }, Blob,
         ClipboardItem: item ? class { constructor(data) { this.data = data; } } : undefined,
         fetch(url) { assert.equal(url, '/icons/example.svg'); return new Promise(resolve => requests.push(() => resolve({ ok: !httpError, text: async () => SVG }))); },
         setTimeout(fn, delay) { assert.equal(delay, 1400); timers.set(++serial, fn); return serial; },
