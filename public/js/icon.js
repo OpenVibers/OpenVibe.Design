@@ -109,15 +109,36 @@
         });
     }
 
-    // Copy the plain SVG.
+    // Copy the plain SVG. ClipboardItem takes the pending text blob, so the write starts during the person's click.
     const copy = document.querySelector('[data-gp-copy]');
-    if (copy && navigator.clipboard) {
+    const clipboard = navigator.clipboard;
+    const itemCopy = clipboard && typeof clipboard.write === 'function' && typeof ClipboardItem === 'function';
+    if (copy && clipboard && (itemCopy || typeof clipboard.writeText === 'function')) {
+        let reset, attempt = 0;
         copy.hidden = false;
-        copy.addEventListener('click', () => {
-            fetch(copy.dataset.gpCopy).then((r) => r.text()).then((t) => navigator.clipboard.writeText(t)).then(() => {
-                copy.textContent = 'Copied';
-                setTimeout(() => { copy.textContent = 'Copy the SVG'; }, 1400);
-            }, () => {});
+        copy.addEventListener('click', async () => {
+            const mine = ++attempt;
+            clearTimeout(reset);
+            let copied = false;
+            try {
+                const text = fetch(copy.dataset.gpCopy).then((r) => {
+                    if (!r.ok) throw new Error('SVG not available');
+                    return r.text();
+                });
+                if (itemCopy) {
+                    const blob = text.then((t) => new Blob([t], { type: 'text/plain' }));
+                    // A refused write may finish before the pending fetch; the fetch is still allowed to settle.
+                    blob.catch(() => {});
+                    await clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+                    await blob;
+                } else {
+                    await clipboard.writeText(await text);
+                }
+                copied = true;
+            } catch { /* keep refusal or a failed fetch visible, with no second write */ }
+            if (mine !== attempt) return;
+            copy.textContent = copied ? 'Copied' : 'Copy failed';
+            reset = setTimeout(() => { copy.textContent = 'Copy the SVG'; }, 1400);
         });
     }
 })();
