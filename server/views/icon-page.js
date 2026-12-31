@@ -127,6 +127,7 @@ ${keywords}`;
     // L50 step 3: every form people paste, built from the same drawing (server/glyphs/formats.js). The four most asked
     // for show; the rest sit in a counted fold, never behind tabs.
     const at24 = ex.options({ size: 24 });
+    const mask = formats.cssMask(name, at24);
     const way = (h, code, id, note = '') => `<div class="gp-way"><h3>${h}</h3>${note ? `<p class="gp-note">${note}</p>` : ''}${kit.snippet({ code, id, label: 'Copy' })}</div>`;
     const first = [
         way('Any page', `<script src="${base}/ov-icon.js" defer></script>\n<ov-icon name="${name}"></ov-icon>`, 'gp-wc', 'No sign-in. It follows the text&rsquo;s size and colour, and turns solid when small.'),
@@ -138,7 +139,9 @@ ${keywords}`;
         fa.length ? way('Font Awesome markup', `<script src="${base}/shared/ov-glyphs.js" defer></script>\n${faTag}`, 'gp-fa', 'Keep your markup; the drop-in draws ours.') : '',
         cp ? way('The font', `<link rel="stylesheet" href="${base}/shared/ov-glyphs-font.css">\n<i class="ovi ovi-${name}"></i>`, 'gp-font') : '',
         way('The sprite', `<svg width="24" height="24"><use href="${base}/shared/ov-glyphs.svg#ovg-${name}"/></svg>`, 'gp-sprite'),
-        way('CSS, no markup', formats.cssMask(name, at24), 'gp-mask', `A mask painted in the text&rsquo;s colour: <code>&lt;span class="icon-${esc(name)}"&gt;&lt;/span&gt;</code>. Or link it, with any others: <code>&lt;link rel="stylesheet" href="${esc(base)}/icons.css?names=${esc(name)}"&gt;</code>; add <code>is-solid</code> for the solid drawing.`),
+        `<div class="gp-way"><h3>CSS, no markup</h3><p class="gp-note">A mask painted in the text&rsquo;s colour: <code>&lt;span class="icon-${esc(name)}"&gt;&lt;/span&gt;</code>. Or link it, with any others: <code>&lt;link rel="stylesheet" href="${esc(base)}/icons.css?names=${esc(name)}"&gt;</code>; add <code>is-solid</code> for the solid drawing.</p>
+          <div class="gp-mask-demo" data-gp-mask-preview><span class="icon-${esc(name)}" aria-hidden="true"></span><span>Preview</span><button class="ic-btn" type="button" data-gp-mask-copy hidden aria-live="polite">Copy</button></div>
+          <div class="ovk-snip"><pre id="gp-mask" tabindex="0"><code>${esc(mask)}</code></pre></div></div>`,
         way('Data URI', formats.dataUri(name, at24), 'gp-data', 'For an <code>&lt;img&gt;</code> or a CSS <code>url()</code>, in a fixed colour.'),
         way('ES module', `import ${name.replace(/-([a-z])/g, (_, c) => c.toUpperCase())} from '${base}/icons/${name}.mjs';\n// { name, line, solid }: the drawings, for a component of your own`, 'gp-mjs'),
         way('Node', `require('openvibe-shared/glyphs').svg('${name}', { size: 24 })`, 'gp-node'),
@@ -192,7 +195,7 @@ ${keywords}`;
     return layout({
         title: head.length <= 40 ? head : `${T} icon: SVG, PNG, font`,
         description: `A free ${T.toLowerCase()} icon: download the SVG, make a PNG at any size and colour, or use the font.${fa.length ? ` A drop-in for Font Awesome's fa-${fa[0]}.` : ''} MIT.`.slice(0, 160),
-        path: `/icons/${name}`, active: '/icons', styles: ['css/icons.css', 'css/icon-motion.css', 'css/demo-motion-controls.css'], scripts: ['js/icon.js', 'js/demo-motion-controls.js'], jsonLd,
+        path: `/icons/${name}`, active: '/icons', styles: ['css/icons.css', 'css/icon-motion.css', 'css/demo-motion-controls.css'], scripts: ['js/icon.js', 'js/demo-motion-controls.js'], jsonLd, inlineStyles: [mask],
         image: `${base}/icons/${name}.png?size=512&color=mark&pad=18&ground=squircle&bg=0b1020`, imageAlt: `The ${T.toLowerCase()} icon`,
         body: `<article class="ic gp">${hero}${maker}${use}${moving}${rel}</article>`,
     });

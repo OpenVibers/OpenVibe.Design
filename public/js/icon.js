@@ -95,6 +95,20 @@
         update();
     });
 
+    // The preview and the snippet come from one stylesheet. Copy the displayed text, not a second export.
+    const maskCopy = $('[data-gp-mask-copy]'), maskCode = $('#gp-mask');
+    if (maskCopy && maskCode && navigator.clipboard && navigator.clipboard.writeText) {
+        let reset;
+        maskCopy.hidden = false;
+        maskCopy.addEventListener('click', () => {
+            navigator.clipboard.writeText(maskCode.textContent).then(() => {
+                clearTimeout(reset);
+                maskCopy.textContent = 'Copied';
+                reset = setTimeout(() => { maskCopy.textContent = 'Copy'; }, 1400);
+            }, () => {});
+        });
+    }
+
     // Copy the plain SVG.
     const copy = document.querySelector('[data-gp-copy]');
     if (copy && navigator.clipboard) {

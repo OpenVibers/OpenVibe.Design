@@ -111,6 +111,10 @@ html[data-ov-motion=off] .ic-way span{transition:none}
 .ic-use h3,.gp-use h3{margin-top:0}
 /* L50 step 3: the ways to use a glyph. The rest fold under a count of what is inside, never behind tabs. */
 .gp-note{margin:-4px 0 8px;color:var(--text-secondary);font-size:13px;line-height:1.5}
+.gp-mask-demo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;color:var(--text-primary)}
+.gp-mask-demo>[aria-hidden]{font-size:32px}
+.gp-mask-demo>.ic-btn{margin-left:auto;min-width:44px;min-height:44px}
+.gp-mask-demo>.ic-btn[hidden]{display:none}
 .gp-more{margin-top:14px;border-radius:14px;border:1px solid var(--border);background:color-mix(in srgb,var(--bg-secondary) 60%,transparent)}
 .gp-more>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:14px 16px;cursor:pointer;font-weight:750;list-style:none}
 .gp-more>summary::-webkit-details-marker{display:none}
