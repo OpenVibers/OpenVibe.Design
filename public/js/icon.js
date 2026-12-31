@@ -117,10 +117,18 @@
     const maskCode = $('#gp-mask');
     if (maskCode) copyButton($('[data-gp-mask-copy]'), () => navigator.clipboard.writeText(maskCode.textContent));
     const copy = $('[data-gp-copy]');
-    copyButton(copy, async () => {
-        const response = await fetch(copy.dataset.gpCopy);
-        if (!response.ok) throw new Error('SVG unavailable');
-        await navigator.clipboard.writeText(await response.text());
+    // ClipboardItem takes the pending SVG, so the write starts during the click; Safari refuses one started after the fetch.
+    copyButton(copy, () => {
+        const text = fetch(copy.dataset.gpCopy).then((response) => {
+            if (!response.ok) throw new Error('SVG unavailable');
+            return response.text();
+        });
+        const clipboard = navigator.clipboard;
+        if (typeof clipboard.write !== 'function' || typeof ClipboardItem !== 'function') return text.then((t) => clipboard.writeText(t));
+        const blob = text.then((t) => new Blob([t], { type: 'text/plain' }));
+        // A refused write may finish before the pending fetch; the fetch is still allowed to settle.
+        blob.catch(() => {});
+        return clipboard.write([new ClipboardItem({ 'text/plain': blob })]).then(() => blob);
     });
 })();
 

@@ -36,7 +36,9 @@ async function copyRefusedThenRetried(p, width) {
         };
         await p.evaluate(`(() => {
             window.__denied = false;
-            navigator.clipboard.writeText = async () => { window.__denied = true; throw new DOMException('Denied', 'NotAllowedError'); };
+            const refuse = async () => { window.__denied = true; throw new DOMException('Denied', 'NotAllowedError'); };
+            navigator.clipboard.writeText = refuse;
+            navigator.clipboard.write = refuse;
         })()`);
         await press();
         await h.eventually(async () => assert.equal(await p.evaluate('window.__denied'), true, selector + ' ' + width + ' denied'));
@@ -47,6 +49,7 @@ async function copyRefusedThenRetried(p, width) {
         })()`), true, selector + ' failed label fits');
         await p.evaluate(`(() => {
             window.__retry = ''; navigator.clipboard.writeText = async text => { window.__retry = text; };
+            navigator.clipboard.write = async items => { window.__retry = await (await items[0].getType('text/plain')).text(); };
         })()`);
         await press();
         await h.eventually(async () => assert.equal(await p.evaluate(button + '.textContent.trim()'), 'Copied'));
