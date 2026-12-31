@@ -63,6 +63,25 @@ const rezip = (n, swap) => {
         for (const f of r.formats) assert.equal(f.carries, 3, f.id);
     });
 
+    await check('favicon sets made with different choices also carry every drawing at every size', async () => {
+        for (const choices of [
+            { ground: 'square', bg: 'ffffff', color: '123456', pad: 20, stroke: 1.5, style: 'line' },
+            { ground: 'circle', bg: '111827', color: 'abcdef', pad: 10, stroke: 2.5, style: 'solid' },
+        ]) {
+            const opts = ex.options({ ...formats.FAVICON, ...choices });
+            const customised = (n) => formats.faviconZip(n, opts);
+            const r = byId(await wp.report(small({ favicon: customised, bg: opts.bg })))['favicon-png'];
+            assert.equal(r.ok, true, JSON.stringify(r));
+            assert.equal(r.carries, NAMES.length);
+            for (const n of NAMES) {
+                const files = wp.unzip(customised(n));
+                for (const [file] of formats.FAVICON_PNGS) {
+                    assert.ok(!files[file].equals(wp.unzip(favicon(n))[file]), n + ' ' + file + ' is not the default export');
+                }
+            }
+        }
+    });
+
     await check('CSS: a lost class, a lost solid, a wrong picture, a stray class and no shared rule are named', async () => {
         assert.ok(glyphs.solid('search') && !glyphs.solid('check'), 'search has a solid, check has none');
         const full = formats.iconsCss(NAMES);
