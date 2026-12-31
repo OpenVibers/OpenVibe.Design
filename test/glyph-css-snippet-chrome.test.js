@@ -12,6 +12,49 @@ const html = glyphPage({ name });
 assert.ok(html.includes(`<style>${css}</style>`), 'the preview uses the exact copied stylesheet');
 assert.ok(html.includes('data-gp-mask-preview') && html.includes('data-gp-mask-copy'), 'preview and explicit Copy button');
 if (process.env.OV_SKIP_BROWSER === '1' || !h.findChrome()) { console.log('glyph-css-snippet-chrome: skipped (no Chrome)'); process.exit(0); }
+
+// A refused clipboard must say so on the button that was pressed. A retry still copies the original.
+async function copyRefusedThenRetried(p, width) {
+    for (const selector of ['[data-gp-copy]', '[data-gp-mask-copy]']) {
+        const button = `document.querySelector('${selector}')`;
+        const press = async () => {
+            await p.evaluate(`${button}.scrollIntoView({ block: 'center', behavior: 'instant' }); ${button}.focus()`);
+            await p.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))');
+            const { x, y, hit } = await p.evaluate(`(() => {
+                const b = ${button};
+                const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+                return { x, y, hit: document.elementFromPoint(x, y) === b };
+            })()`);
+            assert.ok(hit, selector + ' at ' + width + ' px');
+            if (width === 390) {
+                await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+                await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            } else {
+                await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+                await p.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+            }
+        };
+        await p.evaluate(`(() => {
+            window.__denied = false;
+            navigator.clipboard.writeText = async () => { window.__denied = true; throw new DOMException('Denied', 'NotAllowedError'); };
+        })()`);
+        await press();
+        await h.eventually(async () => assert.equal(await p.evaluate('window.__denied'), true, selector + ' ' + width + ' denied'));
+        assert.equal(await p.evaluate(button + '.textContent.trim()'), 'Copy failed', selector);
+        assert.equal(await p.evaluate(`(() => {
+            const r = ${button}.getBoundingClientRect();
+            return r.height >= 44 && r.width >= 44 && document.documentElement.scrollWidth <= innerWidth;
+        })()`), true, selector + ' failed label fits');
+        await p.evaluate(`(() => {
+            window.__retry = ''; navigator.clipboard.writeText = async text => { window.__retry = text; };
+        })()`);
+        await press();
+        await h.eventually(async () => assert.equal(await p.evaluate(button + '.textContent.trim()'), 'Copied'));
+        const copied = await p.evaluate('window.__retry');
+        if (selector === '[data-gp-copy]') assert.match(copied, /<svg\b/);
+        else assert.equal(copied, css);
+    }
+}
 (async () => {
     const app = await boot();
     let chrome;
@@ -44,8 +87,9 @@ if (process.env.OV_SKIP_BROWSER === '1' || !h.findChrome()) { console.log('glyph
                 await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
                 await p.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
                 await h.eventually(async () => assert.deepEqual(await p.evaluate(`[window.__copiedMask,document.querySelector('[data-gp-mask-copy]').textContent.trim()]`), [css, 'Copied']));
+                await copyRefusedThenRetried(p, width);
             } finally { await p.close(); await ctx.dispose(); }
         }
-        console.log('glyph-css-snippet-chrome: exact preview and keyboard Copy/Copied at 390/1280, paper/vibe');
+        console.log('glyph-css-snippet-chrome: preview, refused Copy and retry on both buttons at 390/1280, paper/vibe');
     } finally { if (chrome) await chrome.close(); await app.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -95,31 +95,33 @@
         update();
     });
 
-    // The preview and the snippet come from one stylesheet. Copy the displayed text, not a second export.
-    const maskCopy = $('[data-gp-mask-copy]'), maskCode = $('#gp-mask');
-    if (maskCopy && maskCode && navigator.clipboard && navigator.clipboard.writeText) {
-        let reset;
-        maskCopy.hidden = false;
-        maskCopy.addEventListener('click', () => {
-            navigator.clipboard.writeText(maskCode.textContent).then(() => {
-                clearTimeout(reset);
-                maskCopy.textContent = 'Copied';
-                reset = setTimeout(() => { maskCopy.textContent = 'Copy'; }, 1400);
-            }, () => {});
+    // Keep each button's feedback independent, including when a retry finishes first.
+    function copyButton(button, write) {
+        if (!button || !navigator.clipboard?.writeText) return;
+        const label = button.textContent;
+        let reset, attempt = 0;
+        button.hidden = false;
+        button.setAttribute('aria-live', 'polite');
+        button.addEventListener('click', async () => {
+            const mine = ++attempt;
+            clearTimeout(reset);
+            button.textContent = label;
+            let result = 'Copied';
+            try { await write(); } catch { result = 'Copy failed'; }
+            if (mine !== attempt) return;
+            button.textContent = result;
+            reset = setTimeout(() => { button.textContent = label; }, 1400);
         });
     }
-
-    // Copy the plain SVG.
-    const copy = document.querySelector('[data-gp-copy]');
-    if (copy && navigator.clipboard) {
-        copy.hidden = false;
-        copy.addEventListener('click', () => {
-            fetch(copy.dataset.gpCopy).then((r) => r.text()).then((t) => navigator.clipboard.writeText(t)).then(() => {
-                copy.textContent = 'Copied';
-                setTimeout(() => { copy.textContent = 'Copy the SVG'; }, 1400);
-            }, () => {});
-        });
-    }
+    // Copy the displayed stylesheet, not a second export.
+    const maskCode = $('#gp-mask');
+    if (maskCode) copyButton($('[data-gp-mask-copy]'), () => navigator.clipboard.writeText(maskCode.textContent));
+    const copy = $('[data-gp-copy]');
+    copyButton(copy, async () => {
+        const response = await fetch(copy.dataset.gpCopy);
+        if (!response.ok) throw new Error('SVG unavailable');
+        await navigator.clipboard.writeText(await response.text());
+    });
 })();
 
 // Suggest an icon for a button's words (L32 I2), on the glyph page too: GET /api/v1/glyphs/suggest,
