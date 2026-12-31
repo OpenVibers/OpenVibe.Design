@@ -5,7 +5,8 @@
  *   - below the fold it waits; scrolled to, the cursor taps List, Grid, Cards in turn and each is drawn chosen
  *   - the choices are 44 px targets, readable, inside the page, with no sideways scroll
  *   - a real tap or click picks that choice, the cursor goes, and it stays gone (time passing, scrolling away and back)
- *   - see motion-ghost-show-me-chrome.test.js for Calm and Off
+ *   - a hidden tab pauses on List, then resumes at Grid; switching Motion to Off clears the running demo
+ *   - see motion-ghost-show-me-chrome.test.js for starting in Calm and Off
  * Skipped (exit 0) without Chrome or with OV_SKIP_BROWSER=1.
  */
 const assert = require('node:assert/strict');
@@ -39,14 +40,42 @@ const changes = (page, ms) => page.evaluate(`new Promise((done) => {
     setTimeout(() => { mo.disconnect(); done(seen); }, ${ms});
 })`, ms + 5000);
 
-async function order(page) {
+async function order(page, label) {
     const seen = [];
     for (let k = 0; k < 80 && seen.length < 3; k++) {
         const now = await page.evaluate(CHOSEN);
-        if (now && now !== seen[seen.length - 1]) seen.push(now);
+        if (now && now !== seen[seen.length - 1]) {
+            seen.push(now);
+            if (seen.length === 1) await pauseInHiddenTab(page, label);
+        }
         await wait(120);
     }
     return seen;
+}
+
+async function pauseInHiddenTab(page, label) {
+    assert.equal(await page.evaluate(SHOWN), true, label + ': the cursor is playing before the tab hides');
+    // Drive the visibility signal as Shared does: background tabs can throttle the test's own clock.
+    await page.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); 1");
+    try {
+        assert.equal(await page.evaluate(SHOWN), false, label + ': hiding the tab hides the cursor immediately');
+        assert.equal(await page.evaluate(CHOSEN), 'List', label + ': hiding keeps the current step');
+        assert.deepEqual(await changes(page, 2300), [], label + ': hidden past the next tap, the scene stays still');
+    } finally {
+        await page.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); 1");
+    }
+}
+
+async function switchOffMidPlay(page, label) {
+    const stopped = await page.evaluate(`(async () => {
+        document.documentElement.dataset.ovMotion = 'off';
+        await new Promise(resolve => setTimeout(resolve, 0));
+        return [${SHOWN}, ${CHOSEN}];
+    })()`);
+    assert.deepEqual(stopped, [false, ''], label + ': Off clears the playing cursor and choice immediately');
+    assert.deepEqual(await changes(page, 2200), [], label + ': Off does not restart the demo');
+    await page.evaluate("document.documentElement.dataset.ovMotion = 'full'; 1");
+    await eventually(async () => assert.equal(await page.evaluate(SHOWN), true, label + ': Full plays again before the reader intervenes'));
 }
 
 const measure = `(() => {
@@ -87,7 +116,7 @@ const measure = `(() => {
                     assert.deepEqual(await changes(page, 1500), [], label + ': out of view it does not play');
 
                     await page.evaluate(toScene);
-                    assert.deepEqual(await order(page), ['List', 'Grid', 'Cards'], label + ': in view it taps each choice in turn');
+                    assert.deepEqual(await order(page, label), ['List', 'Grid', 'Cards'], label + ': after the tab returns it resumes in order');
                     await eventually(async () => assert.equal(await page.evaluate(SHOWN), true, label + ': the cursor shows'));
 
                     await wait(400);   // the chosen look's own transition settles (Cards stays chosen for 3 s)
@@ -108,6 +137,8 @@ const measure = `(() => {
                     assert.equal(on[0].edge, m.accent, label + ': the chosen one has the accent edge');
                     assert.ok(off.every((p) => p.edge !== m.accent && p.ground !== on[0].ground), label + ': the others look unchosen');
                     assert.equal(new Set(m.picks.map((p) => p.top)).size, touch ? 3 : 1, label + (touch ? ': one choice a row on a phone' : ': the three share a row'));
+
+                    await switchOffMidPlay(page, label);
 
                     // A real tap (phone) or click (computer) on Grid: it is picked, the cursor goes, and it stays gone.
                     const at = await page.evaluate('(() => { const r = document.querySelectorAll(".mo-ghost-pick")[1].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()');
