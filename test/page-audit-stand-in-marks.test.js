@@ -32,9 +32,18 @@ check('a tile whose name has no mark draws the bare "V": found once, not again f
 });
 
 check('a glyph name written as a mark says which glyph to write', () => {
-    const f = found(`<span class="ov-icon" data-icon="wrench"></span><span class="ov-appicon" data-icon="fa-heart-x"></span>`);
+    // As a page on a Shared before 4.588.0 drew it: the ring set resolved "wrench" to the fallback and drew the "V".
+    const f = found(`<span class="ov-icon" data-icon="wrench" data-ovi="ov"></span><span class="ov-appicon" data-icon="fa-heart-x"></span>`);
     assert.equal(f.count, 2);
     assert.match(f.examples[0], /"wrench" is a glyph, so data-ov-icon="wrench"/);
+});
+
+check('a glyph name the ring set draws as its own glyph (Shared 4.588.0) is no stand-in; a Font Awesome name still is', () => {
+    assert.equal(icons.resolve('wrench'), 'wrench');
+    assert.equal(found(`<span class="ov-icon" data-icon="wrench"></span>${icons.appHtml('wrench')}`), null);
+    const f = found(`<span class="ov-icon" data-icon="crosshairs"></span>`);
+    assert.equal(f.count, 1);
+    assert.match(f.examples[0], /"crosshairs" is a glyph, so data-ov-icon="/);
 });
 
 check('a product\'s glyph-form name in a mark (openvibe.network\'s home, 12-22) says the mark\'s own name', () => {
