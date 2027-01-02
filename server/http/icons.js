@@ -297,7 +297,7 @@ function createIconRoutes(ctx) {
     // answer until a release, so it is kept here as well as in caches.
     const found = new Map();
     r.get('/api/v1/marks', (req, res) => {
-        const q = String(req.query.q || '').slice(0, 100), set = String(req.query.set || '').slice(0, 40);
+        const q = String(req.query.q || '').slice(0, 100), set = String(req.query.set || '').toLowerCase().replace(/\s+/g, '').slice(0, 40);
         const limit = Math.min(Math.max(Number(req.query.limit) || 24, 1), 100);
         const key = `${q.trim().toLowerCase()}|${set}|${limit}`;
         if (!found.has(key)) {

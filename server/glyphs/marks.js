@@ -21,7 +21,7 @@ const contracts = require('openvibe-contracts');
 const ex = require('./export');
 const rounding = require('./rounding');
 const aliases = require('./aliases');
-const { liveSites } = require('./site-marks');
+const { liveSites, addressName } = require('./site-marks');
 
 const SETS = ['icon', 'brand', 'ai', 'site'];
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -52,8 +52,12 @@ function sites() {
     if (!siteList) {
         siteList = new Map();
         for (const m of liveSites(contracts.services.manifests)) {
-            const glyph = glyphs.forApp(m.id);
-            if (glyph && glyphs.path(glyph)) siteList.set(m.id, { title: String(m.name || m.id), glyph });
+            // The same glyph the site marks receipt shows: by id, then by its openvibe.<name> address (media-hub is video).
+            const address = addressName(m.publicOrigin);
+            const glyph = glyphs.forApp(m.id) || (address && address !== m.id ? glyphs.forApp(address) : null);
+            let host = null;
+            try { host = new URL(m.publicOrigin).hostname.replace(/^www\./, ''); } catch { /* no address: its id is enough */ }
+            if (glyph && glyphs.path(glyph)) siteList.set(m.id, { title: String(m.name || m.id), glyph, host, address });
         }
     }
     return siteList;
@@ -135,7 +139,7 @@ function entries() {
         words: lower([s, brands.BRANDS[s].title, ...faOf(brands.FA, s)]), rights: rightsOf(s) }));
     const aiSet = ai.FAMILIES.map((k) => ({ set: 'ai', name: k.toLowerCase(), title: ai.NAMES[k], color: null, words: lower([k, ai.NAMES[k], 'ai']),
         rights: { source: 'https://github.com/lobehub/lobe-icons', guidelines: null, licence: 'MIT, LobeHub icons' } }));
-    const site = [...sites()].map(([id, s]) => ({ set: 'site', name: id, title: s.title, color: null, words: lower([id, s.title, `openvibe.${id}`, s.glyph]) }));
+    const site = [...sites()].map(([id, s]) => ({ set: 'site', name: id, title: s.title, color: null, words: lower([id, s.title, s.host || `openvibe.${id}`, s.address, s.glyph]) }));
     return (index = [...icon, ...brand, ...aiSet, ...site]);
 }
 
@@ -158,7 +162,7 @@ function useOf(e, find) {
 
 function search(query, { set = '', limit = 24, find = publishing && publishing.find } = {}) {
     const q = String(query || '').trim().toLowerCase().slice(0, 100);
-    const sets = String(set || '').split(',').filter((x) => SETS.includes(x));
+    const sets = String(set || '').toLowerCase().split(',').map((x) => x.trim()).filter((x) => SETS.includes(x));
     const n = Math.min(Math.max(Number(limit) || 24, 1), 100);
     const terms = q.split(/\s+/).filter(Boolean);
     const slug = q.replace(/[\s_.]+/g, '-');

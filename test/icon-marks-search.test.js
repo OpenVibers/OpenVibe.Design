@@ -107,6 +107,29 @@ const marks = require('../server/glyphs/marks');
             }
         });
 
+        await check('every site with a glyph on /icons/marks is in the search and at its address, by id or by address', async () => {
+            const { siteMarks } = require('../server/glyphs/site-marks');
+            const receipt = siteMarks().sites.filter((r) => r.glyph);
+            const found = (await t.get('/api/v1/marks?set=site&limit=100')).json().marks;
+            assert.deepEqual(found.map((m) => m.name).sort(), receipt.map((r) => r.id).sort(), 'the same sites as the receipt');
+            for (const r of receipt) {
+                const res = await t.get(`/icons/site/${r.id}.svg`);
+                assert.equal(res.status, 200, `/icons/site/${r.id}.svg answers`);
+                assert.equal(marks.draw('site', r.id, {}).glyph, r.glyph.name, `${r.id} draws the receipt's glyph`);
+                const host = new URL(r.origin).hostname.replace(/^www\./, '');
+                assert.ok((await t.get(`/api/v1/marks?q=${encodeURIComponent(host)}&set=site`)).json().marks.some((m) => m.name === r.id), `${host} finds ${r.id}`);
+            }
+        });
+
+        await check('set= is read whatever its case', async () => {
+            const keys = async (set) => (await t.get(`/api/v1/marks?limit=100&set=${set}`)).json().marks.map((m) => `${m.set}:${m.name}`);
+            const brand = await keys('brand');
+            assert.ok(brand.length > 0 && brand.every((k) => k.startsWith('brand:')), 'brand alone');
+            assert.deepEqual(await keys('BRAND'), brand, 'BRAND is brand, not every set');
+            assert.deepEqual(await keys('Brand,%20AI'), await keys('brand,ai'), 'a list, with a space');
+            assert.ok(marks.search('live', { set: 'SITE' }).every((e) => e.set === 'site'), 'and in the module itself');
+        });
+
         await check('once Publishing says how a post draws a name, use follows it', async () => {
             const find = (set, name) => (name === 'google' ? { set: 'ai', name: 'Google' } : null);
             const google = marks.search('google', { find, limit: 3 });
