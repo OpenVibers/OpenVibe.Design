@@ -129,7 +129,7 @@ function formsPage({ base = 'https://openvibe.design' } = {}) {
   <p class="fm-eye">Forms</p>
   <h1 class="fm-h1">Controls that look like OpenVibe, on every site</h1>
   <p class="fm-lede">Every select is OpenVibe’s own: a menu on a computer, a sheet from the bottom on a phone. A choice can say whether it is ready, how much is used, and how to set it up. The form underneath is the browser’s, so everything that worked still works, and a page without JavaScript keeps its plain controls.</p>
-  <nav class="fm-jump" aria-label="On this page"><a href="#fm-select">The select</a><a href="#fm-more">Several, search, groups</a><a href="#fm-controls">Switches, boxes and sliders</a><a href="#fm-rows">Switch rows and segments</a><a href="#fm-fields">Fields and choices</a><a href="#fm-attrs">What it reads</a><a href="#fm-use">Use it</a></nav>
+  <nav class="fm-jump" aria-label="On this page"><a href="#fm-select">The select</a><a href="#fm-more">Several, search, groups</a><a href="#fm-controls">Switches, boxes and sliders</a><a href="#fm-rows">Switch rows and segments</a><a href="#fm-fields">Fields and choices</a><a href="#fm-attrs">What it reads</a><a href="#fm-use">Use it</a><a href="/components/inputs">Every input, in each state</a></nav>
 </header>
 
 <section class="fm-sec" id="fm-select" aria-labelledby="fm-select-h">

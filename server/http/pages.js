@@ -528,6 +528,7 @@ function createPageRoutes(ctx) {
         }
     });
     r.get('/components/registry', (req, res) => page(res, 200, require('../views/component-registry').registryPage(), req.viewer));
+    r.get('/components/inputs', (req, res) => page(res, 200, require('../views/inputs').inputsPage(), req.viewer));
     r.get('/components/:name', async (req, res) => {
         const designed = require('../views/component-registry').componentPage(req.params.name, { sort: req.query.sort, replyId: req.query.reply });
         if (designed) return page(res, 200, designed, req.viewer);

@@ -1139,6 +1139,10 @@ const RULES = Object.freeze([
         'Nothing on a home page restyles while nobody touches it, except for a number that really changed. Movement uses transform and opacity only. An animation stops when its element is off screen or the tab is hidden. No more than three blurred layers on a screen; the rest is a drawn gradient that looks the same. First load: the hero stands where it will stay (shift under 0.01), its picture is the first thing asked for, and what comes later fades in without pushing anything.',
         '2026-12-27', 'Home pages restyled up to ninety times a second at rest (a background-position loop, a script writing a style every frame); one home carried 58 blurred layers, 1.8 MB and 0.081 of layout shift. The motion stays: smoother, never less.',
         [{ label: 'Motion', href: '/motion' }], ['test/home-idle-chrome.test.js', 'test/home-restyles-chrome.test.js']),
+    R('inputs-are-ours', 'look', 'Inputs are ours: plain HTML underneath, nothing off by a pixel, a phone and a computer each designed.',
+        'The plain input stays in the form and holds the value, so a page without script works and no site changes its code for the look; its attributes, labels, validation, input and change keep their meaning. Nothing moves the page\u2019s layout. A mark, a thumb or a glyph sits in the middle within 0.6 px and a field is as tall as its neighbours, in a light and a dark theme. A computer gets a panel under the field and the whole keyboard; a phone gets a sheet from the bottom, 44 px targets, 16 px text and the right keyboard. data-ov-native keeps the browser\u2019s own.',
+        '2027-01-02', 'The owner: \u201ca lot of input styles across the websites are offset incorrectly or slightly misaligned\u201d, and \u201cwe didnt make a completely custom system and design for inputs\u201d.',
+        [{ label: 'Every input, live', href: '/components/inputs' }, { label: 'Forms', href: '/forms' }], ['test/inputs-page-chrome.test.js']),
 ]);
 
 // The register's order is the rule's number: a person can cite "rule 7" and a link can carry it.
