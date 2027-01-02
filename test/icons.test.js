@@ -37,7 +37,7 @@ const form = (fields) => ({ body: new URLSearchParams(fields).toString(), header
             const eye = Object.entries(glyphs.FA).filter(([, g]) => g === 'eye').map(([fa]) => fa);
             assert.ok(eye.length && html.includes(`data-name="eye" data-fa="${eye.join(' ')}"`), 'a tile carries its Font Awesome names for the search');
             assert.ok(html.includes(`<path d="${glyphs.path('eye').match(/d="([^"]+)"/)[1]}"`), 'the glyph is drawn on the server');
-            assert.ok(html.includes('data-ic-tools hidden'), 'the finder waits for the script');
+            assert.ok(html.includes('<form class="ic-tools" method="get" action="/icons#ic-all" role="search" data-ic-tools>'), 'the finder is a form: it works without script');
             assert.ok(html.includes('<dialog class="ic-sheet" data-ic-sheet'), 'the one-glyph sheet');
             assert.ok(html.includes('/css/icons.css') && html.includes('/js/icons.js'), 'its style and script');
             assert.ok(html.includes('id="draw"') && html.includes('action="/icons/draft"'), 'Draw an icon');
