@@ -60,7 +60,10 @@
             return '<div class="ov-field">\n  <label for="' + id + '">' + lab + '</label>\n  <select id="' + id + '" name="' + id + '"' + attrs({ multiple: !!k.multiple }) + attrs(flags) + '>' + rows + '\n  </select>' + err + '\n</div>';
         }
         if (k.kind === 'check') {
-            return '<label><input type="checkbox"' + attrs({ role: k.role, id: id, name: id, checked: on }) + attrs(flags) + '> ' + (s.end && !bad ? esc(k.long) : lab) + '</label>' + err;
+            // At its end a box shows its long example words, but only in place of its own title: a label a person typed
+            // is theirs, drawn and copied as they wrote it.
+            var own = s.label != null && s.label !== '' && s.label !== k.title;
+            return '<label><input type="checkbox"' + attrs({ role: k.role, id: id, name: id, checked: on }) + attrs(flags) + '> ' + (s.end && !bad && !own ? esc(k.long) : lab) + '</label>' + err;
         }
         if (k.kind === 'radio') {
             var items = k.opts.map(function (o, i) { return '\n  <label><input type="radio" name="' + id + '" value="' + (i + 1) + '"' + attrs({ checked: on && i === (s.end ? 1 : 0), required: !!s.required, disabled: !!s.disabled, 'data-ov-native': !!s.native }) + '> ' + esc(s.end && !bad && i === 1 ? k.long : o) + '</label>'; }).join('');

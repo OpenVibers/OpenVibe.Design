@@ -10,7 +10,7 @@ const { boot } = require('./helpers/boot');
 if (process.env.OV_SKIP_BROWSER === '1' || !browser.findChrome()) { console.log('inputs-page-chrome: skipped (no Chrome)'); process.exit(0); }
 
 const MEASURE = `JSON.stringify((() => {
-    const out = { wide: document.documentElement.scrollWidth - innerWidth, level: [], rows: [], small: [] };
+    const out = { wide: document.documentElement.scrollWidth - innerWidth, level: [], rows: [], small: [], focus: [] };
     for (const e of document.querySelectorAll('.in-cell label > input:is([type=checkbox], [type=radio])')) {
         const r = e.getBoundingClientRect(), words = document.createRange();
         words.selectNodeContents(e.parentElement);
@@ -27,6 +27,24 @@ const MEASURE = `JSON.stringify((() => {
         for (const b of boxes) (lines[Math.round(b.top / 30)] = lines[Math.round(b.top / 30)] || []).push(b);
         for (const line of Object.values(lines)) out.rows.push({ at: k.id, tops: line.map((b) => +b.top.toFixed(1)), heights: line.map((b) => +b.height.toFixed(1)) });
         for (const b of boxes) if (b.height < 44) out.small.push(k.id);
+    }
+    // "Show it in": each theme is a target too.
+    for (const e of document.querySelectorAll('.in-look .ovk-seg label')) {
+        const r = e.getBoundingClientRect();
+        if (r.height < 44 || r.width < 44) out.small.push('look ' + e.querySelector('input').value + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+    }
+    // The Focus cell is drawn in focus without a Tab: its control does not look like the Filled one.
+    const sig = (cell) => {
+        const c = cell.querySelector('.ov-sel, .ovcp-field') || cell.querySelector('[role=radiogroup] > label:first-of-type > input') || cell.querySelector('input, textarea');
+        const s = getComputedStyle(c), pseudo = c.type === 'range' ? '::-webkit-slider-thumb' : c.type === 'file' ? '::file-selector-button' : null;
+        return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow, s.borderColor, pseudo ? getComputedStyle(c, pseudo).boxShadow : ''].join('|');
+    };
+    for (const k of document.querySelectorAll('.in-kind')) {
+        const focus = k.querySelector('.in-cell[data-in-state=focus]:not(.in-none)'), filled = k.querySelector('.in-cell[data-in-state=filled]:not(.in-none)');
+        if (!focus) continue;
+        const c = focus.querySelector('.ov-sel, .ovcp-field') || focus.querySelector('[role=radiogroup] > label:first-of-type > input') || focus.querySelector('input, textarea');
+        const s = getComputedStyle(c);
+        out.focus.push({ at: k.id, ring: s.outlineStyle !== 'none' || s.boxShadow !== 'none' || (c.type === 'range' && getComputedStyle(c, '::-webkit-slider-thumb').boxShadow.includes('6px')), same: filled ? sig(focus) === sig(filled) : false });
     }
     return out;
 })())`;
@@ -55,6 +73,8 @@ const MEASURE = `JSON.stringify((() => {
                 assert.ok(Math.max(...r.heights) - Math.min(...r.heights) <= 0.6, `${say}: ${r.at} as tall as its neighbours ${r.heights}`);
             }
             if (width < 700) assert.deepEqual(m.small, [], `${say}: 44 px targets`);
+            assert.ok(m.focus.length >= 10, `${say}: focus cells measured`);
+            for (const f of m.focus) assert.ok(f.ring && !f.same, `${say}: ${f.at} in focus is drawn in focus, not as Filled`);
 
             if (theme === 'vibe' && width === 1280) {
                 // The maker: a kind and a setting pressed, drawn live and written out the same.
@@ -73,6 +93,27 @@ const MEASURE = `JSON.stringify((() => {
                 assert.equal(await page.evaluate("document.querySelector('[data-in-look]').hidden"), false);
                 assert.equal(await mode('daylight'), 'light');
                 assert.equal(await mode('vibe'), 'dark');
+                // custom-end-label: a label a person typed stays theirs at its end, in the box and in the HTML to copy.
+                for (const kind of ['checkbox', 'switch']) {
+                    const ends = JSON.parse(await page.evaluate(`(() => {
+                        const f = document.getElementById('in-maker');
+                        f.kind.value = '${kind}'; f.kind.dispatchEvent(new Event('change', { bubbles: true }));
+                        f.label.value = 'Send a receipt'; f.label.dispatchEvent(new Event('input', { bubbles: true }));
+                        const read = () => ({ live: document.querySelector('#in-m-live label').textContent.trim(), code: document.querySelector('#in-m-code code').textContent });
+                        if (f.end.checked) f.end.click();
+                        f.end.click(); const on = read();
+                        f.end.click(); const off = read();
+                        f.label.value = f.kind.selectedOptions[0].textContent.split(' · ')[0]; f.label.dispatchEvent(new Event('input', { bubbles: true }));
+                        f.end.click(); const own = read(); f.end.click();
+                        return JSON.stringify({ on, off, own });
+                    })()`));
+                    for (const [when, r] of [['at its end', ends.on], ['End off again', ends.off]]) {
+                        assert.equal(r.live, 'Send a receipt', `${kind} ${when}: the box says my label`);
+                        assert.match(r.code, /> Send a receipt<\/label>/, `${kind} ${when}: the HTML says my label`);
+                    }
+                    assert.doesNotMatch(ends.on.code, /once more|forget who/, `${kind}: no long example over my label`);
+                    assert.match(ends.own.code, /once more|forget who/, `${kind}: with its own title, at its end shows its long words`);
+                }
             }
             await page.close();
         }

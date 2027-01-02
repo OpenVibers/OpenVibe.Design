@@ -59,6 +59,12 @@ const { RULES } = require('../server/rules/register');
                 assert.match(wrong, /aria-invalid="true"/);
                 assert.ok(wrong.includes(make.esc(k.err)), `${k.id} says what is wrong`);
             }
+            for (const id of ['checkbox', 'switch']) {
+                const k = make.byId(id);
+                for (const end of [true, false]) assert.match(make.make(k, { label: 'Send a receipt', end, filled: true }), /> Send a receipt<\/label>$/, `${id}: my label stays mine, end ${end}`);
+                assert.ok(make.make(k, { label: k.title, end: true }).includes(make.esc(k.long)), `${id}: its own title at its end is the long example`);
+                assert.ok(make.make(k, { end: true }).includes(make.esc(k.long)), `${id}: no label at its end is the long example`);
+            }
             assert.match(make.make(make.byId('text'), { placeholder: '"><script>', label: '<b>' }), /placeholder="&quot;&gt;&lt;script&gt;"[\s\S]*&lt;b&gt;|&lt;b&gt;[\s\S]*placeholder="&quot;&gt;&lt;script&gt;"/, 'what a person types is escaped');
         });
 
