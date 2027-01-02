@@ -138,10 +138,50 @@ const marks = require('../server/glyphs/marks');
             assert.equal(google.find((e) => e.set === 'brand').use, '[[brand:google]]', 'the other one names its set');
         });
 
+        await check('default-site-paint: a site with no colour asked is the OpenVibe gradient, visible on a dark ground', async () => {
+            const bare = (await t.get('/icons/site/live.svg')).text;
+            assert.ok(bare.includes('url(#ovg-mark)'), 'the gradient by default, as promised');
+            assert.ok(!bare.includes('stroke="#0f172a"'), 'not the glyphs\' ink');
+            const png = async (extra) => (await t.get(`/icons/site/live.png?ground=square&bg=0f172a${extra}`)).buffer;
+            const plain = await png('');
+            assert.ok(!plain.equals(await png('&color=0f172a')), 'not ink on the same ink: that square is blank');
+            assert.ok(plain.equals(await png('&color=brand')), 'the same file as color=brand');
+            assert.ok((await t.get('/icons/site/live.svg?color=ff0000')).text.includes('stroke="#ff0000"'), 'a colour asked is kept');
+            assert.ok(marks.draw('site', 'live', {}).svg.includes('url(#ovg-mark)'), 'and in the module itself');
+        });
+
+        await check('site-use-roundtrip: every site\'s use is a name a post draws, and that name draws here too', async () => {
+            const glyphs = require('openvibe-shared/glyphs');
+            // As Publishing's marks find a [[site:…]] or an [[icon:…]]: the glyph by that name alone, else the site by forApp.
+            const slug = (n) => String(n).toLowerCase().replace(/[\s_.]+/g, '-').replace(/^openvibe-/, '');
+            const siteFind = (n) => { const g = glyphs.forApp(slug(n)); return g && glyphs.path(g) ? { set: 'site', name: slug(n), glyph: g } : null; };
+            const find = (set, n) => (set === 'site' ? siteFind(n) : set === 'icon' ? (glyphs.path(n) ? { set: 'icon', name: n } : siteFind(n)) : null);
+            for (const withFind of [undefined, find]) {
+                const found = marks.search('', { set: 'site', limit: 100, ...(withFind ? { find: withFind } : {}) });
+                assert.ok(found.length > 0);
+                for (const e of found) {
+                    const m = /^\[\[(icon|site):([a-z0-9-]+)\]\]$/.exec(e.use);
+                    assert.ok(m, `${e.name}: ${e.use}`);
+                    const post = find(m[1], m[2]);
+                    assert.ok(post && post.set === 'site', `${e.use} validates as a site in a post`);
+                    assert.equal(post.glyph, marks.draw('site', e.name, {}).glyph, `${e.use} draws ${e.name}'s glyph`);
+                    assert.equal(marks.draw('site', m[2], {}).glyph, post.glyph, `${m[2]} draws here as well`);
+                }
+            }
+            const video = (await t.get('/api/v1/marks?q=openvibe.video&set=site')).json().marks[0];
+            assert.ok(video, 'openvibe.video is found');
+            assert.equal(video.use, '[[site:video]]', 'written by its address, which a post can draw');
+            assert.equal((await t.get('/icons/site/video.svg')).status, 200, 'and drawn at that name');
+            assert.equal((await t.get('/icons/site/video.svg')).text, (await t.get(`/icons/site/${video.name}.svg`)).text, 'the same file as by its id');
+            assert.equal((await t.get('/api/v1/marks?q=openvibe.live&set=site')).json().marks[0].use, '[[site:live]]');
+        });
+
         await check('an AI reader finds it in llms.txt and on /icons', async () => {
             const llms = (await t.get('/llms.txt')).text;
             assert.ok(llms.includes('/api/v1/marks'), 'the search');
             assert.ok(llms.includes('/icons/brand/<slug>.svg'), 'the addresses');
+            const count = require('openvibe-shared/brands').SLUGS.length;
+            assert.ok(llms.includes(`searches our glyphs, ${count} brands,`), `the brands counted as listed (${count})`);
             assert.ok((await t.get('/icons')).text.includes('/api/v1/marks?q=twitch'), 'and the page says it as data');
         });
     } finally {

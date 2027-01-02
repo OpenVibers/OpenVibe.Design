@@ -6,7 +6,7 @@
  *
  *   draw(set, name, query) → { svg, title } or null: a brand, AI or site mark with the PNG maker's choices (size, color,
  *                            pad, ground, rounding, bg). color=brand is the mark's own colour (a brand's or an AI maker's
- *                            by default; the OpenVibe gradient for a site); a dark mark on a dark ground turns light, and with no ground
+ *                            by default; the OpenVibe gradient for a site, found by its id or its address); a dark mark on a dark ground turns light, and with no ground
  *                            it turns white where the viewer reads in the dark.
  *   png(set, name, query)  → a PNG Buffer (resvg), or null
  *   search(q, { set, limit, find }) → the entries nearest first: { set, name, title, color, words, use, rights? }
@@ -57,10 +57,20 @@ function sites() {
             const glyph = glyphs.forApp(m.id) || (address && address !== m.id ? glyphs.forApp(address) : null);
             let host = null;
             try { host = new URL(m.publicOrigin).hostname.replace(/^www\./, ''); } catch { /* no address: its id is enough */ }
-            if (glyph && glyphs.path(glyph)) siteList.set(m.id, { title: String(m.name || m.id), glyph, host, address });
+            // How a post names it: Publishing's [[site:…]] finds a glyph by the name alone (forApp), so a site whose id has
+            // no glyph of its own is written by its address ([[site:video]], not [[site:media-hub]]).
+            const post = glyphs.forApp(m.id) ? m.id : address;
+            if (glyph && glyphs.path(glyph)) siteList.set(m.id, { title: String(m.name || m.id), glyph, host, address, post });
         }
     }
     return siteList;
+}
+/** A site by its id, or by the name a post uses for it (its address: video is media-hub). */
+function siteOf(name) {
+    const all = sites();
+    if (all.has(name)) return all.get(name);
+    for (const s of all.values()) if (s.post === name) return s;
+    return null;
 }
 
 /** WCAG relative luminance of a 6-digit hex (no #). */
@@ -104,9 +114,11 @@ function draw(set, name, q = {}) {
         return key ? { title: ai.NAMES[key], svg: filled(aiInner(key), { title: ai.NAMES[key], evenodd: true }, q) } : null;
     }
     if (set === 'site') {
-        const s = sites().get(name);
+        const s = siteOf(name);
         if (!s) return null;
-        const o = ex.options({ ...q, color: String(q.color || '').toLowerCase() === 'brand' ? 'mark' : q.color });
+        // A site's own colour is the OpenVibe gradient: with no colour asked, as with color=brand (not the glyphs' ink,
+        // which vanishes on a dark ground).
+        const o = ex.options({ ...q, color: !q.color || String(q.color).toLowerCase() === 'brand' ? 'mark' : q.color });
         return { title: s.title, glyph: s.glyph, opts: o, svg: ex.svg(s.glyph, o).replace(/<title>[^<]*<\/title>/, `<title>${esc(s.title)}</title>`) };
     }
     return null;
@@ -139,25 +151,27 @@ function entries() {
         words: lower([s, brands.BRANDS[s].title, ...faOf(brands.FA, s)]), rights: rightsOf(s) }));
     const aiSet = ai.FAMILIES.map((k) => ({ set: 'ai', name: k.toLowerCase(), title: ai.NAMES[k], color: null, words: lower([k, ai.NAMES[k], 'ai']),
         rights: { source: 'https://github.com/lobehub/lobe-icons', guidelines: null, licence: 'MIT, LobeHub icons' } }));
-    const site = [...sites()].map(([id, s]) => ({ set: 'site', name: id, title: s.title, color: null, words: lower([id, s.title, s.host || `openvibe.${id}`, s.address, s.glyph]) }));
+    const site = [...sites()].map(([id, s]) => ({ set: 'site', name: id, title: s.title, color: null, words: lower([id, s.title, s.host || `openvibe.${id}`, s.address, s.glyph]), post: s.post || id }));
     return (index = [...icon, ...brand, ...aiSet, ...site]);
 }
 
-// Publishing's answer is the entry when set and name agree (an AI maker by its family: "claude" is Anthropic).
-const same = (f, e) => !!f && f.set === e.set && (e.set === 'ai' ? String(ai.family(f.name) || '').toLowerCase() : f.name) === e.name;
+// Publishing's answer is the entry when set and name agree (an AI maker by its family: "claude" is Anthropic; a site by
+// the name a post uses for it).
+const same = (f, e) => !!f && f.set === e.set && (e.set === 'ai' ? String(ai.family(f.name) || '').toLowerCase() : f.name) === (e.post || e.name);
 
 /** How a post names this entry: [[icon:name]] when the icon lookup reaches it, else its own set. */
 function useOf(e, find) {
+    const name = e.post || e.name;
     let plainReaches;
     if (find) {
-        const f = find('icon', e.name);
+        const f = find('icon', name);
         plainReaches = same(f, e);
     } else {
         const glyph = (n) => !!(glyphs.path(n) || glyphs.fromFa(n));
         plainReaches = e.set === 'icon' || (e.set === 'brand' && !glyph(e.name))
             || (e.set === 'ai' && !glyph(e.name) && !brands.get(e.name));
     }
-    return `[[${plainReaches ? 'icon' : e.set}:${e.name}]]`;
+    return `[[${plainReaches ? 'icon' : e.set}:${name}]]`;
 }
 
 function search(query, { set = '', limit = 24, find = publishing && publishing.find } = {}) {
