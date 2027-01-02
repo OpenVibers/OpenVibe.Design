@@ -1,0 +1,57 @@
+/* /components/inputs: the page around the inputs. The inputs themselves are ov-forms.css's; theme tokens only. */
+.fm.in { max-width: 1280px; }
+.in-look { margin-top: 18px; max-width: 420px; }
+.in-grid { display: grid; gap: 12px; }
+.fm.in .in-kind { margin: 0; }
+.in-kind { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-secondary); min-width: 0; scroll-margin-top: 72px; }
+.fm.in .in-kind h3 { color: var(--text-primary); text-transform: none; letter-spacing: normal; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: 17px; font-weight: 750; line-height: 1.3; }
+.fm.in .in-kind h3 code { color: var(--text-secondary); font-size: 12.5px; font-weight: 500; }
+.in-cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; align-items: start; }
+.in-cell { display: grid; gap: 6px; align-content: start; min-width: 0; }
+/* The caption of a box or a switch reads as the label of a field beside it. */
+.in-state { font-size: 13px; font-weight: 650; line-height: 19px; color: var(--text-primary); }
+.in-cell .ov-field > label { line-height: 19px; }
+.in-none .in-state { color: var(--text-secondary); }
+.in-none p { margin: 0; padding-top: 2px; color: var(--text-secondary); font-size: 12.5px; line-height: 1.45; }
+/* A box, a ring or a switch stands level with the first line of its words, however many lines follow. */
+:is(.in-cell, .in-make-live) > label, :is(.in-cell, .in-make-live) [role="radiogroup"] > label, .in-make-flags > label { display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; min-height: 44px; --in-line: 20px; padding-block: calc((44px - var(--in-line)) / 2); font-size: 15px; line-height: var(--in-line); cursor: pointer; }
+:is(.in-cell, .in-make-live) > label > input, :is(.in-cell, .in-make-live) [role="radiogroup"] > label > input, .in-make-flags > label > input { flex: none; margin: calc((var(--in-line) - 18px) / 2) 0 0; }
+:is(.in-cell, .in-make-live) > label > input[role="switch"], .in-make-flags > label > input[role="switch"] { margin-top: calc((var(--in-line) - 26px) / 2); }
+.in-cell [role="radiogroup"], .in-make-live [role="radiogroup"] { display: grid; gap: 0; }
+[role="radiogroup"] > .ov-field-label { margin-bottom: 6px; line-height: 19px; }
+/* A slider is 24 px: as much room above and below, so it stands in the middle of a row of 44 px fields. */
+.in-cell input[type="range"] { margin-block: 10px; }
+.in-cell .ov-field { gap: 6px; }
+.in-cell .ov-field > input, .in-cell .ov-field > select, .in-cell .ov-field > textarea { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.in-cell input[type="file"] { overflow: hidden; }
+.in-cell textarea { min-height: 44px; resize: none; }
+/* The Focus cell is drawn in focus without a Tab: the ring ov-forms.css gives each kind on :focus(-visible), on its
+   own. Nothing is added to the HTML to copy; only this page paints it. */
+.in-cell[data-in-state="focus"] .ov-field > :is(input, textarea) { border-color: var(--accent, #3b82f6); outline: 3px solid color-mix(in srgb, var(--accent, #3b82f6) 32%, transparent); outline-offset: 0; box-shadow: none; }
+.in-cell[data-in-state="focus"] .ov-field > input[type="range"]::-webkit-slider-thumb { box-shadow: 0 2px 5px rgba(0, 0, 0, .38), inset 0 1px 0 #fff, 0 0 0 6px color-mix(in srgb, var(--accent, #3b82f6) 32%, transparent); }
+.in-cell[data-in-state="focus"] .ov-field > input[type="range"]::-moz-range-thumb { box-shadow: 0 2px 5px rgba(0, 0, 0, .38), inset 0 1px 0 #fff, 0 0 0 6px color-mix(in srgb, var(--accent, #3b82f6) 32%, transparent); }
+.in-cell[data-in-state="focus"] .ov-field > input[type="file"]::file-selector-button { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #3b82f6) 30%, transparent); }
+.in-cell[data-in-state="focus"] .ov-sel { border-color: var(--ovf-accent, var(--accent, #3b82f6)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ovf-accent, var(--accent, #3b82f6)) 32%, transparent); }
+.in-cell[data-in-state="focus"] .ovcp-field { outline: none; border-color: var(--ovcp-accent, var(--accent, #3b82f6)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ovcp-accent, var(--accent, #3b82f6)) 40%, transparent); }
+.in-cell[data-in-state="focus"] > label > input[type="checkbox"]:not([role="switch"]), .in-cell[data-in-state="focus"] [role="radiogroup"] > label:first-of-type > input { outline: 2px solid var(--accent, #3b82f6); outline-offset: 2px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #3b82f6) 28%, transparent); }
+.in-cell[data-in-state="focus"] > label > input[role="switch"] { outline: 2px solid var(--accent, #3b82f6); outline-offset: 3px; }
+.in-make { display: grid; gap: 16px; align-items: start; }
+.in-make-set, .in-make-live { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-secondary); min-width: 0; }
+.in-make-set [hidden] { display: none; }
+.in-make-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.in-make-flags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.in-make-out { display: grid; gap: 12px; min-width: 0; }
+.in-make-live { min-height: 120px; align-content: center; }
+.in-make-out pre { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (min-width: 720px) { .in-cells { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .in-make { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+@media (min-width: 1100px) {
+    .in-kind { grid-template-columns: 150px minmax(0, 1fr); align-items: start; gap: 20px; }
+    .fm.in .in-kind h3 { flex-direction: column; gap: 4px; padding-top: 21px; }
+    .in-cells { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 719px) {
+    .fm-sec-head { grid-template-columns: minmax(0, 1fr); }
+    /* "Show it in": on a phone each theme is a finger wide and tall, like every other target here. */
+    .in-look .ovk-seg span { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; min-width: 44px; }
+}
