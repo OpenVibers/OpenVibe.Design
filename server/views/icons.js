@@ -18,6 +18,8 @@ const usage = require('../glyphs/fa-usage.json');
 const ex = require('../glyphs/export');
 const parity = require('../glyphs/parity');
 const { rightsOf } = require('../glyphs/references');
+const { SET_WORDS } = require('./mark-use');
+const { css: useCss } = require('../glyphs/use');
 
 const BRANDS = new Set(['youtube', 'twitch', 'github', 'discord', 'twitter', 'x-twitter', 'facebook', 'instagram', 'tiktok', 'reddit', 'google', 'apple', 'android', 'windows', 'linux', 'steam', 'spotify', 'kickstarter', 'patreon', 'paypal', 'stripe', 'bitcoin', 'ethereum', 'telegram', 'whatsapp', 'slack', 'linkedin', 'mastodon', 'bluesky', 'vimeo', 'soundcloud', 'itch-io', 'npm', 'node-js', 'docker', 'cloudflare', 'chrome', 'firefox', 'safari', 'edge', 'opera', 'gitlab', 'bitbucket', 'figma', 'openai', 'markdown', 'kick', 'rumble', 'trello']);
 
@@ -53,7 +55,7 @@ function exportCheck() {
     return `<p class="ic-more" data-ic-exports="short">Not yet matching the code points: ${esc(short.join(', '))}. ${report}</p>`;
 }
 
-function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], reviewer = false, notice = '', error = '', draw = '', q = '', price = null, guest = null, ways = null, signedIn = false, drawing = '' } = {}) {
+function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], reviewer = false, notice = '', error = '', draw = '', q = '', set = '', results = '', price = null, guest = null, ways = null, signedIn = false, drawing = '' } = {}) {
     const fa = faByGlyph();
     const left = stillFontAwesome();
     const covered = usage.names.filter((n) => glyphs.fromFa(n.name)).reduce((a, n) => a + n.uses, 0);
@@ -67,7 +69,7 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
     const hero = `<header class="ic-hero">
   <p class="ic-eye">The OpenVibe glyphs</p>
   <h1 class="ic-h1">One hand for every icon.</h1>
-  <p class="ic-lede">${glyphs.NAMES.length} icons in the mark&rsquo;s own line: a 24-unit grid, strokes two units wide with round ends, in the colour of the text around them. They stand in for ${Object.keys(glyphs.FA).length} Font Awesome names, ${Math.round((100 * covered) / Math.max(1, total))}% of what the network&rsquo;s pages ask for.</p>
+  <p class="ic-lede">${glyphs.NAMES.length} icons in the mark&rsquo;s own line: a 24-unit grid, strokes two units wide with round ends, in the colour of the text around them. They stand in for ${Object.keys(glyphs.FA).length} Font Awesome names, ${Math.round((100 * covered) / Math.max(1, total))}% of what the network&rsquo;s pages ask for. The search below finds ${brands ? brands.SLUGS.length : 'the'} brands, the AI apps and our sites&rsquo; marks too, each ready for a post.</p>
   <div class="ic-acts">${kit.button({ href: '#get', label: 'Get them all', icon: 'download' })}${kit.button({ href: '#draw', label: 'Draw an icon', kind: 'quiet', icon: 'spark' })}${kit.button({ href: '/icons/font-awesome-alternative', label: 'Switch from Font Awesome', kind: 'quiet', icon: 'code' })}</div>
 </header>`;
 
@@ -81,21 +83,26 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
     const rest = glyphs.NAMES.filter((n) => !first.includes(n));
     const browse = `<section class="ic-sec" aria-labelledby="ic-all">
   <h2 id="ic-all" class="ovk-sr">Every glyph</h2>
-  <div class="ic-tools" data-ic-tools hidden>
-    <label class="ic-find">${kit.icon('search')}<span class="ovk-sr">Find a glyph</span><input type="search" placeholder="Find: a name, or a Font Awesome name" autocomplete="off" data-ic-find value="${esc(q)}"></label>
-    <div class="ic-sizes" role="group" aria-label="Size">${[16, 20, 24, 32].map((n) => `<button type="button" class="ic-size" data-ic-size="${n}" aria-pressed="${n === 24 ? 'true' : 'false'}">${n}</button>`).join('')}</div>
-  </div>
+  <form class="ic-tools" method="get" action="/icons#ic-all" role="search" data-ic-tools>
+    <label class="ic-find">${kit.icon('search')}<span class="ovk-sr">Find any icon or logo</span><input type="search" name="q" placeholder="Any icon or logo: heart, twitch, Claude…" autocomplete="off" data-ic-find value="${esc(q)}"></label>
+    <div class="ic-sizes" role="group" aria-label="Size" data-ic-sizes hidden>${[16, 20, 24, 32].map((n) => `<button type="button" class="ic-size" data-ic-size="${n}" aria-pressed="${n === 24 ? 'true' : 'false'}">${n}</button>`).join('')}</div>
+    ${kit.chips({ name: 'set', single: true, options: [['', 'Everything', !set], ...Object.entries(SET_WORDS).map(([v, l]) => [v, l, set === v])] })}
+    <noscript><button type="submit" class="ic-btn">Find</button></noscript>
+  </form>
+  <div class="mk-results" data-mk-results${results ? '' : ' hidden'}>${results}</div>
+  <div data-ic-browse${results ? ' hidden' : ''}>
   <p class="ic-grid-cap">The ${FIRST} the network uses most</p>
   <div class="ic-grid" data-ic-grid style="--ic-size:24px">${first.map(tile).join('')}</div>
   <details class="ic-fold" data-ic-more><summary>All ${glyphs.NAMES.length} glyphs <span>${rest.length} more, A to Z</span></summary>
   <div class="ic-grid" data-ic-grid style="--ic-size:24px">${rest.map(tile).join('')}</div></details>
-  <p class="ic-none" data-ic-none hidden>No glyph has that name yet. <a href="#draw" data-ic-draw-link>Draw it</a>.</p>
+  </div>
 </section>
 <dialog class="ic-sheet" data-ic-sheet aria-labelledby="ic-sheet-h"><div class="ic-sheet-in">
   <div class="ic-sheet-head"><h2 id="ic-sheet-h" data-ic-sheet-name></h2><button type="button" class="ovk-icon-btn" data-ic-close aria-label="Close">${kit.icon('close')}</button></div>
   <div class="ic-sheet-big" data-ic-sheet-big></div>
   <p class="ic-sheet-meta" data-ic-sheet-meta></p>
   <div class="ic-sheet-acts"><button type="button" class="ic-btn" data-ic-copy>Copy the SVG</button><a class="ic-btn" data-ic-download href="#" download>SVG</a><a class="ic-btn" data-ic-png href="#" download>PNG</a><a class="ic-btn is-go" data-ic-page href="#">Its page ${kit.icon('arrow-right')}</a></div>
+  <div data-ic-sheet-use></div>
 </div></dialog>`;
 
     const leftHtml = left.length ? `<section class="ic-sec" aria-labelledby="ic-left">
@@ -186,7 +193,7 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
     <div><h3>As a font</h3>${kit.snippet({ code: `<link rel="stylesheet" href="${base}/shared/ov-glyphs-font.css">\n<i class="ovi ovi-eye"></i>`, id: 'ic-use-font', label: 'Copy the HTML' })}</div>
     <div><h3>On a server</h3>${kit.snippet({ code: "const glyphs = require('openvibe-shared/glyphs');\n\nglyphs.svg('live', { size: 20 });   // a standalone SVG\nglyphs.fromFa('eye');                // 'eye' (a Font Awesome name works too)", id: 'ic-use-node', label: 'Copy the code' })}</div>
     <div><h3>Switching from another set?</h3><p class="ic-more">Font Awesome, Lucide, Material or MUI: <a href="/icons/migrate">paste your page</a> and see every icon with its OpenVibe twin. Their names work in <code>&lt;ov-icon name="lucide:settings"&gt;</code> too.</p></div>
-    <div><h3>As data</h3>${kit.snippet({ code: `GET ${base}/api/v1/glyphs\nGET ${base}/api/v1/glyphs?names=heart,fa-gear\nGET ${base}/api/v1/glyphs/search?q=heart\nGET ${base}/api/v1/glyphs/suggest?label=deep%20dive\nGET ${base}/api/v1/glyphs/<name>?style=thin|light|regular|bold|solid|duotone\nPOST ${base}/api/v1/glyphs/draft\nGET ${base}/icons/<name>.svg?style=auto|line|solid`, id: 'ic-use-api', label: 'Copy' })}</div>
+    <div><h3>As data</h3>${kit.snippet({ code: `GET ${base}/api/v1/glyphs\nGET ${base}/api/v1/glyphs?names=heart,fa-gear\nGET ${base}/api/v1/glyphs/search?q=heart\nGET ${base}/api/v1/marks?q=twitch&set=icon,brand,ai,site\nGET ${base}/icons/brand/twitch.svg?color=brand&ground=circle\nGET ${base}/api/v1/glyphs/suggest?label=deep%20dive\nGET ${base}/api/v1/glyphs/<name>?style=thin|light|regular|bold|solid|duotone\nPOST ${base}/api/v1/glyphs/draft\nGET ${base}/icons/<name>.svg?style=auto|line|solid`, id: 'ic-use-api', label: 'Copy' })}</div>
   </div>
 </section>`;
 
@@ -201,7 +208,7 @@ function iconsPage({ base = 'https://openvibe.design', drafts = [], mine = [], r
     return layout({
         title: 'Free Icon Library & SVG Icons',
         description: `${glyphs.NAMES.length} icons in one hand, the OpenVibe mark's: search them, copy or download their SVG, use them in place of Font Awesome, and draw new ones with OpenVibe.AI.`,
-        path: '/icons', active: '/icons', styles: ['css/icons.css'], scripts: ['js/icons.js'],
+        path: '/icons', active: '/icons', styles: ['css/icons.css'], scripts: ['js/icons.js', 'js/mark.js'], inlineStyles: [useCss()],
         body: `<article class="ic">${hero}${suggestSec}${browse}${get}${leftHtml}${drawSec}${use}</article>`,
     });
 }

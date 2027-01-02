@@ -16,6 +16,8 @@ const ex = require('../glyphs/export');
 const formats = require('../glyphs/formats');
 const motion = require('../glyphs/motion');
 const usage = require('../glyphs/fa-usage.json');
+const { usePanel } = require('./mark-use');
+const { css: useCss } = require('../glyphs/use');
 const FA_SOLID = 'fa-' + 'solid';   // written this way: the page keeps Font Awesome's words as text, never as markup.
 const FA_LIGHT = 'fa-' + 'light';
 const FA_BRANDS = 'fa-' + 'brands';
@@ -41,7 +43,7 @@ function related(name, n = 12) {
     return [...scored, ...near].slice(0, n);
 }
 
-function glyphPage({ base = 'https://openvibe.design', name, opts = ex.options() }) {
+function glyphPage({ base = 'https://openvibe.design', name, opts = ex.options(), useIt = null }) {
     const fa = faOf(name);
     const cp = ex.codepointOf(name);
     const T = title(name);
@@ -195,9 +197,10 @@ ${keywords}`;
     return layout({
         title: head.length <= 40 ? head : `${T} icon: SVG, PNG, font`,
         description: `A free ${T.toLowerCase()} icon: download the SVG, make a PNG at any size and colour, or use the font.${fa.length ? ` A drop-in for Font Awesome's fa-${fa[0]}.` : ''} MIT.`.slice(0, 160),
-        path: `/icons/${name}`, active: '/icons', styles: ['css/icons.css', 'css/icon-motion.css', 'css/demo-motion-controls.css'], scripts: ['js/icon.js', 'js/demo-motion-controls.js'], jsonLd, inlineStyles: [mask],
+        path: `/icons/${name}`, active: '/icons', styles: ['css/icons.css', 'css/icon-motion.css', 'css/demo-motion-controls.css'], scripts: ['js/icon.js', 'js/demo-motion-controls.js', ...(useIt ? ['js/mark.js'] : [])], jsonLd, inlineStyles: [mask, ...(useIt ? [useCss()] : [])],
         image: `${base}/icons/${name}.png?size=512&color=mark&pad=18&ground=squircle&bg=0b1020`, imageAlt: `The ${T.toLowerCase()} icon`,
-        body: `<article class="ic gp">${hero}${maker}${use}${moving}${rel}</article>`,
+        // "Use it" (2027-01-02): the same panel the search's sheet opens, whole here without script.
+        body: `<article class="ic gp">${hero}${maker}${useIt ? usePanel({ entry: useIt.entry, choice: useIt.choice, base }) : ''}${use}${moving}${rel}</article>`,
     });
 }
 
