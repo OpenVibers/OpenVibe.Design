@@ -361,6 +361,8 @@ html[data-ov-motion=off] .ic-tile:hover{transform:none}
 .mk-use .ovk-set-text,.mk-maker .ovk-set-text{color:var(--text-secondary);font-size:12.5px;font-weight:700}
 .mk-use .ovk-chips,.mk-maker .ovk-chips{display:flex;flex-wrap:wrap;gap:6px}
 .mk-results .ic-grid-cap{margin:0 0 10px}
+/* A logo is a solid shape: this page's own icons are lines, and a line around a logo is not the logo. Our glyph stays a line. */
+.ic .ov-mk svg[fill="currentColor"]{fill:currentColor;stroke:none}
 .ic-tile.is-mark .ov-mk{font-size:calc(var(--ic-size,24px) * .9)}
 .ic-tile.is-mark .ov-mk-plain>svg,.ic-sheet-big .ov-mk-plain>svg{width:100%;height:100%}
 .ic-tile.is-mark :is(.ov-mk-tile,.ov-mk-round)>svg,.ic-sheet-big :is(.ov-mk-tile,.ov-mk-round)>svg{width:66%;height:66%}
