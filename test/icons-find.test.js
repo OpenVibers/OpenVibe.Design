@@ -83,7 +83,7 @@ import DeleteIcon from "@mui/icons-material/DeleteOutlined";`;
             assert.deepEqual(names.glyphs.map((g) => [g.asked, g.name]), [['lucide:settings', 'gear'], ['material:delete', 'trash'], ['settings', 'gear'], ['fa-gear', 'gear']]);
         });
 
-        await check('/icons on a phone: the 48 most used in view, the rest in a counted fold the finder opens', async () => {
+        await check('/icons on a phone: the 48 most used in view, the rest in a counted fold the finder searches too', async () => {
             const html = (await t.get('/icons')).text;
             assert.ok(html.includes('<p class="ic-grid-cap">The 48 the network uses most</p>'));
             const [inView, folded] = html.split('<details class="ic-fold" data-ic-more>');
@@ -93,7 +93,7 @@ import DeleteIcon from "@mui/icons-material/DeleteOutlined";`;
             assert.match(folded, new RegExp(`^<summary>All ${glyphs.NAMES.length} glyphs <span>${glyphs.NAMES.length - 48} more, A to Z</span></summary>`), 'the fold says what it holds');
             assert.ok(inView.includes('data-name="eye"') && inView.includes('data-name="live"'), 'the most used are the ones in view');
             const js = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'js', 'icons.js'), 'utf8');
-            assert.match(js, /if \(q\) more\.open = !!more\.querySelector\('\.ic-tile:not\(\[hidden\]\)'\);/, 'a search opens the fold when a match is inside');
+            assert.ok(js.includes('fetch(`/icons?part=results&q=${encodeURIComponent(q)}&set=${encodeURIComponent(set)}`'), 'a search asks the one search over every glyph, folded or not');
             assert.match(js, /matchMedia\('\(min-width: 900px\)'\)\.matches\) more\.open = true/, 'wide screens open it');
             assert.ok(!/reddit-alien|kickstarter-k/.test(html.split('id="ic-left"')[1] || ''), 'brands are drawn now: not "still Font Awesome"');
         });

@@ -35,6 +35,9 @@
  *                                       same choices as a glyph (color=brand: its own colour); server/glyphs/marks.js
  *   GET  /api/v1/marks?q=&set=&limit=   one search over every set, nearest first, each with its addresses and how a post
  *                                       names it ([[icon:twitch]]); open, cached
+ *   GET  /icons?q=&set=                 the same search on the page (part=results: the list alone, for the finder)
+ *   GET  /icons/<brand|ai|site>/<name>  a logo's page: source, guidelines, licence, a file maker and "Use it";
+ *                                       ?part=use (also /icons/icon/<name>) is "Use it" alone, for the sheet on /icons
  */
 const express = require('express');
 const { http, serviceAuth, capabilities } = require('openvibe-contracts');
@@ -57,6 +60,8 @@ const webParity = require('../glyphs/web-parity');
 const { siteMarks } = require('../glyphs/site-marks');
 const { siteMarksPage } = require('../views/site-marks');
 const marks = require('../glyphs/marks');
+const markUse = require('../glyphs/use');
+const { resultsHtml, usePanel, markPage } = require('../views/mark-use');
 const SHARED_VERSION = require('openvibe-shared/package.json').version;
 const CONTRACTS_VERSION = require('openvibe-contracts/package.json').version;
 const fs = require('fs');
@@ -184,6 +189,13 @@ function createIconRoutes(ctx) {
     });
 
     r.get('/icons', async (req, res) => {
+        const q = String(req.query.q || '').slice(0, 100);
+        // One search over every set (2027-01-02): ?q=&set= answers on the page itself, so it works without script;
+        // part=results is the same list alone, for the finder as it types.
+        const set = marks.SETS.includes(String(req.query.set || '')) ? String(req.query.set) : '';
+        const searching = !!q.trim() || (set && set !== 'icon');
+        const results = searching ? resultsHtml(marks.search(q, { set, limit: 60 }), { q: q.trim(), set }) : '';
+        if (req.query.part === 'results') return res.set('Cache-Control', 'public, max-age=3600').set('X-Robots-Tag', 'noindex').type('html').send(results);
         const subject = subjectOf(req);
         const reviewer = isAdmin(req);
         const guest = subject ? null : guestOf(req, res);
@@ -195,9 +207,8 @@ function createIconRoutes(ctx) {
         ]);
         const notice = req.query.drafted != null ? (Number(req.query.drafted) ? `${Number(req.query.drafted)} candidate${Number(req.query.drafted) === 1 ? '' : 's'} drawn: they wait for review below.` : 'No candidate passed the checks this time: try saying more about it.') : req.query.reviewed ? `Draft ${String(req.query.reviewed).slice(0, 20)}.` : '';
         const draw = /^[a-z][a-z0-9-]{1,31}$/.test(String(req.query.draw || '')) ? String(req.query.draw) : '';
-        const q = String(req.query.q || '').slice(0, 100);
         const drawing = /^[A-Za-z0-9_-]{1,64}$/.test(String(req.query.drawing || '')) && subject ? String(req.query.drawing) : '';
-        send(res, 200, iconsPage({ base: baseUrl(), mine, drafts: waiting, reviewer, notice, error: String(req.query.error || '').slice(0, 200), draw, q, price, ways, signedIn: !!subject, drawing, guest: !subject ? { perDay: guestCaps.perGuest, turnstile: turnstileOn ? guestCaps.turnstileSiteKey : '' } : null }), { viewer: req.viewer, ...(guest ? { cacheControl: 'private, no-store' } : {}) });
+        send(res, 200, iconsPage({ base: baseUrl(), mine, drafts: waiting, reviewer, notice, error: String(req.query.error || '').slice(0, 200), draw, q, set, results, price, ways, signedIn: !!subject, drawing, guest: !subject ? { perDay: guestCaps.perGuest, turnstile: turnstileOn ? guestCaps.turnstileSiteKey : '' } : null }), { viewer: req.viewer, ...(guest ? { cacheControl: 'private, no-store' } : {}) });
     });
 
     r.get('/icons/font-awesome-alternative', (req, res) => send(res, 200, faAlternativePage({ base: baseUrl() }), { viewer: req.viewer }));
@@ -280,8 +291,20 @@ function createIconRoutes(ctx) {
 
     // The logos beside the icons (2027-01-02): one address per mark, the same choices as /icons/<name>.svg.
     r.get('/icons/:set/:file', (req, res, next) => {
-        const m = /^([a-z0-9][a-z0-9-]{0,40})\.(svg|png)$/.exec(req.params.file);
-        if (!m || !['brand', 'ai', 'site'].includes(req.params.set)) return next();
+        const m = /^([a-z0-9][a-z0-9-]{0,40})(?:\.(svg|png))?$/.exec(req.params.file);
+        if (!m || !marks.SETS.includes(req.params.set)) return next();
+        // No file type: the mark's page (a glyph has its own at /icons/<name>), or part=use, the "Use it" the sheet opens.
+        if (!m[2]) {
+            const entry = marks.one(req.params.set, m[1]);
+            if (!entry) return next();
+            const choice = markUse.choiceOf(req.query);
+            if (req.query.part === 'use') {
+                return res.set('Cache-Control', 'public, max-age=3600').set('X-Robots-Tag', 'noindex').type('html').send(usePanel({ entry, choice, base: baseUrl() }));
+            }
+            if (entry.set === 'icon') return res.redirect(301, `/icons/${entry.name}`);
+            return send(res, 200, markPage({ entry, choice, opts: req.query, base: baseUrl() }), { viewer: req.viewer });
+        }
+        if (req.params.set === 'icon') return next();
         const bad = badRounding(req);
         if (bad) return res.status(400).type('text/plain').send(bad);
         const d = marks.draw(req.params.set, m[1], req.query);
@@ -305,6 +328,7 @@ function createIconRoutes(ctx) {
             const at = (e, ext) => `${base}/icons/${e.set === 'icon' ? '' : `${e.set}/`}${e.name}.${ext}`;
             found.set(key, { query: q, set: set || 'all', marks: marks.search(q, { set, limit }).map((e) => ({
                 set: e.set, name: e.name, title: e.title, color: e.color, svg: at(e, 'svg'), png: at(e, 'png'), use: e.use,
+                page: `${base}/icons/${e.set === 'icon' ? '' : `${e.set}/`}${e.name}`,
                 ...(e.rights ? { source: e.rights.source, guidelines: e.rights.guidelines, licence: e.rights.licence } : {}),
             })) });
             if (found.size > 500) found.delete(found.keys().next().value);
@@ -329,7 +353,10 @@ function createIconRoutes(ctx) {
         if (bad) return res.status(400).type('text/plain').send(bad);
         const [, name, kind] = m;
         const opts = ex.options(req.query);
-        if (!kind) return send(res, 200, glyphPage({ base: baseUrl(), name, opts }), { viewer: req.viewer });
+        if (!kind) {
+            const useIt = { entry: marks.one('icon', name), choice: markUse.choiceOf(req.query) };
+            return send(res, 200, glyphPage({ base: baseUrl(), name, opts, useIt: useIt.entry ? useIt : null }), { viewer: req.viewer });
+        }
         res.set('Cache-Control', 'public, max-age=86400').set(OPEN);
         if (kind === 'mjs') return res.type('text/javascript').send(formats.esModule(name));
         if (kind === 'xml') return res.type('application/xml').send(formats.vectorDrawable(name, ex.options({ size: 24, ...req.query })));

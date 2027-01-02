@@ -351,3 +351,45 @@ html[data-ov-motion=off] .ic-tile:hover{transform:none}
   .gp-crumbs a, .ds-crumbs a { display:inline-flex; align-items:center; min-height:44px; }
   .ic-btn, .ic-find input, .ic-size, .ic-fold summary { min-height:44px; }
 }
+
+/* Any icon or logo (2027-01-02): the sets as chips in the finder, the results as a post draws them, "Use it" and a
+   logo's page. The two grounds of the preview are fixed light and dark on purpose, as the size ladder's are. */
+.ic-sizes[hidden]{display:none}
+.ic-tools .ovk-chips{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
+.ic-tools .ovk-chip span,.mk-use .ovk-chip span,.mk-maker .ovk-chip span{min-height:44px;padding:0 14px}
+.mk-use .ovk-set-row,.mk-maker .ovk-set-row{display:grid;gap:6px;margin:0}
+.mk-use .ovk-set-text,.mk-maker .ovk-set-text{color:var(--text-secondary);font-size:12.5px;font-weight:700}
+.mk-use .ovk-chips,.mk-maker .ovk-chips{display:flex;flex-wrap:wrap;gap:6px}
+.mk-results .ic-grid-cap{margin:0 0 10px}
+.ic-tile.is-mark .ov-mk{font-size:calc(var(--ic-size,24px) * .9)}
+.ic-tile.is-mark .ov-mk-plain>svg,.ic-sheet-big .ov-mk-plain>svg{width:100%;height:100%}
+.ic-tile.is-mark :is(.ov-mk-tile,.ov-mk-round)>svg,.ic-sheet-big :is(.ov-mk-tile,.ov-mk-round)>svg{width:66%;height:66%}
+.ic-tile.is-mark small{color:var(--text-muted);font-size:11px;line-height:1}
+.ic-sheet{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
+.ic-sheet-in{grid-template-columns:minmax(0,1fr)}
+.ic-sheet-big{flex-wrap:wrap}
+.ic-sheet .mk-use{padding:14px 0 0;border-top:1px solid var(--border)}
+.ic-sheet .mk-use .ic-sec-head{grid-template-columns:minmax(0,1fr);margin-bottom:12px}
+.mk-use-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px 18px;align-items:start;margin-bottom:14px}
+.mk-hex{display:grid;gap:6px;color:var(--text-secondary);font-size:12.5px;font-weight:700}
+.mk-hex input{min-height:44px;max-width:12ch;box-sizing:border-box;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-primary);color:var(--text-primary);font:inherit;font-size:15px}
+.mk-grounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px;margin-bottom:16px}
+.mk-ground{padding:12px 16px;border-radius:14px;border:1px solid}
+.mk-ground.is-light{--text-primary:#141a2b;--text-muted:#5d6577;color:#141a2b;background:#fbfcfe;border-color:#e2e6ee}
+.mk-ground.is-dark{--text-primary:#eef1f8;--text-muted:#99a2b5;color:#eef1f8;background:#0d111c;border-color:#232a3a}
+.mk-ground small{color:var(--text-muted);font-size:11.5px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.mk-ground p{margin:6px 0 0;font-size:17px;line-height:1.7}
+.mk-copies{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}
+.mk-copies h3{margin:0 0 6px;font-size:14px}
+.mk-copies pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.mk-copies .ic-more{margin:6px 0 0}
+.mk-hero{grid-template-columns:minmax(0,320px) minmax(0,1fr)}
+.mk-stages{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mk-stage{margin:0;display:grid;place-items:center;aspect-ratio:1;border-radius:18px;border:1px solid}
+.mk-stage.is-light{background:#fbfcfe;border-color:#e2e6ee}
+.mk-stage.is-dark{background:#0d111c;border-color:#232a3a}
+.mk-stage img{width:80%;height:auto}
+.mk-rights{margin-top:14px}
+.mk-rights dd{overflow-wrap:anywhere}
+.mk-maker .gp-controls{grid-template-columns:minmax(0,1fr)}
+@media (max-width:760px){.mk-hero{grid-template-columns:minmax(0,1fr)}.mk-stages{max-width:320px}}

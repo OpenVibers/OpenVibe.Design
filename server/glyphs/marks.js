@@ -11,6 +11,7 @@
  *   png(set, name, query)  → a PNG Buffer (resvg), or null
  *   search(q, { set, limit, find }) → the entries nearest first: { set, name, title, color, words, use, rights? }
  *   rightsOf(slug)         → a brand's { source, guidelines, licence } from Shared's docs/brand-sources.md
+ *   one(set, name)         → that entry with its use, or null (a mark's page and "Use it")
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,8 +27,8 @@ const { liveSites } = require('./site-marks');
 const SETS = ['icon', 'brand', 'ai', 'site'];
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// Publishing's marks, once its release carries them: then "use" is exactly what a post draws. Optional.
-const publishing = (() => { try { return require('openvibe-publishing/marks'); } catch { return null; } })();
+// Publishing's own lookup (openvibe-publishing v1.20.0, lib/marks.js): "use" is exactly what a post draws.
+const publishing = require('openvibe-publishing/marks');
 
 let sources = null;
 function rightsOf(slug) {
@@ -156,7 +157,7 @@ function useOf(e, find) {
     return `[[${plainReaches ? 'icon' : e.set}:${e.name}]]`;
 }
 
-function search(query, { set = '', limit = 24, find = publishing && publishing.find } = {}) {
+function search(query, { set = '', limit = 24, find = publishing.find } = {}) {
     const q = String(query || '').trim().toLowerCase().slice(0, 100);
     const sets = String(set || '').split(',').filter((x) => SETS.includes(x));
     const n = Math.min(Math.max(Number(limit) || 24, 1), 100);
@@ -180,4 +181,10 @@ function search(query, { set = '', limit = 24, find = publishing && publishing.f
     return scored.sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, n).map(([e]) => ({ ...e, use: useOf(e, find) }));
 }
 
-module.exports = { SETS, draw, png, search, entries, rightsOf, lum, contrast };
+/** One entry by its set and name, with how a post names it; null when there is none. */
+function one(set, name, { find = publishing.find } = {}) {
+    const e = entries().find((x) => x.set === set && x.name === name);
+    return e ? { ...e, use: useOf(e, find) } : null;
+}
+
+module.exports = { SETS, draw, png, search, one, entries, rightsOf, lum, contrast };

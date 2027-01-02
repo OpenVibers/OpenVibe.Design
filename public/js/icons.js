@@ -1,7 +1,7 @@
 /**
- * /icons in the browser (server/views/icons.js): find a glyph by its name or a Font Awesome name as you type, see the
- * grid at 16, 20, 24 or 32 px, open one large (with what it stands for, Copy the SVG, SVG, PNG and its page), and
- * Escape or the close button shuts it. Without this script every tile is a link to its glyph's page.
+ * /icons in the browser (server/views/icons.js): find any icon or logo as you type (every set, or one by its chip), see
+ * the grid at 16, 20, 24 or 32 px, open one large (with what it stands for, Copy the SVG, SVG, PNG, its page and "Use
+ * it"), and Escape or the close button shuts it. Without this script the search is a form and every tile a link.
  */
 (function () {
     'use strict';
@@ -14,35 +14,35 @@
     const more = $('[data-ic-more]');
     // Wide screens have the room: the fold opens there. A phone keeps it closed until asked.
     if (more && window.matchMedia && window.matchMedia('(min-width: 900px)').matches) more.open = true;
-    let foldWas = more ? more.open : false;
+    // One search over every set (2027-01-02): the server answers (GET /icons?part=results), nearest first, the same
+    // list a search without script gets, with the sets as chips. While it shows, the browsing grids step aside.
     const tools = $('[data-ic-tools]');
-    if (tools) tools.hidden = false;
-
-    // Find as you type: a glyph's name, any Font Awesome name it stands for, and the words and other sets' names for it
-    // (server/glyphs/aliases.js: "settings", "delete", Lucide's "trash-2", Material's "delete outline").
+    const sizes = $('[data-ic-sizes]');
+    if (sizes) sizes.hidden = false;
     const find = $('[data-ic-find]');
-    const none = $('[data-ic-none]');
-    const drawLink = $('[data-ic-draw-link]');
-    if (find) find.addEventListener('input', () => {
-        const q = find.value.trim().toLowerCase().replace(/^fa-/, '');
-        let shown = 0;
-        grid.querySelectorAll('.ic-tile').forEach((t) => {
-            const hit = !q || t.dataset.name.includes(q) || (t.dataset.fa || '').split(' ').some((f) => f.includes(q))
-                || (q.length > 1 && (t.dataset.words || '').includes(q));
-            t.hidden = !hit; if (hit) shown++;
-        });
-        if (none) none.hidden = shown > 0;
-        // A search looks at every glyph: the fold opens while a search is on, and goes back as it was after.
-        if (more) {
-            if (q && !more.hasAttribute('data-searching')) { foldWas = more.open; more.setAttribute('data-searching', ''); }
-            if (q) more.open = !!more.querySelector('.ic-tile:not([hidden])');
-            else if (more.hasAttribute('data-searching')) { more.removeAttribute('data-searching'); more.open = foldWas; }
-        }
-        if (drawLink && /^[a-z][a-z0-9-]{1,31}$/.test(q)) drawLink.href = `/icons?draw=${encodeURIComponent(q)}#draw`;
-    });
-
-    // The label used by a search from another page (?q=) filters as if it had been typed.
-    if (find && find.value.trim()) find.dispatchEvent(new Event('input'));
+    const results = $('[data-mk-results]');
+    const browse = $('[data-ic-browse]');
+    let timer = null, asked = 0;
+    const setOf = () => { const c = tools && tools.querySelector('input[name=set]:checked'); return c ? c.value : ''; };
+    const run = () => {
+        const q = find ? find.value.trim() : '', set = setOf();
+        const url = new URL(location.href);
+        if (q) url.searchParams.set('q', q); else url.searchParams.delete('q');
+        if (set) url.searchParams.set('set', set); else url.searchParams.delete('set');
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+        if (!results || !browse) return;
+        if (!q && (!set || set === 'icon')) { results.hidden = true; results.innerHTML = ''; browse.hidden = false; return; }
+        const n = ++asked;
+        fetch(`/icons?part=results&q=${encodeURIComponent(q)}&set=${encodeURIComponent(set)}`, { headers: { accept: 'text/html' } })
+            .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+            .then((html) => { if (n !== asked) return; results.innerHTML = html; results.hidden = false; browse.hidden = true; })
+            .catch(() => { if (n === asked) { results.innerHTML = '<p class="ic-none" role="status">The search did not answer. Try again.</p>'; results.hidden = false; } });
+    };
+    if (find) find.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 140); });
+    if (tools) {
+        tools.addEventListener('change', (e) => { if (e.target && e.target.name === 'set') run(); });
+        tools.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(timer); run(); });
+    }
 
     // Choose an icon for a button's words: GET /api/v1/glyphs/suggest. The free keyword answer comes at once; rank=1
     // lets a small model order the shortlist when the words are new. A name with no good match is a door to Draw.
@@ -81,9 +81,9 @@
 
     // One glyph, large.
     const sheet = $('[data-ic-sheet]');
-    let current = null;
+    let current = null, currentSet = 'icon';
     const svgOf = (name) => {
-        const t = grid.querySelector(`.ic-tile[data-name="${CSS.escape(name)}"] svg`);
+        const t = grid.querySelector(`[data-ic-grid] .ic-tile[data-name="${CSS.escape(name)}"] svg`);
         return t ? t.innerHTML : '';
     };
     const standalone = (name) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svgOf(name)}</svg>`;
@@ -93,25 +93,46 @@
         if (!t || !sheet || typeof sheet.showModal !== 'function' || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         current = t.dataset.name;
-        $('[data-ic-sheet-name]', sheet).textContent = current;
+        // A logo from the search (brand, AI app, site) or one of our glyphs: the same sheet, its own files and page.
+        const set = t.classList.contains('is-mark') ? t.dataset.set : 'icon';
+        currentSet = set;
+        const at = set === 'icon' ? `/icons/${encodeURIComponent(current)}` : `/icons/${set}/${encodeURIComponent(current)}`;
+        $('[data-ic-sheet-name]', sheet).textContent = t.dataset.title || current;
         const big = $('[data-ic-sheet-big]', sheet);
         big.innerHTML = '';
-        for (let i = 0; i < 4; i++) big.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 24 24" aria-hidden="true">${svgOf(current)}</svg>`);
+        const mark = set === 'icon' ? null : t.querySelector('.ov-mk');
+        for (let i = 0; i < 4; i++) {
+            if (mark) { const m = mark.cloneNode(true); m.style.fontSize = `${[12, 18, 32, 60][i]}px`; big.append(m); } else big.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 24 24" aria-hidden="true">${svgOf(current)}</svg>`);
+        }
         const fa = (t.dataset.fa || '').split(' ').filter(Boolean);
         const meta = $('[data-ic-sheet-meta]', sheet);
         meta.textContent = '';
-        meta.append(`${t.dataset.by}. `);
-        if (fa.length) {
-            meta.append('In place of Font Awesome\'s ');
-            fa.slice(0, 12).forEach((f, i) => { const c = document.createElement('code'); c.textContent = `fa-${f}`; meta.append(c, i < Math.min(fa.length, 12) - 1 ? ', ' : ''); });
-            if (fa.length > 12) meta.append(` and ${fa.length - 12} more`);
-            meta.append('.');
-        } else meta.append('No Font Awesome name maps to it.');
+        if (set !== 'icon') meta.append({ brand: 'A brand’s logo: its source, guidelines and licence are on its page.', ai: 'An AI app’s mark: its source and licence are on its page.', site: 'One of our sites’ marks, free to use.' }[set] || '');
+        else {
+            meta.append(`${t.dataset.by}. `);
+            if (fa.length) {
+                meta.append('In place of Font Awesome\'s ');
+                fa.slice(0, 12).forEach((f, i) => { const c = document.createElement('code'); c.textContent = `fa-${f}`; meta.append(c, i < Math.min(fa.length, 12) - 1 ? ', ' : ''); });
+                if (fa.length > 12) meta.append(` and ${fa.length - 12} more`);
+                meta.append('.');
+            } else meta.append('No Font Awesome name maps to it.');
+        }
+        const own = set === 'icon' ? '' : '?color=brand';
         const dl = $('[data-ic-download]', sheet);
-        dl.href = `/icons/${encodeURIComponent(current)}.svg`; dl.setAttribute('download', `${current}.svg`);
+        dl.href = `${at}.svg${own}`; dl.setAttribute('download', `${current}.svg`);
         const png = $('[data-ic-png]', sheet);
-        png.href = `/icons/${encodeURIComponent(current)}.png?size=512`; png.setAttribute('download', `${current}-512.png`);
-        $('[data-ic-page]', sheet).href = `/icons/${encodeURIComponent(current)}`;
+        png.href = `${at}.png?size=512${own ? '&color=brand' : ''}`; png.setAttribute('download', `${current}-512.png`);
+        $('[data-ic-page]', sheet).href = at;
+        // "Use it": the server's panel for this mark (mark.js keeps it live as its choices are pressed).
+        const slot = $('[data-ic-sheet-use]', sheet);
+        if (slot) {
+            slot.innerHTML = '<p class="ic-more" role="status">Getting its choices…</p>';
+            const asked = current;
+            fetch(`/icons/${set}/${encodeURIComponent(current)}?part=use`, { headers: { accept: 'text/html' } })
+                .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+                .then((html) => { if (asked !== current) return; slot.innerHTML = html; if (window.OpenVibeKitWeb) window.OpenVibeKitWeb.enhance(slot); })
+                .catch(() => { if (asked === current) slot.innerHTML = `<p class="ic-more"><a href="${at}#use">Use it on its page</a>.</p>`; });
+        }
         sheet.showModal();
     });
     if (sheet) {
@@ -120,7 +141,8 @@
         const copy = $('[data-ic-copy]', sheet);
         copy.addEventListener('click', () => {
             if (!current || !navigator.clipboard) return;
-            navigator.clipboard.writeText(standalone(current)).then(() => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy the SVG'; }, 1400); }, () => {});
+            const text = currentSet === 'icon' ? Promise.resolve(standalone(current)) : fetch($('[data-ic-download]', sheet).href).then((r) => (r.ok ? r.text() : Promise.reject(new Error('no svg'))));
+            text.then((svg) => navigator.clipboard.writeText(svg)).then(() => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy the SVG'; }, 1400); }, () => {});
         });
     }
 })();

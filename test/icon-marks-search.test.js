@@ -76,7 +76,7 @@ const marks = require('../server/glyphs/marks');
             assert.deepEqual({ ...first, source: undefined, guidelines: undefined, licence: undefined }, {
                 set: 'brand', name: 'twitch', title: 'Twitch', color: '#9146ff', use: '[[icon:twitch]]',
                 svg: 'https://openvibe.design/icons/brand/twitch.svg', png: 'https://openvibe.design/icons/brand/twitch.png',
-                source: undefined, guidelines: undefined, licence: undefined,
+                page: 'https://openvibe.design/icons/brand/twitch', source: undefined, guidelines: undefined, licence: undefined,
             });
             assert.equal(first.source, 'https://brand.twitch.tv', 'where the logo comes from (Shared docs/brand-sources.md)');
             assert.equal(first.licence, 'CC0-1.0, Simple Icons', 'and what its drawing may be used for');
