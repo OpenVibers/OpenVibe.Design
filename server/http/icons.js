@@ -31,6 +31,10 @@
  *   GET  /api/v1/glyphs/parity/exports  the npm packages, Android file, favicon SVG and sprite checked against the code
  *                                       points (server/glyphs/export-parity.js); open, cached for a day
  *   GET  /api/v1/glyphs/drafts          approved drafts, for openvibe-shared to take in (an admin may ask for others)
+ *   GET  /icons/<brand|ai|site>/<name>.<svg|png>  a brand's logo, an AI maker's mark or one of our sites' marks, with the
+ *                                       same choices as a glyph (color=brand: its own colour); server/glyphs/marks.js
+ *   GET  /api/v1/marks?q=&set=&limit=   one search over every set, nearest first, each with its addresses and how a post
+ *                                       names it ([[icon:twitch]]); open, cached
  */
 const express = require('express');
 const { http, serviceAuth, capabilities } = require('openvibe-contracts');
@@ -52,6 +56,7 @@ const formats = require('../glyphs/formats');
 const webParity = require('../glyphs/web-parity');
 const { siteMarks } = require('../glyphs/site-marks');
 const { siteMarksPage } = require('../views/site-marks');
+const marks = require('../glyphs/marks');
 const SHARED_VERSION = require('openvibe-shared/package.json').version;
 const CONTRACTS_VERSION = require('openvibe-contracts/package.json').version;
 const fs = require('fs');
@@ -271,6 +276,40 @@ function createIconRoutes(ctx) {
 
     r.get(['/ov-icon.js', '/icons.js'], (_req, res) => {
         res.set(OPEN).set('Cache-Control', 'public, max-age=86400').type('application/javascript').send(ovIcon());
+    });
+
+    // The logos beside the icons (2027-01-02): one address per mark, the same choices as /icons/<name>.svg.
+    r.get('/icons/:set/:file', (req, res, next) => {
+        const m = /^([a-z0-9][a-z0-9-]{0,40})\.(svg|png)$/.exec(req.params.file);
+        if (!m || !['brand', 'ai', 'site'].includes(req.params.set)) return next();
+        const bad = badRounding(req);
+        if (bad) return res.status(400).type('text/plain').send(bad);
+        const d = marks.draw(req.params.set, m[1], req.query);
+        if (!d) return next();
+        res.set('Cache-Control', 'public, max-age=86400').set(OPEN);
+        if (m[2] === 'svg') return res.type('image/svg+xml').send(d.svg);
+        try { res.type('image/png').send(marks.png(req.params.set, m[1], req.query)); } catch (err) {
+            log.warn('[OpenVibe.Design] mark PNG failed:', err && err.message);
+            res.status(500).set('Cache-Control', 'no-store').type('text/plain').send('That PNG could not be drawn.');
+        }
+    });
+    // One search over every set: our glyphs, the brands, the AI makers and our sites. The same words give the same
+    // answer until a release, so it is kept here as well as in caches.
+    const found = new Map();
+    r.get('/api/v1/marks', (req, res) => {
+        const q = String(req.query.q || '').slice(0, 100), set = String(req.query.set || '').slice(0, 40);
+        const limit = Math.min(Math.max(Number(req.query.limit) || 24, 1), 100);
+        const key = `${q.trim().toLowerCase()}|${set}|${limit}`;
+        if (!found.has(key)) {
+            const base = baseUrl();
+            const at = (e, ext) => `${base}/icons/${e.set === 'icon' ? '' : `${e.set}/`}${e.name}.${ext}`;
+            found.set(key, { query: q, set: set || 'all', marks: marks.search(q, { set, limit }).map((e) => ({
+                set: e.set, name: e.name, title: e.title, color: e.color, svg: at(e, 'svg'), png: at(e, 'png'), use: e.use,
+                ...(e.rights ? { source: e.rights.source, guidelines: e.rights.guidelines, licence: e.rights.licence } : {}),
+            })) });
+            if (found.size > 500) found.delete(found.keys().next().value);
+        }
+        res.set('Cache-Control', 'public, max-age=3600').set(OPEN).json(found.get(key));
     });
 
     r.get('/icons/:name/favicon.zip', (req, res, next) => {
